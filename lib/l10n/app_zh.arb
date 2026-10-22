@@ -466,5 +466,9 @@
   "@devicePendingUploads": {"placeholders": {"count": {"type": "int"}}},
   "deviceUploadingBadge": "背景上傳中 ({count})",
   "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}},
-  "keyboardDone": "完成"
+  "keyboardDone": "完成",
+  "levelIndicator": "電子水平儀",
+  "levelCalibrated": "水平",
+  "levelPitch": "仰俯",
+  "levelSensorUnavailable": "未偵測到陀螺儀感測器"
 }

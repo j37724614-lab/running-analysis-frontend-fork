@@ -64,6 +64,7 @@ dependencies:
   web: ^1.1.1
   runner_pose:
     path: ../../runner-pose-ondevice/flutter/runner_pose
+  sensors_plus: ^7.1.1
 
 dev_dependencies:
   flutter_test:

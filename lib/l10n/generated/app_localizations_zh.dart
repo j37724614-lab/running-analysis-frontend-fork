@@ -1202,4 +1202,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get keyboardDone => '完成';
+
+  @override
+  String get levelIndicator => '電子水平儀';
+
+  @override
+  String get levelCalibrated => '水平';
+
+  @override
+  String get levelPitch => '仰俯';
+
+  @override
+  String get levelSensorUnavailable => '未偵測到陀螺儀感測器';
 }

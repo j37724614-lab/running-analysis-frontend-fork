@@ -428,5 +428,9 @@
   "@devicePendingUploads": {"placeholders": {"count": {"type": "int"}}},
   "deviceUploadingBadge": "Uploading ({count})",
   "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}},
-  "keyboardDone": "Done"
+  "keyboardDone": "Done",
+  "levelIndicator": "Spirit Level",
+  "levelCalibrated": "Level",
+  "levelPitch": "Pitch",
+  "levelSensorUnavailable": "Gyroscope sensor unavailable"
 }

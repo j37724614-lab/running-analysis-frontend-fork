@@ -1258,4 +1258,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyboardDone => 'Done';
+
+  @override
+  String get levelIndicator => 'Spirit Level';
+
+  @override
+  String get levelCalibrated => 'Level';
+
+  @override
+  String get levelPitch => 'Pitch';
+
+  @override
+  String get levelSensorUnavailable => 'Gyroscope sensor unavailable';
 }
