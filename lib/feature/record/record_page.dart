@@ -773,17 +773,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.black,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 16),
+                              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                              minimumSize: const Size(180, 50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(30),
                               ),
                             ),
                             onPressed: () => controller.stopRecording(),
-                            child: Text(
-                              state.slowNetworkMode && state.analysisMode == AnalysisMode.server
-                                  ? l10n.stopRecordingAndQueue
-                                  : l10n.stopRecordingAndUpload,
-                              style: const TextStyle(fontSize: 20),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                state.slowNetworkMode && state.analysisMode == AnalysisMode.server
+                                    ? l10n.stopRecordingAndQueue
+                                    : l10n.stopRecordingAndUpload,
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ),
                         ] else if (state.status == RecordStatus.uploading) ...[
@@ -822,7 +827,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.grey[400],
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 16),
+                              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                              minimumSize: const Size(180, 50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(30),
                               ),
@@ -834,19 +840,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const SizedBox(
-                                  width: 20,
-                                  height: 20,
+                                  width: 18,
+                                  height: 18,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: Colors.white,
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  state.analysisMode == AnalysisMode.local
-                                      ? l10n.cancel
-                                      : l10n.autoUploading,
-                                  style: const TextStyle(fontSize: 20),
+                                const SizedBox(width: 10),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    state.analysisMode == AnalysisMode.local
+                                        ? l10n.cancel
+                                        : l10n.autoUploading,
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -857,7 +870,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 16),
+                              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
+                              minimumSize: const Size(200, 50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(30),
                               ),
@@ -913,9 +927,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               }
                               controller.startRecording();
                             },
-                            child: Text(
-                              l10n.startSyncRecording,
-                              style: const TextStyle(fontSize: 20),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                l10n.startSyncRecording,
+                                maxLines: 1,
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ),
                         ],
