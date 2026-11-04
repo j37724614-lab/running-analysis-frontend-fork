@@ -117,15 +117,18 @@ class RecordState {
     RecordingSnapshot? stoppedRecording,
     int? queuedStopCount,
     List<PendingVideoUpload>? uploadQueue,
+    bool clearRoomId = false,
+    bool clearMembers = false,
+    bool clearMyCameraIndex = false,
   }) {
     return RecordState(
       role: role ?? this.role,
       status: status ?? this.status,
-      roomId: roomId ?? this.roomId,
-      members: members ?? this.members,
+      roomId: clearRoomId ? null : (roomId ?? this.roomId),
+      members: clearMembers ? const [] : (members ?? this.members),
       error: error,
       myDeviceInfoIndex: myDeviceInfoIndex ?? this.myDeviceInfoIndex,
-      myCameraIndex: myCameraIndex ?? this.myCameraIndex,
+      myCameraIndex: clearMyCameraIndex ? null : (myCameraIndex ?? this.myCameraIndex),
       sharedRunSessionId: clearSharedRunSessionId
           ? null
           : (sharedRunSessionId ?? this.sharedRunSessionId),

@@ -174,7 +174,12 @@ class RecordController extends StateNotifier<RecordState> {
         );
         break;
       case RecordMessageType.error:
-        state = state.copyWith(status: RecordStatus.idle, error: msg.data['message']);
+        state = state.copyWith(
+          status: RecordStatus.idle,
+          error: msg.data['message'],
+          clearRoomId: true,
+          clearMembers: true,
+        );
         break;
       default:
         break;
@@ -184,7 +189,12 @@ class RecordController extends StateNotifier<RecordState> {
   void _onError(Object error, {WebSocketChannel? channel}) {
     if (channel != null && !identical(_channel, channel)) return;
     _channel = null;
-    state = state.copyWith(status: RecordStatus.idle, error: '連線錯誤: $error');
+    state = state.copyWith(
+      status: RecordStatus.idle,
+      error: '連線錯誤: $error',
+      clearRoomId: true,
+      clearMembers: true,
+    );
   }
 
   void _onDone(WebSocketChannel channel) {
@@ -192,7 +202,12 @@ class RecordController extends StateNotifier<RecordState> {
     _channel = null;
     if (state.isAllUploaded) return;
     if (state.status != RecordStatus.idle) {
-      state = state.copyWith(status: RecordStatus.idle, error: '連線已斷開');
+      state = state.copyWith(
+        status: RecordStatus.idle,
+        error: '連線已斷開',
+        clearRoomId: true,
+        clearMembers: true,
+      );
     }
   }
 
@@ -203,6 +218,8 @@ class RecordController extends StateNotifier<RecordState> {
       expectedCameraCount: expectedCameraCount,
       myCameraIndex: state.isRecordingEnabled ? state.myCameraIndex : null,
       clearSharedRunSessionId: true,
+      clearRoomId: true,
+      clearMembers: true,
     );
     _connect();
     final msg = RecordMessage(
@@ -259,6 +276,7 @@ class RecordController extends StateNotifier<RecordState> {
       roomId: roomId,
       myCameraIndex: cameraIndex,
       clearSharedRunSessionId: true,
+      clearMembers: true,
     );
     _connect();
     final msg = RecordMessage(

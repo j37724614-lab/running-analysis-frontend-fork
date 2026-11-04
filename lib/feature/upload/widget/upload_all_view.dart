@@ -132,19 +132,8 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
                           : () async {
                               final needsServerUpload = analysisMode != AnalysisMode.local;
                               final result = await FilePicker.platform.pickFiles(
-                                type: FileType.custom,
-                                allowedExtensions: [
-                                  'mp4',
-                                  'mov',
-                                  'avi',
-                                  'mkv',
-                                  'webm',
-                                  'm4v',
-                                  '3gp',
-                                  'flv',
-                                  'wmv',
-                                  'ts',
-                                ],
+                                // FileType.video: iOS Safari offers the photo library and Files in one menu
+                                type: FileType.video,
                                 withData: needsServerUpload,
                               );
 
@@ -192,10 +181,14 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
                                 return;
                               }
 
+                              // Photo-library picks can come without an extension.
+                              final filename = file.name.contains('.')
+                                  ? file.name
+                                  : '${file.name}.mp4';
                               final uploadFile = UploadVideoFile(
                                 bytes: file.bytes!,
-                                filename: file.name,
-                                mimeType: lookupMimeType(file.name) ?? 'video/mp4',
+                                filename: filename,
+                                mimeType: lookupMimeType(filename) ?? 'video/mp4',
                               );
 
                               String? analysisPath = file.path;

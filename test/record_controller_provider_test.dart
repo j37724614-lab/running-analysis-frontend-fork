@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
@@ -39,6 +41,35 @@ void main() {
     await container.pump();
 
     expect(container.read(recordControllerProvider).note, 'analysis still running');
+  });
+
+  test('a room error from the server clears the stale room number and members', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+    String message(String type, Map<String, dynamic> data) =>
+        jsonEncode({'type': type, 'data': data});
+
+    controller.receive(
+      message('roomStatus', {
+        'roomId': 'ABC123',
+        'expectedCameraCount': 2,
+        'members': [
+          {'id': 'm1', 'cameraIndex': 0, 'isMaster': true},
+        ],
+      }),
+    );
+    expect(container.read(recordControllerProvider).roomId, 'ABC123');
+
+    controller.receive(message('error', {'message': 'Room not found'}));
+
+    final state = container.read(recordControllerProvider);
+    expect(state.status, RecordStatus.idle);
+    expect(state.error, 'Room not found');
+    expect(state.roomId, isNull);
+    expect(state.members, isEmpty);
   });
 
   test('recording failures leave uploading state and expose an actionable error', () {

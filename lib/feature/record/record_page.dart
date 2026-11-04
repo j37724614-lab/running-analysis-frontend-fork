@@ -229,7 +229,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           children: [
             SpinKitCubeGrid(color: Theme.of(context).primaryColor, size: 50.0),
             const SizedBox(height: 20),
-            Text(loadingText, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                loadingText,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+            ),
           ],
         ),
       );
@@ -300,7 +307,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 foregroundColor: Colors.black,
                                 minimumSize: const Size(double.infinity, 48),
                               ),
-                              onPressed: () => controller.createRoom(_createExpectedCount),
+                              onPressed: () {
+                                _roomController.clear();
+                                controller.createRoom(_createExpectedCount);
+                              },
                               child: Text(
                                 l10n.createRecordingRoom,
                                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -443,10 +453,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       Column(
                         key: GuideKeys.recordRoomInfoKey,
                         mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Text(
-                            '${l10n.roomNumber}: ${state.roomId}',
+                            '${l10n.roomNumber}: ${state.roomId ?? ""}',
                             style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 16),
                           Wrap(
@@ -985,7 +997,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       TextButton.icon(
                         key: GuideKeys.recordLeaveRoomKey,
                         icon: const Icon(Icons.exit_to_app),
-                        onPressed: () => controller.leaveRoom(),
+                        onPressed: () {
+                          _roomController.clear();
+                          controller.leaveRoom();
+                        },
                         label: Text(l10n.leaveRoom),
                       ),
                     ],
