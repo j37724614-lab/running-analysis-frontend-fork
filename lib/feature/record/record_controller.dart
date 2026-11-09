@@ -98,11 +98,20 @@ class RecordController extends StateNotifier<RecordState> {
             state.status == RecordStatus.idle || state.status == RecordStatus.connecting;
         final newStatus = justConnected ? RecordStatus.ready : state.status;
         final wasPaused = state.pauseAutoUpload;
+        final expectedCount =
+            (msg.data['expectedCameraCount'] as int?) ?? state.expectedCameraCount;
+        // A camera position beyond the room's camera count (e.g. camera 3 in a 2-camera room).
+        final isInvalidCameraIndex =
+            state.myCameraIndex != null &&
+            expectedCount > 0 &&
+            (state.myCameraIndex! < 0 || state.myCameraIndex! >= expectedCount);
         state = state.copyWith(
           status: newStatus,
           roomId: roomId,
           members: members,
-          expectedCameraCount: msg.data['expectedCameraCount'] ?? state.expectedCameraCount,
+          expectedCameraCount: expectedCount,
+          clearMyCameraIndex: isInvalidCameraIndex,
+          error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
           slowNetworkMode: msg.data['slowNetworkMode'] ?? state.slowNetworkMode,
           pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
         );
@@ -170,7 +179,7 @@ class RecordController extends StateNotifier<RecordState> {
       case RecordMessageType.controlRejected:
         state = state.copyWith(
           isWaitingForControlApproval: false,
-          error: msg.data['message'] ?? '要求控制權被拒絕',
+          error: msg.data['message'] ?? 'controlDenied',
         );
         break;
       case RecordMessageType.error:
@@ -230,7 +239,11 @@ class RecordController extends StateNotifier<RecordState> {
   }
 
   void toggleMasterRecording(bool enabled, [int? index]) {
-    state = state.copyWith(isRecordingEnabled: enabled, myCameraIndex: enabled ? index : null);
+    state = state.copyWith(
+      isRecordingEnabled: enabled,
+      myCameraIndex: enabled ? index : null,
+      clearMyCameraIndex: !enabled,
+    );
 
     if (state.status == RecordStatus.ready) {
       // 1. 回報加入/離開為相機身分
@@ -240,10 +253,8 @@ class RecordController extends StateNotifier<RecordState> {
       );
       _send(msg);
 
-      // 2. 如果是正在加入且目前設備已橫放，則立即主動補送 Ready 狀態
-      if (enabled && state.isPhysicallyReady) {
-        updateReadyStatus(true);
-      }
+      // 2. 同步 Ready 狀態（必須同時橫放且已標註錨點才算 Ready；不當相機時視為 Ready）
+      updateReadyStatus(enabled ? (state.isPhysicallyReady && state.anchorIsSet) : true);
     }
   }
 

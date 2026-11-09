@@ -711,6 +711,30 @@ abstract class AppLocalizations {
   /// **'尚未分配相機編號'**
   String get cameraNotAssigned;
 
+  /// No description provided for @duplicateCameraPosition.
+  ///
+  /// In zh, this message translates to:
+  /// **'相機位置重複'**
+  String get duplicateCameraPosition;
+
+  /// No description provided for @duplicateCameraPositionWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'此相機位置與其他裝置重複，請更換相機位置'**
+  String get duplicateCameraPositionWarning;
+
+  /// No description provided for @duplicateCameraPositionError.
+  ///
+  /// In zh, this message translates to:
+  /// **'相機位置重複（{cameras}），請先調整各裝置的相機位置'**
+  String duplicateCameraPositionError(String cameras);
+
+  /// No description provided for @invalidCameraPosition.
+  ///
+  /// In zh, this message translates to:
+  /// **'所選相機位置不存在（此房間僅有 {count} 台相機），請重新選擇相機位置'**
+  String invalidCameraPosition(int count);
+
   /// No description provided for @orientationLandscapeRequired.
   ///
   /// In zh, this message translates to:
@@ -2456,6 +2480,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未偵測到陀螺儀感測器'**
   String get levelSensorUnavailable;
+
+  /// No description provided for @slavesNotReadyWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'{cameras} 尚未準備就緒 (請確認橫放與錨點設定)'**
+  String slavesNotReadyWarning(String cameras);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

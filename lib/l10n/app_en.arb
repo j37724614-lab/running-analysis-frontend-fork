@@ -107,6 +107,24 @@
   "point5": "Point 5 (Top-Middle)",
   "point6": "Point 6 (Bottom-Middle)",
   "cameraNotAssigned": "Camera not assigned",
+  "duplicateCameraPosition": "Duplicate camera position",
+  "duplicateCameraPositionWarning": "This camera position is duplicated with another device. Please change it.",
+  "duplicateCameraPositionError": "Duplicate camera position ({cameras}). Please adjust camera positions before recording.",
+  "@duplicateCameraPositionError": {
+    "placeholders": {
+      "cameras": {
+        "type": "String"
+      }
+    }
+  },
+  "invalidCameraPosition": "The selected camera position does not exist (this room only has {count} camera(s)). Please select a valid camera position.",
+  "@invalidCameraPosition": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "orientationLandscapeRequired": "Please rotate device to landscape to record",
   "connectedStatus": "Connection Status",
   "controlGranted": "Control Granted",
@@ -434,5 +452,7 @@
   "levelIndicator": "Spirit Level",
   "levelCalibrated": "Level",
   "levelPitch": "Pitch",
-  "levelSensorUnavailable": "Gyroscope sensor unavailable"
+  "levelSensorUnavailable": "Gyroscope sensor unavailable",
+  "slavesNotReadyWarning": "{cameras} not ready (please check orientation and anchor)",
+  "@slavesNotReadyWarning": {"placeholders": {"cameras": {"type": "String"}}}
 }

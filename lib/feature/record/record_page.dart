@@ -155,10 +155,20 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
     ref.listen(recordControllerProvider.select((s) => s.error), (prev, next) {
       if (next != null && next != prev) {
+        final isInvalidCamPos = next.startsWith('invalidCameraPosition:');
+        final String errorMsg;
+        if (next == 'controlDenied') {
+          errorMsg = l10n.controlDenied;
+        } else if (isInvalidCamPos) {
+          final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
+          errorMsg = l10n.invalidCameraPosition(count);
+        } else {
+          errorMsg = next;
+        }
         toastification.show(
           context: context,
           title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-          description: Text(next),
+          description: Text(errorMsg),
           type: ToastificationType.error,
           style: ToastificationStyle.minimal,
           alignment: Alignment.bottomCenter,
@@ -340,33 +350,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               l10n.slaveDevice,
                               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             ),
-                            if (_roomController.text.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.auto_awesome,
-                                      size: 14,
-                                      color: Theme.of(context).primaryColorDark,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${l10n.autoFilledRoomNumber}: ${_roomController.text}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Theme.of(context).primaryColorDark,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             TextField(
                               controller: _roomController,
                               decoration: InputDecoration(
@@ -424,7 +407,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Widget _buildRoomView(RecordState state, RecordController controller, {bool isTourDemo = false}) {
     final l10n = context.l10n;
     final analysisState = ref.watch(analysisRunControllerProvider);
-    final connectedCameraIndexes = state.members.map((m) => m.cameraIndex).whereType<int>().toSet();
+    final connectedCameraIndexes = state.members
+        .map((m) => m.cameraIndex)
+        .whereType<int>()
+        .where((i) => i >= 0 && i < state.expectedCameraCount)
+        .toSet();
     final areAllCamerasConnected =
         state.expectedCameraCount > 0 &&
         List.generate(
@@ -432,8 +419,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           (i) => i,
         ).every((i) => connectedCameraIndexes.contains(i));
 
-    final participatingMembers = state.members.where((m) => m.cameraIndex != null);
-    final areAllParticipatingReady = participatingMembers.every((m) => m.isReady);
+    final participatingMembers = state.members.where(
+      (m) =>
+          m.cameraIndex != null &&
+          m.cameraIndex! >= 0 &&
+          m.cameraIndex! < state.expectedCameraCount,
+    );
+    final isMasterCamera = state.isRecordingEnabled && state.myCameraIndex != null;
+    final isMasterReady = !isMasterCamera || (state.isPhysicallyReady && state.anchorIsSet);
+    final areAllParticipatingReady = isMasterReady && participatingMembers.every((m) => m.isReady);
+
+    final Map<int, int> cameraIndexCounts = {};
+    for (final m in participatingMembers) {
+      final idx = m.cameraIndex!;
+      cameraIndexCounts[idx] = (cameraIndexCounts[idx] ?? 0) + 1;
+    }
+    final duplicateCameraIndexes =
+        cameraIndexCounts.entries.where((e) => e.value > 1).map((e) => e.key).toList()..sort();
+    final hasDuplicateCameras = duplicateCameraIndexes.isNotEmpty;
+    final isMyCameraDuplicated =
+        state.myCameraIndex != null && (cameraIndexCounts[state.myCameraIndex!] ?? 0) > 1;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -585,7 +590,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                               subtitle: state.isRecordingEnabled
-                                  ? Text('${l10n.camera} ${state.myCameraIndex! + 1}')
+                                  ? Text(
+                                      isMyCameraDuplicated
+                                          ? '${l10n.camera} ${state.myCameraIndex! + 1} (${l10n.duplicateCameraPosition})'
+                                          : '${l10n.camera} ${state.myCameraIndex! + 1}',
+                                      style: isMyCameraDuplicated
+                                          ? const TextStyle(
+                                              color: Colors.red,
+                                              fontWeight: FontWeight.bold,
+                                            )
+                                          : null,
+                                    )
                                   : Text(l10n.roleMaster),
                               trailing: Switch(
                                 value: state.isRecordingEnabled,
@@ -630,6 +645,29 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           }),
                                         ),
                                       ),
+                                      if (isMyCameraDuplicated) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            const Icon(
+                                              Icons.error_outline,
+                                              color: Colors.red,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                l10n.duplicateCameraPositionWarning,
+                                                style: const TextStyle(
+                                                  color: Colors.red,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -677,6 +715,25 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 }
                               },
                             ),
+                            if (isMyCameraDuplicated) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  const Icon(Icons.error_outline, color: Colors.red, size: 16),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.duplicateCameraPositionWarning,
+                                      style: const TextStyle(
+                                        color: Colors.red,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ],
@@ -700,6 +757,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 separatorBuilder: (context, index) => const Divider(),
                                 itemBuilder: (context, index) {
                                   final member = state.members[index];
+                                  final hasCamera =
+                                      member.cameraIndex != null &&
+                                      member.cameraIndex! >= 0 &&
+                                      member.cameraIndex! < state.expectedCameraCount;
+                                  final isDuplicateCamera =
+                                      hasCamera &&
+                                      (cameraIndexCounts[member.cameraIndex!] ?? 0) > 1;
+                                  // A host that is not recording needs no camera; everyone else
+                                  // needs a unique, valid position and to report ready.
+                                  final isMemberReady = member.isMaster && !hasCamera
+                                      ? true
+                                      : hasCamera && !isDuplicateCamera && member.isReady;
                                   return ListTile(
                                     leading: CircleAvatar(child: Text('${index + 1}')),
                                     title: Row(
@@ -732,9 +801,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          member.cameraIndex != null
-                                              ? '${l10n.camera} ${member.cameraIndex! + 1}'
+                                          hasCamera
+                                              ? (isDuplicateCamera
+                                                    ? '${l10n.camera} ${member.cameraIndex! + 1} (${l10n.duplicateCameraPosition})'
+                                                    : '${l10n.camera} ${member.cameraIndex! + 1}')
                                               : l10n.cameraNotAssigned,
+                                          style: isDuplicateCamera
+                                              ? const TextStyle(
+                                                  color: Colors.red,
+                                                  fontWeight: FontWeight.bold,
+                                                )
+                                              : null,
                                         ),
                                         if (member.pendingUploadCount > 0)
                                           _buildPendingUploadBadge(
@@ -744,8 +821,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       ],
                                     ),
                                     trailing: Icon(
-                                      member.isReady ? Icons.check_circle : Icons.error,
-                                      color: member.isReady ? Colors.green : Colors.red,
+                                      isMemberReady ? Icons.check_circle : Icons.error,
+                                      color: isMemberReady ? Colors.green : Colors.red,
                                     ),
                                   );
                                 },
@@ -904,6 +981,26 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 );
                                 return;
                               }
+                              if (hasDuplicateCameras) {
+                                final duplicateNames = duplicateCameraIndexes
+                                    .map((i) => '${l10n.camera} ${i + 1}')
+                                    .join('、');
+                                toastification.show(
+                                  context: context,
+                                  title: const Text(
+                                    'Error',
+                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                  description: Text(
+                                    l10n.duplicateCameraPositionError(duplicateNames),
+                                  ),
+                                  type: ToastificationType.error,
+                                  style: ToastificationStyle.minimal,
+                                  alignment: Alignment.bottomCenter,
+                                  autoCloseDuration: const Duration(seconds: 4),
+                                );
+                                return;
+                              }
                               if (!areAllCamerasConnected) {
                                 toastification.show(
                                   context: context,
@@ -923,13 +1020,38 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               }
 
                               if (!areAllParticipatingReady) {
+                                final isMasterNotReady =
+                                    isMasterCamera &&
+                                    (!state.isPhysicallyReady || !state.anchorIsSet);
+                                final notReadySlaves = participatingMembers
+                                    .where((m) => !m.isReady && !(m.isMaster && isMasterCamera))
+                                    .toList();
+                                final masterNotReadyMsg =
+                                    !state.isPhysicallyReady && !state.anchorIsSet
+                                    ? '${l10n.orientationLandscapeRequired}\n${l10n.pleaseSetAnchorFullscreen}'
+                                    : (!state.isPhysicallyReady
+                                          ? l10n.orientationLandscapeRequired
+                                          : l10n.pleaseSetAnchorFullscreen);
+
+                                final String warningMsg;
+                                if (notReadySlaves.isNotEmpty) {
+                                  final cameraNames = notReadySlaves
+                                      .map((m) => '${l10n.camera} ${(m.cameraIndex ?? 0) + 1}')
+                                      .join('、');
+                                  warningMsg = isMasterNotReady
+                                      ? '$masterNotReadyMsg\n${l10n.slavesNotReadyWarning(cameraNames)}'
+                                      : l10n.slavesNotReadyWarning(cameraNames);
+                                } else {
+                                  warningMsg = masterNotReadyMsg;
+                                }
+
                                 toastification.show(
                                   context: context,
                                   title: const Text(
                                     'Warning',
                                     style: TextStyle(fontWeight: FontWeight.bold),
                                   ),
-                                  description: Text(l10n.orientationLandscapeRequired),
+                                  description: Text(warningMsg),
                                   alignment: Alignment.bottomCenter,
                                   type: ToastificationType.warning,
                                   style: ToastificationStyle.minimal,

@@ -72,6 +72,59 @@ void main() {
     expect(state.members, isEmpty);
   });
 
+  test('a camera position beyond the room camera count is cleared with an error code', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+    String message(String type, Map<String, dynamic> data) =>
+        jsonEncode({'type': type, 'data': data});
+
+    // joinRoom opens a socket; set the chosen position the same way the state would after it.
+    controller.toggleMasterRecording(true, 2);
+    controller.receive(
+      message('roomStatus', {'roomId': 'R', 'expectedCameraCount': 2, 'members': []}),
+    );
+
+    final state = container.read(recordControllerProvider);
+    expect(state.myCameraIndex, isNull);
+    expect(state.error, 'invalidCameraPosition:2');
+  });
+
+  test('a valid camera position is kept', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+
+    controller.toggleMasterRecording(true, 1);
+    controller.receive(
+      jsonEncode({
+        'type': 'roomStatus',
+        'data': {'roomId': 'R', 'expectedCameraCount': 2, 'members': []},
+      }),
+    );
+
+    final state = container.read(recordControllerProvider);
+    expect(state.myCameraIndex, 1);
+    expect(state.error, isNull);
+  });
+
+  test('turning off host recording clears the host camera position', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+
+    controller.toggleMasterRecording(true, 0);
+    controller.toggleMasterRecording(false);
+
+    expect(container.read(recordControllerProvider).myCameraIndex, isNull);
+  });
+
   test('recording failures leave uploading state and expose an actionable error', () {
     final container = ProviderContainer(
       overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],

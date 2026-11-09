@@ -322,6 +322,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cameraNotAssigned => 'Camera not assigned';
 
   @override
+  String get duplicateCameraPosition => 'Duplicate camera position';
+
+  @override
+  String get duplicateCameraPositionWarning =>
+      'This camera position is duplicated with another device. Please change it.';
+
+  @override
+  String duplicateCameraPositionError(String cameras) {
+    return 'Duplicate camera position ($cameras). Please adjust camera positions before recording.';
+  }
+
+  @override
+  String invalidCameraPosition(int count) {
+    return 'The selected camera position does not exist (this room only has $count camera(s)). Please select a valid camera position.';
+  }
+
+  @override
   String get orientationLandscapeRequired => 'Please rotate device to landscape to record';
 
   @override
@@ -1276,4 +1293,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get levelSensorUnavailable => 'Gyroscope sensor unavailable';
+
+  @override
+  String slavesNotReadyWarning(String cameras) {
+    return '$cameras not ready (please check orientation and anchor)';
+  }
 }

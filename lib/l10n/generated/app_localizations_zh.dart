@@ -320,6 +320,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraNotAssigned => '尚未分配相機編號';
 
   @override
+  String get duplicateCameraPosition => '相機位置重複';
+
+  @override
+  String get duplicateCameraPositionWarning => '此相機位置與其他裝置重複，請更換相機位置';
+
+  @override
+  String duplicateCameraPositionError(String cameras) {
+    return '相機位置重複（$cameras），請先調整各裝置的相機位置';
+  }
+
+  @override
+  String invalidCameraPosition(int count) {
+    return '所選相機位置不存在（此房間僅有 $count 台相機），請重新選擇相機位置';
+  }
+
+  @override
   String get orientationLandscapeRequired => '請將手機橫放以開始錄影';
 
   @override
@@ -1220,4 +1236,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get levelSensorUnavailable => '未偵測到陀螺儀感測器';
+
+  @override
+  String slavesNotReadyWarning(String cameras) {
+    return '$cameras 尚未準備就緒 (請確認橫放與錨點設定)';
+  }
 }
