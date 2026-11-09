@@ -12,3 +12,5 @@ final playbackSidebarExpandedProvider = StateProvider<bool>((ref) => false);
 final comparisonReportProvider = FutureProvider.family<ComparisonReport, String>(
   (ref, comparisonGroupId) => ref.watch(backendProvider).getComparisonReport(comparisonGroupId),
 );
+
+final playbackTourActiveProvider = StateProvider<bool>((ref) => false);
