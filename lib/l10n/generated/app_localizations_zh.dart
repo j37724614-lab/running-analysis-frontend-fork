@@ -511,6 +511,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localRecording => '本機參與錄影';
 
   @override
+  String get localRecordingAnalysisDescription => '停止錄影後，這台 iPhone 會執行完整 Local 分析，再同步原始影片與結果。';
+
+  @override
+  String get localRecordingSingleCameraOnly => 'Local 現場錄影目前只支援一台 iPhone、一個相機；多相機房間仍使用 Server 分析。';
+
+  @override
+  String get localAnalysisInProgress => '正在執行 Local 分析...';
+
+  @override
+  String get localAnalysisFailed => 'Local 分析失敗，錄影檔已保留，可重新嘗試。';
+
+  @override
+  String get retryLocalAnalysis => '重試 Local';
+
+  @override
   String get changeCameraPosition => '更改相機位置:';
 
   @override

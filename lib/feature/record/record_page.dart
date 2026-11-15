@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/guide/guide_tour_service.dart';
+import 'package:frontend/feature/analysis/analysis_mode.dart';
+import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -404,6 +406,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   Widget _buildRoomView(RecordState state, RecordController controller, {bool isTourDemo = false}) {
     final l10n = context.l10n;
+    final analysisState = ref.watch(analysisRunControllerProvider);
     final connectedCameraIndexes = state.members.map((m) => m.cameraIndex).whereType<int>().toSet();
     final areAllCamerasConnected =
         state.expectedCameraCount > 0 &&
@@ -718,6 +721,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               ),
                       ),
                       if (state.role == RecordRole.master) ...[
+                        if (state.analysisMode == AnalysisMode.local &&
+                            analysisState.local.outcome == RunOutcome.failed) ...[
+                          Text(
+                            analysisState.local.lastEvent?.message ?? l10n.localAnalysisFailed,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                          ),
+                          FilledButton.tonal(
+                            onPressed: controller.retryLocalAnalysis,
+                            child: Text(l10n.retryLocalAnalysis),
+                          ),
+                        ],
                         if (state.status == RecordStatus.recording) ...[
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -757,7 +772,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               const SpinKitDoubleBounce(color: Color(0xFF79A9EA), size: 20),
                               const SizedBox(width: 8),
                               Text(
-                                l10n.autoUploading,
+                                state.analysisMode == AnalysisMode.local
+                                    ? analysisState.local.lastEvent?.message ??
+                                          l10n.localAnalysisInProgress
+                                    : l10n.autoUploading,
                                 style: const TextStyle(
                                   color: Color(0xFF2A3E5C),
                                   fontWeight: FontWeight.bold,
@@ -766,6 +784,18 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               ),
                             ],
                           ),
+                          if (state.analysisMode == AnalysisMode.local &&
+                              analysisState.local.lastEvent?.progress != null) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: 320,
+                              child: LinearProgressIndicator(
+                                value: analysisState.local.lastEvent!.progress,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text('${(analysisState.local.lastEvent!.progress! * 100).round()}%'),
+                          ],
                           const SizedBox(height: 16),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
@@ -776,7 +806,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 borderRadius: BorderRadius.circular(30),
                               ),
                             ),
-                            onPressed: null,
+                            onPressed: state.analysisMode == AnalysisMode.local
+                                ? controller.cancelLocalAnalysis
+                                : null,
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -789,7 +821,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                Text(l10n.autoUploading, style: const TextStyle(fontSize: 20)),
+                                Text(
+                                  state.analysisMode == AnalysisMode.local
+                                      ? l10n.cancel
+                                      : l10n.autoUploading,
+                                  style: const TextStyle(fontSize: 20),
+                                ),
                               ],
                             ),
                           ),
@@ -925,6 +962,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Widget _buildConfigSection(RecordState state, RecordController controller) {
     final l10n = context.l10n;
     final runners = ref.watch(uploadRunnerListProvider);
+    final localEnabled = ref.watch(localAnalysisFeatureEnabledProvider);
+    final analysisState = ref.watch(analysisRunControllerProvider);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -940,6 +979,31 @@ class _RecordPageState extends ConsumerState<RecordPage> {
             l10n.cameraSettings,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
+          if (localEnabled) ...[
+            SegmentedButton<AnalysisMode>(
+              segments: [
+                const ButtonSegment(value: AnalysisMode.server, label: Text('Server')),
+                ButtonSegment(
+                  value: AnalysisMode.local,
+                  label: const Text('Local'),
+                  enabled: state.expectedCameraCount == 1,
+                ),
+              ],
+              selected: {state.analysisMode},
+              onSelectionChanged: analysisState.isRunning
+                  ? null
+                  : (selection) => controller.setAnalysisMode(selection.single),
+            ),
+            Text(
+              state.expectedCameraCount == 1
+                  ? l10n.localRecordingAnalysisDescription
+                  : l10n.localRecordingSingleCameraOnly,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: state.expectedCameraCount == 1 ? Colors.black54 : Colors.orange[800],
+              ),
+            ),
+          ],
           Wrap(
             spacing: 16,
             runSpacing: 16,

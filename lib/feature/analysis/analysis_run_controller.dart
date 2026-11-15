@@ -8,6 +8,7 @@ import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/backend_local_result_synchronizer.dart';
 import 'package:frontend/feature/analysis/local_analysis_adapter.dart';
+import 'package:frontend/feature/analysis/local_sync_job_store.dart';
 import 'package:frontend/feature/analysis/server_analysis_adapter.dart';
 import 'package:frontend/feature/analysis/uuid_v4.dart';
 
@@ -118,6 +119,18 @@ class AnalysisRunController extends StateNotifier<AnalysisRunState> {
 
   StreamSubscription<AnalysisEvent>? _serverSubscription;
   StreamSubscription<AnalysisEvent>? _localSubscription;
+  bool _restoreAttempted = false;
+
+  Future<void> restorePendingLocalSync() async {
+    if (_restoreAttempted || state.isRunning) return;
+    _restoreAttempted = true;
+    final executor = localExecutor;
+    if (executor is! PendingAnalysisSyncExecutor || executor is! AnalysisSyncRetryExecutor) return;
+    final pending = await (executor as PendingAnalysisSyncExecutor).pendingSync();
+    if (pending == null || state.isRunning || state.lastRequest != null) return;
+    state = AnalysisRunState(mode: AnalysisMode.local, lastRequest: pending.request);
+    _retryLocalSync(executor as AnalysisSyncRetryExecutor, pending.request, pending.bundlePath);
+  }
 
   Future<void> start(AnalysisMode mode, AnalysisRequest request) async {
     await _serverSubscription?.cancel();
@@ -180,6 +193,25 @@ class AnalysisRunController extends StateNotifier<AnalysisRunState> {
         );
   }
 
+  void _retryLocalSync(
+    AnalysisSyncRetryExecutor executor,
+    AnalysisRequest request,
+    String bundlePath,
+  ) {
+    state = state.copyWith(local: const SideProgress(outcome: RunOutcome.running));
+    _localSubscription = executor
+        .retrySync(request, bundlePath)
+        .listen(
+          (event) => state = state.copyWith(local: _sideProgressFor(event)),
+          onError: (Object error) => state = state.copyWith(
+            local: SideProgress(
+              outcome: RunOutcome.failed,
+              lastEvent: AnalysisEvent.failed(error: error, bundlePath: bundlePath),
+            ),
+          ),
+        );
+  }
+
   /// Cancels whichever side(s) are still running. A side that already
   /// reached a terminal state (succeeded/failed) keeps that state - cancel
   /// never retroactively discards a completed result (規劃書 §6 Compare 路徑
@@ -210,7 +242,13 @@ class AnalysisRunController extends StateNotifier<AnalysisRunState> {
     }
     if (state.local.outcome == RunOutcome.failed) {
       await _localSubscription?.cancel();
-      _startLocal(request);
+      final bundlePath = state.local.lastEvent?.bundlePath;
+      final executor = localExecutor;
+      if (bundlePath != null && bundlePath.isNotEmpty && executor is AnalysisSyncRetryExecutor) {
+        _retryLocalSync(executor as AnalysisSyncRetryExecutor, request, bundlePath);
+      } else {
+        _startLocal(request);
+      }
     }
   }
 
@@ -227,10 +265,13 @@ class AnalysisRunController extends StateNotifier<AnalysisRunState> {
 
 final analysisRunControllerProvider =
     StateNotifierProvider<AnalysisRunController, AnalysisRunState>((ref) {
-      return AnalysisRunController(
+      final controller = AnalysisRunController(
         serverExecutor: ServerAnalysisAdapter(backend: ref.watch(backendProvider)),
         localExecutor: LocalAnalysisAdapter(
           synchronizer: BackendLocalResultSynchronizer(backend: ref.watch(backendProvider)),
+          syncJobStore: SharedPreferencesLocalSyncJobStore(),
         ),
       );
+      unawaited(controller.restorePendingLocalSync());
+      return controller;
     });

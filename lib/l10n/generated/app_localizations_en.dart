@@ -516,6 +516,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localRecording => 'Local Device Records';
 
   @override
+  String get localRecordingAnalysisDescription =>
+      'After recording stops, this iPhone runs the complete Local analysis and then syncs the video and results.';
+
+  @override
+  String get localRecordingSingleCameraOnly =>
+      'Local live recording currently supports one iPhone and one camera only. Multi-camera rooms use Server analysis.';
+
+  @override
+  String get localAnalysisInProgress => 'Running Local analysis...';
+
+  @override
+  String get localAnalysisFailed => 'Local analysis failed. The recorded video was kept for retry.';
+
+  @override
+  String get retryLocalAnalysis => 'Retry Local';
+
+  @override
   String get changeCameraPosition => 'Change Camera Position:';
 
   @override

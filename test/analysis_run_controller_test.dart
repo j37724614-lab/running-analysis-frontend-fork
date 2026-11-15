@@ -37,6 +37,17 @@ class FakeAnalysisExecutor implements AnalysisExecutor {
   void emitFailed(Object error) => controller.add(AnalysisEvent.failed(error: error));
 }
 
+class FakeSyncRetryExecutor extends FakeAnalysisExecutor implements AnalysisSyncRetryExecutor {
+  int syncRetryCallCount = 0;
+  final syncController = StreamController<AnalysisEvent>.broadcast();
+
+  @override
+  Stream<AnalysisEvent> retrySync(AnalysisRequest request, String bundlePath) {
+    syncRetryCallCount++;
+    return syncController.stream;
+  }
+}
+
 AnalysisRequest _request() => AnalysisRequest(
   runnerId: 'runner-1',
   date: DateTime(2026, 1, 1),
@@ -173,6 +184,28 @@ void main() {
     expect(server.analyzeCallCount, 1); // untouched
     expect(controller.state.server.runSessionId, 'server-session');
     expect(controller.state.local.outcome, RunOutcome.running);
+  });
+
+  test('retryFailedSide retries only bundle sync when native analysis already completed', () async {
+    final syncLocal = FakeSyncRetryExecutor();
+    final syncController = AnalysisRunController(serverExecutor: server, localExecutor: syncLocal);
+    addTearDown(syncController.dispose);
+
+    await syncController.start(AnalysisMode.local, _request());
+    syncLocal.controller.add(
+      AnalysisEvent.failed(
+        error: StateError('network down'),
+        errorCode: 'sync_failed',
+        bundlePath: '/tmp/completed-bundle',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    await syncController.retryFailedSide();
+
+    expect(syncLocal.analyzeCallCount, 1);
+    expect(syncLocal.syncRetryCallCount, 1);
+    expect(syncController.state.local.outcome, RunOutcome.running);
   });
 
   test('provider wires a real ServerAnalysisAdapter and LocalAnalysisAdapter without throwing', () {

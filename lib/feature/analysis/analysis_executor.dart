@@ -1,5 +1,6 @@
 import 'package:frontend/feature/analysis/analysis_event.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
+import 'package:frontend/feature/analysis/local_sync_job_store.dart';
 
 /// The one seam the upload UI, progress screen, cancel button and result
 /// navigation depend on - they never need to know whether a run is Server or
@@ -22,4 +23,14 @@ abstract interface class AnalysisExecutor {
 
 abstract interface class DisposableAnalysisExecutor {
   Future<void> dispose();
+}
+
+/// Optional capability for Local executors whose native work has completed
+/// and only the backend bundle synchronization needs to be retried.
+abstract interface class AnalysisSyncRetryExecutor {
+  Stream<AnalysisEvent> retrySync(AnalysisRequest request, String bundlePath);
+}
+
+abstract interface class PendingAnalysisSyncExecutor {
+  Future<PendingLocalSyncJob?> pendingSync();
 }

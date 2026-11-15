@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/analysis/analysis_event.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/local_analysis_adapter.dart';
+import 'package:frontend/feature/analysis/local_analysis_artifact_cleaner.dart';
+import 'package:frontend/feature/analysis/local_sync_job_store.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:runner_pose/runner_analysis.dart';
 
@@ -32,12 +34,51 @@ class FakeLocalPlatform implements RunnerAnalysisPlatform {
 class FakeLocalResultSynchronizer implements LocalResultSynchronizer {
   AnalysisRequest? request;
   String? bundlePath;
+  var cancelCalls = 0;
 
   @override
-  Future<LocalSyncResult> sync(AnalysisRequest request, String bundlePath) async {
+  Future<LocalSyncResult> sync(
+    AnalysisRequest request,
+    String bundlePath, {
+    void Function(int sentBytes, int totalBytes)? onProgress,
+  }) async {
     this.request = request;
     this.bundlePath = bundlePath;
+    onProgress?.call(25, 100);
+    onProgress?.call(100, 100);
     return const LocalSyncResult(runSessionId: 'session-local', analysisRunId: 'run-local');
+  }
+
+  @override
+  Future<void> cancel() async => cancelCalls++;
+}
+
+class FakeLocalAnalysisArtifactCleaner implements LocalAnalysisArtifactCleaner {
+  String? bundlePath;
+  List<String>? inputVideoPaths;
+
+  @override
+  Future<void> removeSynchronizedArtifacts({
+    required String bundlePath,
+    required List<String> inputVideoPaths,
+  }) async {
+    this.bundlePath = bundlePath;
+    this.inputVideoPaths = inputVideoPaths;
+  }
+}
+
+class MemoryLocalSyncJobStore implements LocalSyncJobStore {
+  PendingLocalSyncJob? job;
+
+  @override
+  Future<void> save(PendingLocalSyncJob job) async => this.job = job;
+
+  @override
+  Future<PendingLocalSyncJob?> load() async => job;
+
+  @override
+  Future<void> clear(String requestId) async {
+    if (job?.request.requestId == requestId) job = null;
   }
 }
 
@@ -45,7 +86,32 @@ class HangingLocalResultSynchronizer implements LocalResultSynchronizer {
   final completer = Completer<LocalSyncResult>();
 
   @override
-  Future<LocalSyncResult> sync(AnalysisRequest request, String bundlePath) => completer.future;
+  Future<LocalSyncResult> sync(
+    AnalysisRequest request,
+    String bundlePath, {
+    void Function(int sentBytes, int totalBytes)? onProgress,
+  }) => completer.future;
+
+  @override
+  Future<void> cancel() async {}
+}
+
+class FlakyLocalResultSynchronizer implements LocalResultSynchronizer {
+  var calls = 0;
+
+  @override
+  Future<LocalSyncResult> sync(
+    AnalysisRequest request,
+    String bundlePath, {
+    void Function(int sentBytes, int totalBytes)? onProgress,
+  }) async {
+    calls++;
+    if (calls == 1) throw StateError('temporary network failure');
+    return const LocalSyncResult(runSessionId: 'session-local', analysisRunId: 'run-local');
+  }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 AnalysisRequest request() => AnalysisRequest(
@@ -213,9 +279,11 @@ void main() {
   test('local adapter syncs a completed bundle before exposing runSessionId', () async {
     final platform = FakeLocalPlatform();
     final synchronizer = FakeLocalResultSynchronizer();
+    final cleaner = FakeLocalAnalysisArtifactCleaner();
     final adapter = LocalAnalysisAdapter(
       analysis: RunnerAnalysis(platform: platform),
       synchronizer: synchronizer,
+      artifactCleaner: cleaner,
       requestIdFactory: () => '11111111-1111-4111-8111-111111111111',
     );
 
@@ -232,10 +300,19 @@ void main() {
     await platform.events.close();
     final received = await receivedFuture;
 
-    expect(received.map((event) => event.stage), [AnalysisStage.sync, AnalysisStage.completed]);
+    expect(received.map((event) => event.stage), [
+      AnalysisStage.sync,
+      AnalysisStage.sync,
+      AnalysisStage.sync,
+      AnalysisStage.completed,
+    ]);
+    expect(received[1].progress, 0.25);
+    expect(received[2].progress, 1.0);
     expect(received.last.runSessionId, 'session-local');
     expect(received.last.bundlePath, '/results/run-id');
     expect(synchronizer.bundlePath, '/results/run-id');
+    expect(cleaner.bundlePath, '/results/run-id');
+    expect(cleaner.inputVideoPaths, ['/tmp/input.mov']);
 
     await adapter.dispose();
   });
@@ -297,6 +374,71 @@ void main() {
     expect(received.last.bundlePath, '/results/run-id');
     expect(received.last.message, contains('同步'));
 
+    await adapter.dispose();
+  });
+
+  test('sync retry does not invoke native analysis a second time', () async {
+    final platform = FakeLocalPlatform();
+    final synchronizer = FlakyLocalResultSynchronizer();
+    final adapter = LocalAnalysisAdapter(
+      analysis: RunnerAnalysis(platform: platform),
+      synchronizer: synchronizer,
+      requestIdFactory: () => '11111111-1111-4111-8111-111111111111',
+    );
+
+    final firstRun = adapter.analyze(request()).toList();
+    await Future<void>.delayed(Duration.zero);
+    platform.events.add(
+      const LocalAnalysisEvent(
+        stage: LocalAnalysisStage.completed,
+        status: LocalAnalysisEventStatus.completed,
+        sequence: 6,
+        bundlePath: '/results/run-id',
+      ),
+    );
+    await platform.events.close();
+    final failed = await firstRun;
+    expect(failed.last.errorCode, 'sync_failed');
+
+    final retried = await adapter.retrySync(request(), '/results/run-id').toList();
+
+    expect(synchronizer.calls, 2);
+    expect(platform.request, isNotNull);
+    expect(retried.map((event) => event.stage), [AnalysisStage.sync, AnalysisStage.completed]);
+    await adapter.dispose();
+  });
+
+  test('pending sync survives failure and is cleared only after success', () async {
+    final platform = FakeLocalPlatform();
+    final store = MemoryLocalSyncJobStore();
+    final synchronizer = FlakyLocalResultSynchronizer();
+    final adapter = LocalAnalysisAdapter(
+      analysis: RunnerAnalysis(platform: platform),
+      synchronizer: synchronizer,
+      syncJobStore: store,
+      requestIdFactory: () => '11111111-1111-4111-8111-111111111111',
+    );
+
+    final firstRun = adapter.analyze(request()).toList();
+    await Future<void>.delayed(Duration.zero);
+    platform.events.add(
+      const LocalAnalysisEvent(
+        stage: LocalAnalysisStage.completed,
+        status: LocalAnalysisEventStatus.completed,
+        sequence: 6,
+        bundlePath: '/results/run-id',
+      ),
+    );
+    await platform.events.close();
+    expect((await firstRun).last.errorCode, 'sync_failed');
+    expect((await adapter.pendingSync())?.bundlePath, '/results/run-id');
+
+    final pending = (await adapter.pendingSync())!;
+    expect(
+      (await adapter.retrySync(pending.request, pending.bundlePath).toList()).last.stage,
+      AnalysisStage.completed,
+    );
+    expect(await adapter.pendingSync(), isNull);
     await adapter.dispose();
   });
 }

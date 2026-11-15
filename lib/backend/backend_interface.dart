@@ -10,6 +10,8 @@ import 'package:frontend/entities/local_analysis_run_ref.dart';
 import 'package:frontend/entities/comparison_report.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
+typedef LocalUploadProgress = void Function(int sentBytes, int totalBytes);
+
 abstract class BackendInterface {
   Future<List<RunnerInfo>> getRunners();
   Future<List<GraphData>> getGraphData(String runSessionId);
@@ -49,6 +51,7 @@ abstract class BackendInterface {
   );
   Future<String> uploadVideo(int index, UploadVideoFile file);
   Future<LocalAnalysisRunRef> createLocalAnalysisRun({
+    required String requestId,
     required String runnerId,
     required DateTime date,
     required int cameraCount,
@@ -62,7 +65,9 @@ abstract class BackendInterface {
     required String bundlePath,
     required String idempotencyKey,
     required List<String> inputVideoPaths,
+    LocalUploadProgress? onProgress,
   });
+  Future<void> cancelLocalAnalysisUpload();
   Future<ComparisonReport> getComparisonReport(String comparisonGroupId);
   Future<List<int>> getRunSessionPdf(String runSessionId);
   Future<List<int>> getRunSessionCsv(String runSessionId);

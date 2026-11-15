@@ -1083,6 +1083,36 @@ abstract class AppLocalizations {
   /// **'本機參與錄影'**
   String get localRecording;
 
+  /// No description provided for @localRecordingAnalysisDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止錄影後，這台 iPhone 會執行完整 Local 分析，再同步原始影片與結果。'**
+  String get localRecordingAnalysisDescription;
+
+  /// No description provided for @localRecordingSingleCameraOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'Local 現場錄影目前只支援一台 iPhone、一個相機；多相機房間仍使用 Server 分析。'**
+  String get localRecordingSingleCameraOnly;
+
+  /// No description provided for @localAnalysisInProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在執行 Local 分析...'**
+  String get localAnalysisInProgress;
+
+  /// No description provided for @localAnalysisFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'Local 分析失敗，錄影檔已保留，可重新嘗試。'**
+  String get localAnalysisFailed;
+
+  /// No description provided for @retryLocalAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'重試 Local'**
+  String get retryLocalAnalysis;
+
   /// No description provided for @changeCameraPosition.
   ///
   /// In zh, this message translates to:

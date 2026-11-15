@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:camera/camera.dart';
@@ -7,9 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_video_file.dart';
+import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+import 'package:frontend/feature/upload/local_video_stager_factory.dart';
 import 'package:frontend/widget/loading_icon.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:mime/mime.dart';
@@ -24,11 +28,15 @@ class RecordCameraView extends ConsumerStatefulWidget {
 }
 
 class _RecordCameraViewState extends ConsumerState<RecordCameraView> with ChangeNotifier {
+  static const _recordingStartTimeout = Duration(seconds: 15);
+  static const _recordingStopTimeout = Duration(seconds: 30);
+
   CameraController? _controller;
   bool _isInitialized = false;
   XFile? _recordedFile;
   bool _isUploading = false;
   bool _isShowingFullscreen = false;
+  bool _isReconfiguringCamera = false;
 
   List<CameraDescription> _allBackCameras = [];
   int _currentBackCameraIndex = 0;
@@ -81,7 +89,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       _controller = CameraController(
         selectedCamera,
         ResolutionPreset.veryHigh, // 1080p
-        fps: 60,
+        fps: recordingCaptureFps(ref.read(recordControllerProvider)),
         enableAudio: true,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
@@ -134,6 +142,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   Future<void> _switchLens() async {
     if (_allBackCameras.length <= 1) return;
 
+    ref.read(recordControllerProvider.notifier).invalidateCameraCalibration();
+
     setState(() {
       _isInitialized = false;
     });
@@ -142,6 +152,36 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     await _controller?.dispose();
     await _initializeCamera();
     notifyListeners();
+  }
+
+  Future<void> _reinitializeCameraForFps() async {
+    if (_isReconfiguringCamera || !mounted) return;
+    final status = ref.read(recordControllerProvider).status;
+    if (status == RecordStatus.recording || status == RecordStatus.uploading) return;
+    _isReconfiguringCamera = true;
+    try {
+      setState(() => _isInitialized = false);
+      await _controller?.dispose();
+      await _initializeCamera();
+    } finally {
+      _isReconfiguringCamera = false;
+    }
+  }
+
+  void _listenToRecordingFps() {
+    ref.listen<int>(recordControllerProvider.select((state) => state.fps), (previous, next) {
+      if (previous != null && previous != next) {
+        unawaited(_reinitializeCameraForFps());
+      }
+    });
+  }
+
+  Future<void> _stopRecordingAfterStartTimeout(CameraController camera) async {
+    try {
+      await camera.stopVideoRecording();
+    } catch (_) {
+      // The actionable error is the start timeout; cleanup is best effort.
+    }
   }
 
   void _listenToRecordingStatus() {
@@ -153,30 +193,56 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             _isUploading = false;
           });
         }
-        if (_controller != null &&
-            _controller!.value.isInitialized &&
-            !_controller!.value.isRecordingVideo) {
-          try {
-            await _controller!.startVideoRecording();
-          } catch (e) {
-            if (kDebugMode) print('錄影啟動失敗: $e');
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized || camera.value.isRecordingVideo) {
+          ref
+              .read(recordControllerProvider.notifier)
+              .reportRecordingFailure('無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。');
+          return;
+        }
+        try {
+          await camera.startVideoRecording().timeout(_recordingStartTimeout);
+        } on TimeoutException {
+          if (camera.value.isRecordingVideo) {
+            unawaited(_stopRecordingAfterStartTimeout(camera));
           }
+          ref
+              .read(recordControllerProvider.notifier)
+              .reportRecordingFailure('開始錄影超過 15 秒沒有回應，已停止等待，請重新錄影。');
+        } catch (e) {
+          if (kDebugMode) print('錄影啟動失敗: $e');
+          ref.read(recordControllerProvider.notifier).reportRecordingFailure('無法開始錄影：$e');
         }
       } else if (next == RecordStatus.uploading) {
-        if (_controller != null &&
-            _controller!.value.isInitialized &&
-            _controller!.value.isRecordingVideo) {
-          try {
-            final file = await _controller!.stopVideoRecording();
-            if (mounted) {
-              setState(() {
-                _recordedFile = file;
-              });
-            }
-            _processUpload();
-          } catch (e) {
-            if (kDebugMode) print('錄影停止失敗: $e');
+        final camera = _controller;
+        if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
+          ref
+              .read(recordControllerProvider.notifier)
+              .reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+          return;
+        }
+        try {
+          final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+          if (mounted) {
+            setState(() {
+              _recordedFile = file;
+            });
           }
+          unawaited(_processUpload());
+        } on TimeoutException {
+          ref
+              .read(recordControllerProvider.notifier)
+              .reportRecordingFailure('停止錄影超過 30 秒沒有回應，沒有開始分析，請重新錄影。');
+        } catch (e) {
+          if (kDebugMode) print('錄影停止失敗: $e');
+          ref.read(recordControllerProvider.notifier).reportRecordingFailure('無法停止錄影：$e');
+        }
+      } else if (next == RecordStatus.ready && prev == RecordStatus.uploading) {
+        if (mounted) {
+          setState(() {
+            _isUploading = false;
+            _recordedFile = null;
+          });
         }
       }
     });
@@ -202,7 +268,14 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         );
       }
 
-      final bytes = await _recordedFile!.readAsBytes();
+      if (initialState.analysisMode == AnalysisMode.local) {
+        final stagedPath = await createLocalVideoStager().stage(
+          sourcePath: _recordedFile!.path,
+          filename: _recordedFile!.name,
+        );
+        await controller.analyzeRecordedVideoLocally(stagedPath);
+        return;
+      }
 
       String filename = _recordedFile!.name;
       String mimeType =
@@ -223,7 +296,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         }
       }
 
-      final uploadFile = UploadVideoFile(bytes: bytes, filename: filename, mimeType: mimeType);
+      final uploadFile = UploadVideoFile(
+        bytes: await _recordedFile!.readAsBytes(),
+        filename: filename,
+        mimeType: mimeType,
+      );
 
       // 所有設備先平行上傳影片檔，取得各自的 tempVideoId。
       final tempVideoId = await backend.uploadVideo(initialState.myCameraIndex ?? 0, uploadFile);
@@ -321,6 +398,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       }
     } catch (e) {
       if (kDebugMode) print('上傳過程發生錯誤: $e');
+      controller.reportRecordingFailure('錄影分析無法開始：$e');
       if (mounted) {
         setState(() {
           _isUploading = false;
@@ -349,6 +427,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   @override
   Widget build(BuildContext context) {
     _listenToRecordingStatus();
+    _listenToRecordingFps();
 
     // final state = ref.watch(recordControllerProvider);
     // if (state.role == RecordRole.slave && !_previewTimerStarted) {
@@ -463,7 +542,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           ),
         ),
         // 縮放控制拉桿（錨點模式時隱藏）
-        if (!isAnchorMode && _maxZoom > _minZoom)
+        if (!isAnchorMode &&
+            state.status != RecordStatus.recording &&
+            state.status != RecordStatus.uploading &&
+            _maxZoom > _minZoom)
           Positioned(
             left: 16,
             bottom: 24,
@@ -482,6 +564,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
                           max: _maxZoom,
                           activeColor: Colors.white,
                           inactiveColor: Colors.white30,
+                          onChangeStart: (_) => controller.invalidateCameraCalibration(),
                           onChanged: (value) async {
                             setState(() {
                               _currentZoom = value;
@@ -513,7 +596,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             ),
           ),
         // 底部更換鏡頭按鈕（錨點模式時隱藏）
-        if (!isAnchorMode && _allBackCameras.length > 1)
+        if (!isAnchorMode &&
+            state.status != RecordStatus.recording &&
+            state.status != RecordStatus.uploading &&
+            _allBackCameras.length > 1)
           Positioned(
             bottom: 24,
             left: 0,

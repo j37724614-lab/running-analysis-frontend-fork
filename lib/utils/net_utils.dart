@@ -38,6 +38,8 @@ class NetUtils {
     dynamic postData,
     String token = '',
     DioMethod method = DioMethod.get,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
   }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -55,7 +57,12 @@ class NetUtils {
       if (method == DioMethod.get) {
         response = await _dio.get(path, queryParameters: queryParameters);
       } else if (method == DioMethod.post) {
-        response = await _dio.post(path, data: postData);
+        response = await _dio.post(
+          path,
+          data: postData,
+          cancelToken: cancelToken,
+          onSendProgress: onSendProgress,
+        );
       } else if (method == DioMethod.patch) {
         response = await _dio.patch(path, data: postData);
       } else if (method == DioMethod.put) {
@@ -68,6 +75,7 @@ class NetUtils {
 
       return response.data as T;
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) rethrow;
       if (e.response?.statusCode == 401) {
         onUnauthorized?.call();
       }

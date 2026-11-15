@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
+import 'package:frontend/feature/analysis/analysis_mode.dart';
+import 'package:frontend/feature/analysis/analysis_run_controller.dart';
+import 'package:frontend/feature/analysis/uuid_v4.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
@@ -11,11 +16,18 @@ import 'package:frontend/feature/upload/upload_controller.dart';
 import 'package:frontend/utils/api.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+RecordState localRecordingCompletedState(RecordState state, {required String runSessionId}) => state
+    .copyWith(status: RecordStatus.ready, sharedRunSessionId: runSessionId, isAllUploaded: true);
+
 class RecordController extends StateNotifier<RecordState> {
   WebSocketChannel? _channel;
   final Ref _ref;
 
-  RecordController(this._ref) : super(RecordState());
+  RecordController(this._ref) : super(RecordState()) {
+    _ref.listen<AnalysisRunState>(analysisRunControllerProvider, _onAnalysisRunChanged);
+  }
+
+  String? _activeLocalRequestId;
 
   String get _wsUrl {
     if (kIsWeb) {
@@ -24,11 +36,6 @@ class RecordController extends StateNotifier<RecordState> {
       final wsScheme = isSecure ? 'wss' : 'ws';
       if (base.host == 'localhost' || base.host == '127.0.0.1') {
         return '$wsScheme://${base.host}:19130/running_analysis/api/ws';
-      } else {
-        final portStr = (base.hasPort && base.port != 80 && base.port != 443)
-            ? ':${base.port}'
-            : '';
-        return '$wsScheme://${base.host}$portStr/running_analysis/api/ws';
       }
     }
     final baseUrl = API.baseUrl;
@@ -37,22 +44,33 @@ class RecordController extends StateNotifier<RecordState> {
 
   void _connect() {
     _channel?.sink.close();
-    _channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
-    _channel!.ready.catchError((e) {
-      _onError(e);
-    });
-    _channel!.stream.listen(_listen, onError: _onError, onDone: _onDone);
+    final channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
+    _channel = channel;
+    channel.stream.listen(
+      _listen,
+      onError: (Object error) => _onError(error, channel: channel),
+      onDone: () => _onDone(channel),
+    );
   }
 
-  Future<void> _send(RecordMessage msg) async {
+  Future<bool> _send(
+    RecordMessage msg, {
+    bool reportError = true,
+    bool connectIfNeeded = true,
+  }) async {
     try {
       if (_channel == null) {
+        if (!connectIfNeeded) return false;
         _connect();
       }
-      await _channel?.ready;
-      _channel?.sink.add(jsonEncode(msg.toJson()));
+      final channel = _channel;
+      await channel?.ready;
+      if (channel == null || !identical(channel, _channel)) return false;
+      channel.sink.add(jsonEncode(msg.toJson()));
+      return true;
     } catch (e) {
-      _onError(e);
+      if (reportError) _onError(e, channel: _channel);
+      return false;
     }
   }
 
@@ -77,6 +95,9 @@ class RecordController extends StateNotifier<RecordState> {
         );
         break;
       case RecordMessageType.startRecording:
+        final requestedMode = AnalysisMode.values.where(
+          (mode) => mode.name == msg.data['analysisMode'],
+        );
         state = state.copyWith(
           status: RecordStatus.recording,
           runnerId: msg.data['runnerId'],
@@ -84,6 +105,7 @@ class RecordController extends StateNotifier<RecordState> {
           fps: msg.data['fps'] ?? 60,
           note: msg.data['note'] ?? '',
           isLongJump: msg.data['isLongJump'] ?? false,
+          analysisMode: requestedMode.isEmpty ? state.analysisMode : requestedMode.first,
           clearSharedRunSessionId: true,
           isAllUploaded: false,
         );
@@ -123,11 +145,16 @@ class RecordController extends StateNotifier<RecordState> {
     }
   }
 
-  void _onError(error) {
+  void _onError(Object error, {WebSocketChannel? channel}) {
+    if (channel != null && !identical(_channel, channel)) return;
+    _channel = null;
     state = state.copyWith(status: RecordStatus.idle, error: '連線錯誤: $error');
   }
 
-  void _onDone() {
+  void _onDone(WebSocketChannel channel) {
+    if (!identical(_channel, channel)) return;
+    _channel = null;
+    if (state.isAllUploaded) return;
     if (state.status != RecordStatus.idle) {
       state = state.copyWith(status: RecordStatus.idle, error: '連線已斷開');
     }
@@ -224,7 +251,10 @@ class RecordController extends StateNotifier<RecordState> {
   }
 
   void setFps(int fps) {
+    if (state.fps == fps) return;
+    final hadAnchor = state.anchorResult != null;
     state = state.copyWith(fps: fps);
+    if (hadAnchor) setAnchor(null);
   }
 
   void setNote(String note) {
@@ -235,8 +265,37 @@ class RecordController extends StateNotifier<RecordState> {
     state = state.copyWith(isLongJump: isLongJump);
   }
 
+  void invalidateCameraCalibration() {
+    if (state.anchorResult == null) return;
+    setAnchor(null);
+  }
+
+  void reportRecordingFailure(String message) {
+    _activeLocalRequestId = null;
+    state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false, error: message);
+  }
+
+  void setAnalysisMode(AnalysisMode mode) {
+    if (mode == AnalysisMode.compare) {
+      throw ArgumentError.value(mode, 'mode', 'Live recording does not support Compare mode.');
+    }
+    if (mode == AnalysisMode.local && state.expectedCameraCount != 1) {
+      throw StateError('Local recording currently supports exactly one camera.');
+    }
+    state = state.copyWith(analysisMode: mode);
+  }
+
   void startRecording() {
     if (state.role != RecordRole.master) return;
+    if (state.analysisMode == AnalysisMode.local) {
+      final recordingMembers = state.members.where((member) => member.cameraIndex != null).toList();
+      if (state.expectedCameraCount != 1 ||
+          state.myCameraIndex != 0 ||
+          recordingMembers.length != 1) {
+        state = state.copyWith(error: 'Local 現場錄影只支援主控 iPhone 作為唯一的相機 1。');
+        return;
+      }
+    }
     final msg = RecordMessage(
       type: RecordMessageType.startRecording,
       data: {
@@ -245,6 +304,7 @@ class RecordController extends StateNotifier<RecordState> {
         'fps': state.fps,
         'note': state.note,
         'isLongJump': state.isLongJump,
+        'analysisMode': state.analysisMode.name,
       },
     );
     _send(msg);
@@ -266,6 +326,80 @@ class RecordController extends StateNotifier<RecordState> {
       },
     );
     _send(msg);
+  }
+
+  Future<void> analyzeRecordedVideoLocally(String videoPath, {DateTime? recordedAt}) async {
+    final requestId = generateUuidV4();
+    final request = buildRecordedLocalAnalysisRequest(
+      state: state,
+      videoPath: videoPath,
+      recordedAt: recordedAt ?? DateTime.now(),
+    ).withRunIdentifiers(requestId: requestId);
+    _activeLocalRequestId = requestId;
+    state = state.copyWith(status: RecordStatus.uploading, isAllUploaded: false);
+    try {
+      await _ref.read(analysisRunControllerProvider.notifier).start(AnalysisMode.local, request);
+    } catch (_) {
+      _activeLocalRequestId = null;
+      state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false);
+      rethrow;
+    }
+  }
+
+  Future<void> retryLocalAnalysis() async {
+    if (state.analysisMode != AnalysisMode.local) return;
+    state = state.copyWith(status: RecordStatus.uploading, isAllUploaded: false);
+    await _ref.read(analysisRunControllerProvider.notifier).retryFailedSide();
+  }
+
+  Future<void> cancelLocalAnalysis() async {
+    await _ref.read(analysisRunControllerProvider.notifier).cancel();
+    _activeLocalRequestId = null;
+    state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false);
+  }
+
+  void _onAnalysisRunChanged(AnalysisRunState? previous, AnalysisRunState next) {
+    final requestId = next.lastRequest?.requestId;
+    if (_activeLocalRequestId == null || requestId != _activeLocalRequestId) return;
+    if (previous?.local.outcome == next.local.outcome) return;
+
+    switch (next.local.outcome) {
+      case RunOutcome.succeeded:
+        final runSessionId = next.local.runSessionId;
+        if (runSessionId == null) {
+          state = state.copyWith(status: RecordStatus.ready, error: 'Local 分析完成，但沒有取得 RunSession。');
+          return;
+        }
+        final runnerId = state.runnerId;
+        _activeLocalRequestId = null;
+        state = localRecordingCompletedState(state, runSessionId: runSessionId);
+        unawaited(
+          _send(
+            RecordMessage(
+              type: RecordMessageType.uploadComplete,
+              data: {
+                'runSessionId': runSessionId,
+                if (runnerId != null) 'runnerId': runnerId,
+                'isAllUploaded': true,
+              },
+            ),
+            reportError: false,
+            connectIfNeeded: false,
+          ),
+        );
+      case RunOutcome.failed:
+        state = state.copyWith(
+          status: RecordStatus.ready,
+          isAllUploaded: false,
+          error: next.local.lastEvent?.message ?? 'Local 分析失敗，請重試。',
+        );
+      case RunOutcome.cancelled:
+        _activeLocalRequestId = null;
+        state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false);
+      case RunOutcome.idle:
+      case RunOutcome.running:
+        break;
+    }
   }
 
   void updateReadyStatus(bool isReady) {
@@ -296,20 +430,26 @@ class RecordController extends StateNotifier<RecordState> {
   }
 
   void leaveRoom() {
+    if (_activeLocalRequestId != null) {
+      unawaited(_ref.read(analysisRunControllerProvider.notifier).cancel());
+      _activeLocalRequestId = null;
+    }
     _channel?.sink.close();
     state = RecordState();
   }
 
   @override
   void dispose() {
+    if (_activeLocalRequestId != null) {
+      unawaited(_ref.read(analysisRunControllerProvider.notifier).cancel());
+      _activeLocalRequestId = null;
+    }
     _channel?.sink.close();
     super.dispose();
   }
 }
 
-final recordControllerProvider = StateNotifierProvider.autoDispose<RecordController, RecordState>((
-  ref,
-) {
+final recordControllerProvider = StateNotifierProvider<RecordController, RecordState>((ref) {
   ref.watch(authProvider);
   return RecordController(ref);
 });

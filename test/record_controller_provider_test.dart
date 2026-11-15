@@ -1,0 +1,116 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/feature/analysis/analysis_mode.dart';
+import 'package:frontend/feature/auth/auth_provider.dart';
+import 'package:frontend/feature/auth/auth_state.dart';
+import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+
+class _TestAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => AuthState.authenticated('token', 'tester');
+}
+
+void main() {
+  test('record controller can observe the shared analysis seam', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+
+    container.listen(recordControllerProvider, (_, _) {});
+    final state = container.read(recordControllerProvider);
+
+    expect(state.analysisMode, AnalysisMode.server);
+    expect(state.isAllUploaded, isFalse);
+  });
+
+  test('record controller survives route listeners being removed', () async {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+
+    final subscription = container.listen(recordControllerProvider, (_, _) {});
+    container.read(recordControllerProvider.notifier).setNote('analysis still running');
+    subscription.close();
+    await container.pump();
+
+    expect(container.read(recordControllerProvider).note, 'analysis still running');
+  });
+
+  test('recording failures leave uploading state and expose an actionable error', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+
+    controller.reportRecordingFailure('無法停止錄影');
+
+    expect(container.read(recordControllerProvider).status, RecordStatus.ready);
+    expect(container.read(recordControllerProvider).error, '無法停止錄影');
+  });
+
+  test('camera geometry changes invalidate stale anchor calibration', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+    const anchor = AnchorResult(
+      points: [
+        AnchorPoint(0.1, 0.2),
+        AnchorPoint(0.9, 0.2),
+        AnchorPoint(0.9, 0.8),
+        AnchorPoint(0.1, 0.8),
+      ],
+      leftToMidDistanceM: 10,
+      midToRightDistanceM: 10,
+      runwayWidthM: 1.22,
+    );
+    controller.setAnchor(anchor);
+
+    controller.invalidateCameraCalibration();
+
+    expect(container.read(recordControllerProvider).anchorResult, isNull);
+  });
+
+  test('changing FPS invalidates calibration because camera format may change', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+    const anchor = AnchorResult(
+      points: [
+        AnchorPoint(0.1, 0.2),
+        AnchorPoint(0.9, 0.2),
+        AnchorPoint(0.9, 0.8),
+        AnchorPoint(0.1, 0.8),
+      ],
+      leftToMidDistanceM: 10,
+      midToRightDistanceM: 10,
+      runwayWidthM: 1.22,
+    );
+    controller.setAnchor(anchor);
+
+    controller.setFps(30);
+
+    expect(container.read(recordControllerProvider).fps, 30);
+    expect(container.read(recordControllerProvider).anchorResult, isNull);
+  });
+
+  test('local completion becomes ready without waiting for WebSocket echo', () {
+    final completed = localRecordingCompletedState(
+      RecordState(status: RecordStatus.uploading),
+      runSessionId: 'session-local',
+    );
+
+    expect(completed.status, RecordStatus.ready);
+    expect(completed.sharedRunSessionId, 'session-local');
+    expect(completed.isAllUploaded, isTrue);
+  });
+}

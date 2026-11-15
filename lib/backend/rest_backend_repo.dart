@@ -19,6 +19,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:intl/intl.dart';
 
 class RestBackendRepo implements BackendInterface {
+  CancelToken? _localUploadCancelToken;
   @override
   Future<ComparisonReport> getComparisonReport(String comparisonGroupId) async {
     final response = await NetUtils().reqeustData<Map<String, dynamic>>(
@@ -30,6 +31,7 @@ class RestBackendRepo implements BackendInterface {
 
   @override
   Future<LocalAnalysisRunRef> createLocalAnalysisRun({
+    required String requestId,
     required String runnerId,
     required DateTime date,
     required int cameraCount,
@@ -42,6 +44,7 @@ class RestBackendRepo implements BackendInterface {
       API.createLocalAnalysisRun[1],
       method: API.createLocalAnalysisRun[0],
       postData: {
+        'requestId': requestId,
         'runnerId': runnerId,
         'date': date.toIso8601String(),
         'cameraCount': cameraCount,
@@ -60,17 +63,34 @@ class RestBackendRepo implements BackendInterface {
     required String bundlePath,
     required String idempotencyKey,
     required List<String> inputVideoPaths,
+    LocalUploadProgress? onProgress,
   }) async {
     final form = await buildLocalBundleForm(
       bundlePath,
       idempotencyKey,
       inputVideoPaths: inputVideoPaths,
     );
-    await NetUtils().reqeustData<Map<String, dynamic>>(
-      API.uploadLocalAnalysisBundle(analysisRunId)[1],
-      method: API.uploadLocalAnalysisBundle(analysisRunId)[0],
-      postData: form,
-    );
+    final cancelToken = CancelToken();
+    _localUploadCancelToken = cancelToken;
+    try {
+      await NetUtils().reqeustData<Map<String, dynamic>>(
+        API.uploadLocalAnalysisBundle(analysisRunId)[1],
+        method: API.uploadLocalAnalysisBundle(analysisRunId)[0],
+        postData: form,
+        cancelToken: cancelToken,
+        onSendProgress: onProgress,
+      );
+    } finally {
+      if (identical(_localUploadCancelToken, cancelToken)) {
+        _localUploadCancelToken = null;
+      }
+    }
+  }
+
+  @override
+  Future<void> cancelLocalAnalysisUpload() async {
+    _localUploadCancelToken?.cancel('Local upload cancelled by user');
+    _localUploadCancelToken = null;
   }
 
   @override

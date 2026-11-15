@@ -93,6 +93,14 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
+        // Upload flow auto-navigates to this video's playback; no need to offer "view video" there.
+        final currentUri = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+        if (currentUri.path.startsWith('/playback') &&
+            currentUri.queryParameters['videoId'] == next.runSessionId) {
+          ref.read(uploadCompletionProvider.notifier).consume(next.id);
+          return;
+        }
+
         final messenger = ScaffoldMessenger.of(context);
         messenger
           ..hideCurrentSnackBar()

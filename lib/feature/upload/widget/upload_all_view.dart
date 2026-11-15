@@ -533,17 +533,28 @@ class _AnalysisSideProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stage = progress.lastEvent?.stage.name ?? progress.outcome.name;
+    final fraction = progress.lastEvent?.progress;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Column(
         children: [
-          if (!progress.isTerminal) ...[
-            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-            const SizedBox(width: 10),
-          ],
-          SizedBox(width: 64, child: Text(label)),
-          Text(stage),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (!progress.isTerminal) ...[
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+              ],
+              SizedBox(width: 64, child: Text(label)),
+              Text(fraction == null ? stage : '$stage ${(fraction * 100).round()}%'),
+            ],
+          ),
+          if (fraction != null)
+            SizedBox(width: 260, child: LinearProgressIndicator(value: fraction)),
         ],
       ),
     );

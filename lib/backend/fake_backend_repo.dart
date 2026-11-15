@@ -29,6 +29,7 @@ class FakeBackendRepo implements BackendInterface {
 
   @override
   Future<LocalAnalysisRunRef> createLocalAnalysisRun({
+    required String requestId,
     required String runnerId,
     required DateTime date,
     required int cameraCount,
@@ -47,7 +48,11 @@ class FakeBackendRepo implements BackendInterface {
     required String bundlePath,
     required String idempotencyKey,
     required List<String> inputVideoPaths,
+    LocalUploadProgress? onProgress,
   }) async {}
+
+  @override
+  Future<void> cancelLocalAnalysisUpload() async {}
 
   @override
   Future<List<RunnerInfo>> getRunners() {

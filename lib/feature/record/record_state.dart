@@ -1,3 +1,4 @@
+import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
@@ -22,6 +23,7 @@ class RecordState {
   final int fps;
   final String note;
   final bool isLongJump;
+  final AnalysisMode analysisMode;
 
   // Calibration
   final AnchorResult? anchorResult;
@@ -51,6 +53,7 @@ class RecordState {
     this.fps = 60,
     this.note = '',
     this.isLongJump = false,
+    this.analysisMode = AnalysisMode.server,
     this.anchorResult,
     this.isAllUploaded = false,
     this.pendingControlRequestFrom,
@@ -77,6 +80,7 @@ class RecordState {
     int? fps,
     String? note,
     bool? isLongJump,
+    AnalysisMode? analysisMode,
     AnchorResult? anchorResult,
     bool? isAllUploaded,
     bool clearAnchor = false,
@@ -105,6 +109,7 @@ class RecordState {
       fps: fps ?? this.fps,
       note: note ?? this.note,
       isLongJump: isLongJump ?? this.isLongJump,
+      analysisMode: analysisMode ?? this.analysisMode,
       anchorResult: clearAnchor ? null : (anchorResult ?? this.anchorResult),
       isAllUploaded: isAllUploaded ?? this.isAllUploaded,
       pendingControlRequestFrom: clearPendingControlRequest
