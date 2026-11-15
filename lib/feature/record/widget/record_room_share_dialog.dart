@@ -15,14 +15,16 @@ String getRoomJoinUrl(String roomId) {
       path = path.substring(0, path.length - 1);
     }
     // Clean up any subpaths (e.g. /running_analysis/record -> /running_analysis)
-    if (path.contains('/running_analysis')) {
+    if (path.contains('/long_jump_analysis')) {
+      path = '/long_jump_analysis';
+    } else if (path.contains('/running_analysis')) {
       path = '/running_analysis';
     } else if (path.isEmpty || path == '/record' || path == '/playback' || path == '/upload') {
       path = '';
     }
     return '$origin$path/record?roomId=$roomId';
   } else {
-    return 'https://catslab.ee.ncku.edu.tw/running_analysis/record?roomId=$roomId';
+    return 'https://catslab.ee.ncku.edu.tw/long_jump_analysis/record?roomId=$roomId';
   }
 }
 

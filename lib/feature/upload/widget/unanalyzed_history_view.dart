@@ -22,14 +22,16 @@ String getSessionShareUrl(String runSessionId) {
     if (path.endsWith('/')) {
       path = path.substring(0, path.length - 1);
     }
-    if (path.contains('/running_analysis')) {
+    if (path.contains('/long_jump_analysis')) {
+      path = '/long_jump_analysis';
+    } else if (path.contains('/running_analysis')) {
       path = '/running_analysis';
     } else if (path.isEmpty || path == '/record' || path == '/playback' || path == '/upload') {
       path = '';
     }
     return '$origin$path/upload?runSessionId=$runSessionId';
   } else {
-    return 'https://catslab.ee.ncku.edu.tw/running_analysis/upload?runSessionId=$runSessionId';
+    return 'https://catslab.ee.ncku.edu.tw/long_jump_analysis/upload?runSessionId=$runSessionId';
   }
 }
 

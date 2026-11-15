@@ -135,6 +135,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           }
           return '/playback';
         }
+        // nginx 後面網站根目錄 (/long_jump_analysis/) 在 App 內是 "/"，沒有對應頁面
+        if (state.uri.path == '/') {
+          return kIsWeb ? '/playback' : '/splash';
+        }
       }
       return null;
     },

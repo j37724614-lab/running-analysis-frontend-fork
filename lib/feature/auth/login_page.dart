@@ -139,16 +139,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         children: [
                           // Header Icon & Title
                           Center(
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0x22508FE8),
-                              ),
-                              child: const Icon(
-                                Icons.directions_run_rounded,
-                                size: 48,
-                                color: Color(0xFF508FE8),
+                            child: Semantics(
+                              label: 'Long jump logo',
+                              image: true,
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/icon.png',
+                                  key: const Key('login-long-jump-logo'),
+                                  width: 80,
+                                  height: 80,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),

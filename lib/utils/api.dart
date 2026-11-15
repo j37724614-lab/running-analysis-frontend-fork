@@ -8,7 +8,7 @@ class API {
   // production regardless of what flag is passed.
   static const baseUrl = String.fromEnvironment(
     "API_BASE_URL",
-    defaultValue: "https://catslab.ee.ncku.edu.tw/running_analysis/api",
+    defaultValue: "https://catslab.ee.ncku.edu.tw/long_jump_analysis/api",
   );
 
   static List getRunner = [DioMethod.get, "$baseUrl/runner"];

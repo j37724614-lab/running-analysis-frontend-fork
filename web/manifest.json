@@ -1,11 +1,11 @@
 {
-    "name": "frontend",
-    "short_name": "frontend",
+    "name": "跳遠分析",
+    "short_name": "跳遠分析",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "跳遠分析",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
