@@ -36,7 +36,7 @@ class MultiTrialStepLengthChart extends StatelessWidget {
     var maxRank = 1;
     final barsData = <LineChartBarData>[];
     for (final entry in trials.entries) {
-      final chronological = chronologicalSteps(entry.value);
+      final chronological = runningSteps(entry.value);
       final spots = <FlSpot>[];
       for (final step in chronological) {
         if (step.stepLengthM == null) continue;

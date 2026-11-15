@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
 import 'package:frontend/utils/api_retry.dart';
 
 final trialReviewSelectedRunnerIdProvider = StateProvider<String?>((ref) => null);
@@ -60,13 +62,27 @@ final topdownReviewCameraIndicesProvider = FutureProvider.autoDispose.family<Lis
 
 final trialVideoControllerProvider = FutureProvider.autoDispose
     .family<TrialVideoPlaybackController, String>((ref, runSessionId) async {
-      final info = await ref.watch(videoInfoProvider(runSessionId).future);
-      final controller = await TrialVideoPlaybackController.create(
-        runSessionId,
-        info.cameraCount,
-        ref: ref,
-      );
+      // Only the camera count matters here: the 5 s status poll while a session is processing must not
+      // tear down and recreate the video players.
+      final cameraCount = await ref.watch(videoInfoProvider(runSessionId).selectAsync((info) => info.cameraCount));
+      final controller = await TrialVideoPlaybackController.create(runSessionId, cameraCount, ref: ref);
+      if (!ref.mounted) {
+        // The trial was switched while the videos were loading.
+        controller.dispose();
+        throw StateError('trial video controller disposed while loading');
+      }
       ref.onDispose(controller.dispose);
+      // Long jump: stop the pit camera where the athlete starts getting up. Applied whenever the result
+      // arrives -- the video does not wait for it.
+      ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
+        final end = next.value?.attemptEnd;
+        if (end != null && !controller.isDisposed) {
+          controller.setEndLimit(
+            end.cameraIndex,
+            Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
+          );
+        }
+      }, fireImmediately: true);
       return controller;
     }, retry: apiRetry);
 
@@ -108,6 +124,11 @@ List<StepSample> visibleStepsAtPlayback(
     return step.timeSec <= positionSec;
   }).toList();
 }
+
+/// Running strides only: the long-jump `final_landing` row carries the jump
+/// distance, which would dwarf every stride on a step-length axis.
+List<StepSample> runningSteps(StepsData data) =>
+    chronologicalSteps(data).where((step) => step.eventType != 'final_landing').toList();
 
 int stepRank(List<StepSample> chronological, int stepIndex) {
   final pos = chronological.indexWhere((s) => s.stepIndex == stepIndex);

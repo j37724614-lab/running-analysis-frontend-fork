@@ -100,6 +100,14 @@ class API {
     "$baseUrl/run_session/$runSessionId/steps",
   ];
 
+  static List getRunSessionLongJump(String runSessionId) => [
+    DioMethod.get,
+    "$baseUrl/run_session/$runSessionId/long_jump",
+  ];
+
+  static String runSessionLongJumpLandingImage(String runSessionId) =>
+      "$baseUrl/run_session/$runSessionId/long_jump/landing_image";
+
   static List getRunSessionToePath(String runSessionId) => [
     DioMethod.get,
     "$baseUrl/run_session/$runSessionId/toe_path",

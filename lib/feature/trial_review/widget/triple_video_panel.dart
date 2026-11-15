@@ -21,10 +21,8 @@ class TripleVideoPanel extends ConsumerWidget {
         padding: EdgeInsets.all(24),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, _) => TrialReviewErrorView(
-        error: error,
-        onRetry: () => ref.invalidate(trialVideoControllerProvider(runSessionId)),
-      ),
+      error: (error, _) =>
+          TrialReviewErrorView(error: error, onRetry: () => ref.invalidate(trialVideoControllerProvider(runSessionId))),
       data: (controller) {
         return AnimatedBuilder(
           animation: controller,
@@ -42,41 +40,43 @@ class TripleVideoPanel extends ConsumerWidget {
               // height and crash.
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: controller.playSequential,
-                        icon: const Icon(Icons.playlist_play),
-                        label: const Text('依序循環'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: controller.pauseAll,
-                      icon: const Icon(Icons.pause),
-                      label: const Text('全部暫停'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: List.generate(controller.managers.length, (i) {
-                    final isCurrentSegment =
-                        controller.mode == PlaybackMode.sequential && i == controller.activeIndex;
-                    return Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        height: 4,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          color: isCurrentSegment ? Theme.of(context).primaryColor : Colors.black12,
+                if (controller.managers.length > 1) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: controller.playSequential,
+                          icon: const Icon(Icons.playlist_play),
+                          label: const Text('依序循環'),
                         ),
                       ),
-                    );
-                  }),
-                ),
-                const SizedBox(height: 8),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: controller.pauseAll,
+                        icon: const Icon(Icons.pause),
+                        label: const Text('全部暫停'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: List.generate(controller.managers.length, (i) {
+                      final isCurrentSegment =
+                          controller.mode == PlaybackMode.sequential && i == controller.activeIndex;
+                      return Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          height: 4,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            color: isCurrentSegment ? Theme.of(context).primaryColor : Colors.black12,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 // The flat crop ratio was tuned so that a *full* 3-camera
                 // stack just fits its allotted height (that's the whole
                 // reason it's so flat -- see single_camera_panel.dart).
@@ -98,11 +98,17 @@ class TripleVideoPanel extends ConsumerWidget {
                         child: SingleCameraPanel(
                           cameraIndex: i,
                           manager: controller.managers[i],
-                          isActive:
-                              i == controller.activeIndex &&
-                              controller.managers[i].controller.value.isPlaying,
+                          isActive: i == controller.activeIndex && controller.managers[i].controller.value.isPlaying,
                           onTogglePlayback: () => controller.toggleSingle(i),
                           fillAvailableHeight: false,
+                          fullFrame: controller.managers.length == 1,
+                          speed: controller.speed,
+                          onSpeedChanged: controller.setSpeed,
+                          onStepFrame: (frames) => controller.stepFrame(i, frames),
+                          endLimit: controller.limitFor(i),
+                          onScrub: (position) => controller.scrubTo(i, position),
+                          hint: i == controller.activeIndex ? controller.hint : null,
+                          hintSerial: i == controller.activeIndex ? controller.hintSerial : 0,
                         ),
                       );
                     }),
@@ -119,9 +125,15 @@ class TripleVideoPanel extends ConsumerWidget {
                               cameraIndex: i,
                               manager: controller.managers[i],
                               isActive:
-                                  i == controller.activeIndex &&
-                                  controller.managers[i].controller.value.isPlaying,
+                                  i == controller.activeIndex && controller.managers[i].controller.value.isPlaying,
                               onTogglePlayback: () => controller.toggleSingle(i),
+                              speed: controller.speed,
+                              onSpeedChanged: controller.setSpeed,
+                              onStepFrame: (frames) => controller.stepFrame(i, frames),
+                              endLimit: controller.limitFor(i),
+                              onScrub: (position) => controller.scrubTo(i, position),
+                              hint: i == controller.activeIndex ? controller.hint : null,
+                              hintSerial: i == controller.activeIndex ? controller.hintSerial : 0,
                             ),
                           ),
                         );

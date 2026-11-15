@@ -15,6 +15,10 @@ class RunSessionInfo {
   List<String> computeLocations;
   String? comparisonGroupId;
 
+  /// New long-jump result: jump | no_takeoff | tracking_lost | error (null when none).
+  String? longJumpStatus;
+  double? longJumpDistanceM;
+
   RunSessionInfo({
     required this.runSessionId,
     required this.runnerId,
@@ -31,6 +35,8 @@ class RunSessionInfo {
     required this.progress,
     this.computeLocations = const [],
     this.comparisonGroupId,
+    this.longJumpStatus,
+    this.longJumpDistanceM,
   });
 
   factory RunSessionInfo.fromJson(Map<String, dynamic> json) {
@@ -52,6 +58,8 @@ class RunSessionInfo {
           .map((value) => value as String)
           .toList(growable: false),
       comparisonGroupId: json['comparisonGroupId'] as String?,
+      longJumpStatus: json['longJumpStatus'] as String?,
+      longJumpDistanceM: (json['longJumpDistanceM'] as num?)?.toDouble(),
     );
   }
 }

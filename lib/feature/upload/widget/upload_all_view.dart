@@ -504,6 +504,7 @@ Future<void> _promptAnchor(BuildContext context, WidgetRef ref, int index) async
   if (thumbnail == null) return;
   final anchor = await showAnchorPointDialog(
     context: context,
+    suggestPitCorners: ref.read(uploadAllFormProvider).isLongJump,
     thumbnail: thumbnail,
     cameraIndex: index,
     initialAnchor: video.anchorResult,

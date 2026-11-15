@@ -16,48 +16,158 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   PlaybackMode mode = PlaybackMode.single;
   int activeIndex = 0;
 
+  /// Per-camera playback end (long jump: the athlete starts getting up in the
+  /// sand). Playback pauses there instead of showing the walk out of the pit.
+  final Map<int, Duration> endLimits = {};
+  final Map<int, Duration> _lastPositions = {};
+  final Map<int, Duration> _lastPlayingPosition = {};
+  bool _disposed = false;
+  Future<void> _stepChain = Future.value();
+
   TrialVideoPlaybackController({required this.runSessionId, required this.managers}) {
     for (var i = 0; i < managers.length; i++) {
       managers[i].controller.addListener(() => _onTick(i));
     }
   }
 
-  static Future<TrialVideoPlaybackController> create(
-    String runSessionId,
-    int cameraCount, {
-    Ref? ref,
-  }) async {
+  bool get isDisposed => _disposed;
+
+  bool _valid(int cameraIndex) => !_disposed && cameraIndex >= 0 && cameraIndex < managers.length;
+
+  void setEndLimit(int cameraIndex, Duration end) {
+    if (!_valid(cameraIndex)) return;
+    endLimits[cameraIndex] = end;
+    notifyListeners();
+  }
+
+  // ── Playback speed and frame stepping (YouTube-style controls) ──
+
+  /// The speeds offered in the menu, as on YouTube.
+  static const List<double> speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+  /// Review videos are exported at 59.94 fps.
+  static const Duration frameDuration = Duration(microseconds: 16683);
+
+  /// Current speed, shared by every camera so a multi-camera replay stays in step.
+  double speed = 1.0;
+
+  void setSpeed(double value) {
+    if (_disposed) return;
+    speed = value;
+    for (final manager in managers) {
+      manager.controller.setPlaybackSpeed(value);
+    }
+    notifyListeners();
+  }
+
+  /// Next / previous speed in [speeds] (Shift+> / Shift+< on YouTube).
+  void stepSpeed(int direction) {
+    final index = speeds.indexOf(speed);
+    final next = (index < 0 ? speeds.indexOf(1.0) : index) + direction;
+    if (next >= 0 && next < speeds.length) setSpeed(speeds[next]);
+  }
+
+  /// Pause and move one camera by [frames] frames (. and , on YouTube). Calls are queued, so holding
+  /// the key steps frame by frame instead of reading a position that a previous step is still changing.
+  Future<void> stepFrame(int cameraIndex, int frames) {
+    _stepChain = _stepChain.then((_) => _stepFrameNow(cameraIndex, frames)).catchError((_) {});
+    return _stepChain;
+  }
+
+  Future<void> _stepFrameNow(int cameraIndex, int frames) async {
+    if (!_valid(cameraIndex)) return;
+    mode = PlaybackMode.single;
+    for (final manager in managers) {
+      manager.pause();
+    }
+    activeIndex = cameraIndex;
+    final controller = managers[cameraIndex].controller;
+    // value.position is refreshed on a timer and can lag right after a pause; ask the player.
+    final current = await controller.position ?? controller.value.position;
+    if (!_valid(cameraIndex)) return;
+    var target = current + frameDuration * frames;
+    if (target < Duration.zero) target = Duration.zero;
+    final end = effectiveEnd(cameraIndex);
+    if (end != null && target > end) target = end;
+    _lastPositions[cameraIndex] = target;
+    await controller.seekTo(target);
+    if (!_disposed) notifyListeners();
+  }
+
+  /// The end limit, unless the video file already ends there (the backend cuts long-jump review videos
+  /// at the attempt end; only older, uncut videos still need the limit).
+  Duration? limitFor(int index) {
+    if (!_valid(index)) return null;
+    final limit = endLimits[index];
+    final duration = managers[index].controller.value.duration;
+    if (limit == null || duration <= Duration.zero) return null;
+    return duration - limit > const Duration(milliseconds: 150) ? limit : null;
+  }
+
+  /// Where playback of this camera ends: the attempt end on an uncut video, otherwise the video's end.
+  Duration? effectiveEnd(int index) {
+    if (!_valid(index)) return null;
+    final duration = managers[index].controller.value.duration;
+    return limitFor(index) ?? (duration > Duration.zero ? duration : null);
+  }
+
+  /// Whether this camera sits at its end (so play means replay).
+  bool atEnd(int index) {
+    if (!_valid(index)) return false;
+    final value = managers[index].controller.value;
+    final limit = limitFor(index);
+    if (limit != null && value.position >= limit - const Duration(milliseconds: 50)) return true;
+    return value.isCompleted ||
+        (value.duration > Duration.zero && value.position >= value.duration - const Duration(milliseconds: 50));
+  }
+
+  static Future<TrialVideoPlaybackController> create(String runSessionId, int cameraCount, {Ref? ref}) async {
+    // Same auth-token appending as video_player_controller.dart's videoManagerProvider -- this URL is
+    // handed straight to VideoPlayerController.networkUrl, bypassing NetUtils/Dio. Read once, up front.
+    final token = ref?.read(authProvider).token;
     final managers = <VideoControllerManager>[];
-    for (var i = 0; i < cameraCount; i++) {
-      var url = API.getRunSessionCameraVideo(runSessionId, i);
-      // Same auth-token appending as video_player_controller.dart's
-      // videoManagerProvider -- this URL is handed straight to
-      // VideoPlayerController.networkUrl, bypassing NetUtils/Dio (which
-      // attaches the token automatically for ordinary API calls).
-      final token = ref?.read(authProvider).token;
-      if (token != null && token.isNotEmpty) {
-        final separator = url.contains('?') ? '&' : '?';
-        url = '$url${separator}token=$token';
-      }
-      final manager = VideoControllerManager(url);
-      try {
-        await manager.initializeAll();
-        managers.add(manager);
-      } catch (_) {
-        manager.dispose();
-        for (final initializedManager in managers) {
-          initializedManager.dispose();
+    try {
+      for (var i = 0; i < cameraCount; i++) {
+        var url = API.getRunSessionCameraVideo(runSessionId, i);
+        if (token != null && token.isNotEmpty) {
+          final separator = url.contains('?') ? '&' : '?';
+          url = '$url${separator}token=$token';
         }
-        rethrow;
+        final manager = VideoControllerManager(url);
+        managers.add(manager);
+        await manager.initializeAll();
       }
+    } catch (_) {
+      for (final manager in managers) {
+        manager.dispose();
+      }
+      rethrow;
     }
     return TrialVideoPlaybackController(runSessionId: runSessionId, managers: managers);
   }
 
   void _onTick(int index) {
-    if (mode != PlaybackMode.sequential || index != activeIndex) return;
+    if (_disposed) return;
     final value = managers[index].controller.value;
-    if (!value.isPlaying && value.position >= value.duration && value.duration > Duration.zero) {
+    final limit = limitFor(index);
+    final previous = _lastPositions[index] ?? Duration.zero;
+    _lastPositions[index] = value.position;
+    if (value.isPlaying) _lastPlayingPosition[index] = value.position;
+    // Only when playback crosses the limit (see toggleSingle: a replay waits for its seek to 0 first).
+    if (limit != null && value.isPlaying && previous < limit && value.position >= limit) {
+      // Stop at the attempt end; in sequential mode this also advances.
+      managers[index].pause();
+      managers[index].seek(limit);
+      if (mode == PlaybackMode.sequential && index == activeIndex) _advanceSequential();
+      return;
+    }
+    if (mode != PlaybackMode.sequential || index != activeIndex) return;
+    // Advance only when playback itself ran to the end -- not when a paused video is scrubbed there
+    // (the player also marks a seek to the very end as "completed").
+    final end = value.duration - const Duration(milliseconds: 50);
+    final ranToEnd = (_lastPlayingPosition[index] ?? Duration.zero) >= value.duration - const Duration(milliseconds: 400);
+    if (!value.isPlaying && value.duration > Duration.zero && value.position >= end && ranToEnd) {
+      _lastPlayingPosition[index] = Duration.zero;
       _advanceSequential();
     }
   }
@@ -71,23 +181,32 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     } else {
       activeIndex += 1;
     }
-    managers[activeIndex].seek(Duration.zero);
-    managers[activeIndex].play();
+    _replay(activeIndex);
     notifyListeners();
   }
 
+  /// Seek to the start, then play -- in that order, so the stale end position cannot stop the replay.
+  Future<void> _replay(int index) async {
+    final manager = managers[index];
+    await manager.controller.seekTo(Duration.zero);
+    if (_disposed) return;
+    _lastPositions[index] = Duration.zero;
+    manager.play();
+  }
+
   void playSequential() {
+    if (_disposed) return;
     mode = PlaybackMode.sequential;
     for (final manager in managers) {
       manager.pause();
     }
     activeIndex = 0;
-    managers[0].seek(Duration.zero);
-    managers[0].play();
+    _replay(0);
     notifyListeners();
   }
 
   void playSingle(int cameraIndex) {
+    if (!_valid(cameraIndex)) return;
     mode = PlaybackMode.single;
     for (var i = 0; i < managers.length; i++) {
       if (i == cameraIndex) continue;
@@ -99,6 +218,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   }
 
   void toggleSingle(int cameraIndex) {
+    if (!_valid(cameraIndex)) return;
     final manager = managers[cameraIndex];
     final wasPlaying = manager.controller.value.isPlaying;
 
@@ -111,25 +231,92 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     activeIndex = cameraIndex;
 
     if (wasPlaying) {
-      manager.pause();
+      _pauseAndSync(manager);
+    } else if (atEnd(cameraIndex)) {
+      _replay(cameraIndex);
     } else {
-      if (manager.controller.value.position >= manager.controller.value.duration) {
-        manager.seek(Duration.zero);
-      }
       manager.play();
     }
     notifyListeners();
   }
 
-  void pauseAll() {
+  /// Show one moment of one camera (e.g. the take-off frame): pause everything, seek there.
+  void seekTo(int cameraIndex, Duration position) {
+    if (!_valid(cameraIndex)) return;
+    mode = PlaybackMode.single;
     for (final manager in managers) {
       manager.pause();
+    }
+    activeIndex = cameraIndex;
+    _lastPositions[cameraIndex] = position;
+    managers[cameraIndex].seek(position);
+    notifyListeners();
+  }
+
+  /// Short on-video feedback for keyboard actions (YouTube-style), e.g. "下一幀" or "0.5x".
+  String? hint;
+  int hintSerial = 0;
+
+  void showHint(String text) {
+    if (_disposed) return;
+    hint = text;
+    hintSerial++;
+    notifyListeners();
+  }
+
+  /// Seek by [delta] (J / L), keeping play/pause; clamped to the clip and the attempt end.
+  Future<void> seekBy(int cameraIndex, Duration delta) async {
+    if (!_valid(cameraIndex)) return;
+    mode = PlaybackMode.single;
+    activeIndex = cameraIndex;
+    final controller = managers[cameraIndex].controller;
+    final current = await controller.position ?? controller.value.position;
+    if (!_valid(cameraIndex)) return;
+    scrubTo(cameraIndex, current + delta < Duration.zero ? Duration.zero : current + delta);
+  }
+
+  /// Jump to a fraction of the clip (0-9 keys = 0 %..90 %, End = 1.0), keeping play/pause.
+  void seekToFraction(int cameraIndex, double fraction) {
+    final end = effectiveEnd(cameraIndex);
+    if (end == null) return;
+    scrubTo(cameraIndex, end * fraction.clamp(0.0, 1.0));
+  }
+
+  /// Slider scrubbing: seek without changing play/pause, never past the attempt end.
+  void scrubTo(int cameraIndex, Duration position) {
+    if (!_valid(cameraIndex)) return;
+    mode = PlaybackMode.single;
+    final end = effectiveEnd(cameraIndex);
+    final target = end != null && position > end ? end : position;
+    _lastPositions[cameraIndex] = target;
+    managers[cameraIndex].seek(target);
+    notifyListeners();
+  }
+
+  void pauseAll() {
+    if (_disposed) return;
+    mode = PlaybackMode.single;
+    for (final manager in managers) {
+      _pauseAndSync(manager);
     }
     notifyListeners();
   }
 
+  /// Pause and refresh the shown position: the player only updates it on a timer while playing, so the
+  /// time label and slider would otherwise stay a fraction of a second behind the frame on screen.
+  Future<void> _pauseAndSync(VideoControllerManager manager) async {
+    final wasPlaying = manager.controller.value.isPlaying;
+    manager.pause();
+    if (!wasPlaying) return;
+    final position = await manager.controller.position;
+    // Skip if the user already pressed play again (the seek would jump playback back).
+    if (_disposed || position == null || manager.controller.value.isPlaying) return;
+    manager.seek(position);
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     for (final manager in managers) {
       manager.dispose();
     }

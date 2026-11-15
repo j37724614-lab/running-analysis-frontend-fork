@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
 import 'package:intl/intl.dart';
 
 /// Compact "which trial am I looking at" summary shown next to the runner
@@ -21,34 +22,49 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
     final steps = stepsAsync.value;
     if (info == null) return const SizedBox.shrink();
 
-    final distance = steps == null ? null : jumpDistanceM(steps);
+    // Prefer the new long-jump result (pit homography); fall back to the legacy
+    // final_landing step for trials analysed before it existed.
+    final longJump = ref.watch(longJumpResultProvider(runSessionId)).value;
+    final distance = longJump?.officialM ?? (steps == null ? null : jumpDistanceM(steps));
 
+    final isNoTakeoff = longJump?.status == 'no_takeoff';
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          '${info.runnerName}　${DateFormat('yyyy/MM/dd HH:mm').format(info.date)}',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF111827)),
+        ),
+        if (isNoTakeoff)
+          _chip('試跳', '未起跳', const Color(0xFFB45309))
+        else if (distance != null)
+          _chip('跳遠成績', '${distance.toStringAsFixed(2)} m', const Color(0xFF15803D)),
+        if (info.avgStepLength != null) _chip('平均步幅', '${info.avgStepLength!.toStringAsFixed(2)} m', null),
+        if (longJump == null && steps?.avgCadenceSpm != null)
+          _chip('平均步頻', '${steps!.avgCadenceSpm!.toStringAsFixed(0)} spm', null),
+        _chip('相機', '${info.cameraCount} 台', null),
+      ],
+    );
+  }
+
+  Widget _chip(String label, String value, Color? accent) {
+    final color = accent ?? const Color(0xFF374151);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.black.withAlpha(10),
-        borderRadius: BorderRadius.circular(12),
+        color: accent == null ? Colors.white : accent.withAlpha(22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent == null ? const Color(0xFFE5E7EB) : accent.withAlpha(60)),
       ),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            '${info.runnerName} · ${DateFormat('yyyy/MM/dd HH:mm').format(info.date)}',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          if (info.avgStepLength != null)
-            _stat('平均步幅', '${info.avgStepLength!.toStringAsFixed(2)} m'),
-          if (steps?.avgCadenceSpm != null)
-            _stat('平均步頻', '${steps!.avgCadenceSpm!.toStringAsFixed(0)} spm'),
-          if (distance != null) _stat('跳遠距離', '${distance.toStringAsFixed(2)} m'),
-        ],
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: '$label  ', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+          TextSpan(text: value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
+        ]),
       ),
     );
   }
 
-  Widget _stat(String label, String value) {
-    return Text('$label：$value', style: const TextStyle(fontSize: 13, color: Colors.black87));
-  }
 }

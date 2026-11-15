@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/utils/locale_provider.dart';
+import 'package:frontend/utils/net_utils.dart';
 
 // ── Data classes ──────────────────────────────────────────────
 
@@ -89,6 +90,7 @@ Future<AnchorResult?> showAnchorPointDialog({
   required ImageProvider thumbnail,
   required int cameraIndex,
   AnchorResult? initialAnchor,
+  bool suggestPitCorners = false,
 }) {
   return showDialog<AnchorResult>(
     context: context,
@@ -97,21 +99,28 @@ Future<AnchorResult?> showAnchorPointDialog({
       thumbnail: thumbnail,
       cameraIndex: cameraIndex,
       initialAnchor: initialAnchor,
+      suggestPitCorners: suggestPitCorners,
     ),
   );
 }
 
 // ── Dialog widget ─────────────────────────────────────────────
 
+enum _PitSuggestion { none, loading, found, notFound }
+
 class _AnchorPointDialog extends StatefulWidget {
   final ImageProvider thumbnail;
   final int cameraIndex;
   final AnchorResult? initialAnchor;
 
+  /// Long-jump uploads: pre-place the sand-pit corners found on the thumbnail.
+  final bool suggestPitCorners;
+
   const _AnchorPointDialog({
     required this.thumbnail,
     required this.cameraIndex,
     this.initialAnchor,
+    this.suggestPitCorners = false,
   });
 
   @override
@@ -148,6 +157,8 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
   final _botCtrl = TextEditingController();
   final _widthCtrl = TextEditingController();
 
+  _PitSuggestion _pitSuggestion = _PitSuggestion.none;
+
   // Pulse animation for "next point" badge
   late AnimationController _pulse;
   late Animation<double> _pulseAnim;
@@ -164,6 +175,9 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
 
     // Pre-load previous anchor result if available
     final prev = widget.initialAnchor;
+    if (prev == null && widget.suggestPitCorners) {
+      _loadPitSuggestion();
+    }
     if (prev != null) {
       _pts.addAll(prev.points.map((p) => Offset(p.x, p.y)));
       _topCtrl.text = prev.leftToMidDistanceM.toString();
@@ -199,6 +213,50 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
         _t6 = 0.5;
       }
     }
+  }
+
+  /// Backend suggestion of the sand-pit corners (TL, TR, BR, BL) for a server
+  /// thumbnail: pre-places points 1–4, with 5/6 at the edge midpoints, so the
+  /// user only drags them into place. Silently does nothing when unavailable.
+  Future<void> _loadPitSuggestion() async {
+    final thumbnail = widget.thumbnail;
+    if (thumbnail is! NetworkImage || !thumbnail.url.contains('/thumbnail')) return;
+    final url = thumbnail.url.replaceFirst('/thumbnail', '/pit_corners');
+    _pitSuggestion = _PitSuggestion.loading; // called from initState, before the first build
+    try {
+      final response = await NetUtils().reqeustData<Map<String, dynamic>>(url);
+      final points = response['points'] as List?;
+      if (!mounted) return;
+      if (points == null || points.length != 4 || _pts.isNotEmpty) {
+        setState(() => _pitSuggestion = _pts.isNotEmpty ? _PitSuggestion.none : _PitSuggestion.notFound);
+        return;
+      }
+      setState(() {
+        _pts.addAll(points.map((p) => Offset((p['x'] as num).toDouble(), (p['y'] as num).toDouble())));
+        _pts.add(Offset((_pts[0].dx + _pts[1].dx) / 2, (_pts[0].dy + _pts[1].dy) / 2));
+        _pts.add(Offset((_pts[2].dx + _pts[3].dx) / 2, (_pts[2].dy + _pts[3].dy) / 2));
+        _t5 = 0.5;
+        _t6 = 0.5;
+        _selectedActivePointIdx = null;
+        _pitSuggestion = _PitSuggestion.found;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _pitSuggestion = _PitSuggestion.none);
+    }
+  }
+
+  Widget _buildPitSuggestionNote() {
+    final (text, color) = switch (_pitSuggestion) {
+      _PitSuggestion.loading => ('正在自動尋找沙坑…', Colors.white70),
+      _PitSuggestion.found => ('已自動找到沙坑的 4 個角，請拖拉微調；中間兩點沿著邊拉到量好距離的位置。', const Color(0xFF00BFA5)),
+      _PitSuggestion.notFound => ('沒有自動找到沙坑，請手動點選 4 個角。', Colors.orangeAccent),
+      _PitSuggestion.none => (null, null),
+    };
+    if (text == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: TextStyle(color: color, fontSize: 13)),
+    );
   }
 
   @override
@@ -430,6 +488,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
                   children: [
                     _buildProgressBar(),
                     const SizedBox(height: 12),
+                    _buildPitSuggestionNote(),
 
                     _buildImageArea(),
                     const SizedBox(height: 16),

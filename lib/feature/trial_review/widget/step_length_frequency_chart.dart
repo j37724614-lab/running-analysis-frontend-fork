@@ -19,7 +19,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chronological = chronologicalSteps(data);
+    final chronological = runningSteps(data);
     final lengthSteps = chronological.where((step) => step.stepLengthM != null).toList();
     final cadenceSteps = chronological.where((step) => step.cadenceSpm != null).toList();
     if (lengthSteps.isEmpty && cadenceSteps.isEmpty) {

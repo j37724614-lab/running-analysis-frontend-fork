@@ -36,7 +36,9 @@ class TrialHistoryView extends ConsumerWidget {
     return AsyncValueWidget(
       value: runnerHistory,
       loading: const RunnerHistoryShimmer(),
-      data: (List<RunSessionInfo> sessions) {
+      data: (List<RunSessionInfo> unsorted) {
+        // Newest trial first: the one just analysed is the one people open.
+        final sessions = [...unsorted]..sort((a, b) => b.date.compareTo(a.date));
         if (sessions.isEmpty) {
           return Center(
             child: Padding(
@@ -74,6 +76,17 @@ class TrialHistoryView extends ConsumerWidget {
             String statusText;
 
             switch (session.status) {
+              case 'done' when session.longJumpStatus == 'no_takeoff':
+                // Long jump: show the outcome itself, so trials compare at a glance.
+                badgeBgColor = Colors.orange.shade50;
+                badgeTextColor = Colors.orange.shade800;
+                statusText = '未起跳';
+                break;
+              case 'done' when session.longJumpStatus == 'jump' && session.longJumpDistanceM != null:
+                badgeBgColor = Colors.green.shade50;
+                badgeTextColor = Colors.green.shade800;
+                statusText = '${session.longJumpDistanceM!.toStringAsFixed(2)} m';
+                break;
               case 'done':
                 badgeBgColor = Colors.green.shade50;
                 badgeTextColor = Colors.green.shade700;

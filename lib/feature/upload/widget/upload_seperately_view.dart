@@ -323,6 +323,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                               if (context.mounted && thumbnailUrl != null) {
                                 final anchor = await showAnchorPointDialog(
                                   context: context,
+                                  suggestPitCorners: ref.read(uploadSeperatelyFormProvider).isLongJump,
                                   thumbnail: NetworkImage(thumbnailUrl),
                                   cameraIndex: effectiveIndex,
                                   initialAnchor: ref
@@ -367,6 +368,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                                         onTap: () async {
                                           final anchor = await showAnchorPointDialog(
                                             context: context,
+                                            suggestPitCorners: ref.read(uploadSeperatelyFormProvider).isLongJump,
                                             thumbnail: NetworkImage(state.thumbnail!),
                                             cameraIndex: effectiveIndex,
                                             initialAnchor: state.anchorResult,
