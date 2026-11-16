@@ -22,12 +22,7 @@ class PlaybackCursor extends ConsumerWidget {
   final StepsData data;
   final Widget Function(BuildContext context, int? stepRank) builder;
 
-  const PlaybackCursor({
-    super.key,
-    required this.runSessionId,
-    required this.data,
-    required this.builder,
-  });
+  const PlaybackCursor({super.key, required this.runSessionId, required this.data, required this.builder});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

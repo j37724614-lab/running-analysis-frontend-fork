@@ -25,9 +25,11 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
     // Prefer the new long-jump result (pit homography); fall back to the legacy
     // final_landing step for trials analysed before it existed.
     final longJump = ref.watch(longJumpResultProvider(runSessionId)).value;
-    final distance = longJump?.officialM ?? (steps == null ? null : jumpDistanceM(steps));
+    final distance = longJump?.headlineM ?? (steps == null ? null : jumpDistanceM(steps));
 
     final isNoTakeoff = longJump?.status == 'no_takeoff';
+    final isFoul = longJump?.isFoul ?? false;
+    final overLine = longJump?.takeoffBehindLineM;
     return Wrap(
       spacing: 8,
       runSpacing: 6,
@@ -39,6 +41,15 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
         ),
         if (isNoTakeoff)
           _chip('試跳', '未起跳', const Color(0xFFB45309))
+        else if (isFoul)
+          _chip(
+            '跳遠成績',
+            [
+              if (distance != null) '${distance.toStringAsFixed(2)} m',
+              overLine != null && overLine < 0 ? '犯規（越線 ${(overLine.abs() * 100).round()} cm）' : '犯規',
+            ].join(' · '),
+            const Color(0xFFB91C1C),
+          )
         else if (distance != null)
           _chip('跳遠成績', '${distance.toStringAsFixed(2)} m', const Color(0xFF15803D)),
         if (info.avgStepLength != null) _chip('平均步幅', '${info.avgStepLength!.toStringAsFixed(2)} m', null),
@@ -59,12 +70,19 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
         border: Border.all(color: accent == null ? const Color(0xFFE5E7EB) : accent.withAlpha(60)),
       ),
       child: Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '$label  ', style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
-          TextSpan(text: value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
-        ]),
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$label  ',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
+            ),
+            TextSpan(
+              text: value,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+            ),
+          ],
+        ),
       ),
     );
   }
-
 }

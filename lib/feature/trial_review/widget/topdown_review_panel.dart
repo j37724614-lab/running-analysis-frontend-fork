@@ -30,8 +30,7 @@ class TopdownReviewPanel extends ConsumerWidget {
         label: const Text('查看動態俯視回放'),
         onPressed: () => showDialog(
           context: context,
-          builder: (context) =>
-              _TopdownReviewDialog(runSessionId: runSessionId, cameraIndices: indices),
+          builder: (context) => _TopdownReviewDialog(runSessionId: runSessionId, cameraIndices: indices),
         ),
       ),
     );
@@ -160,10 +159,7 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
               if (_controller.value.isInitialized) _buildControls(),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('關閉'),
-                ),
+                child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('關閉')),
               ),
             ],
           ),
@@ -208,11 +204,7 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FilledButton.icon(
-                    onPressed: _replay,
-                    icon: const Icon(Icons.replay),
-                    label: const Text('重新播放'),
-                  ),
+                  FilledButton.icon(onPressed: _replay, icon: const Icon(Icons.replay), label: const Text('重新播放')),
                   const SizedBox(height: 8),
                   const Text('1.5 秒後自動重播', style: TextStyle(color: Colors.white)),
                 ],

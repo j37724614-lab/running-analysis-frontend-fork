@@ -32,11 +32,13 @@ class LongJumpFootMark {
     return json
         .whereType<Map>()
         .where((m) => m['frame'] is num && m['from_line_m'] is num)
-        .map((m) => LongJumpFootMark(
-              frame: (m['frame'] as num).toInt(),
-              foot: m['foot'] as String? ?? '',
-              fromLineM: (m['from_line_m'] as num).toDouble(),
-            ))
+        .map(
+          (m) => LongJumpFootMark(
+            frame: (m['frame'] as num).toInt(),
+            foot: m['foot'] as String? ?? '',
+            fromLineM: (m['from_line_m'] as num).toDouble(),
+          ),
+        )
         .toList();
   }
 }
@@ -48,12 +50,7 @@ class LongJumpApproach {
   final double? speedMps;
   final double? takeoffFromLineM;
 
-  const LongJumpApproach({
-    required this.contacts,
-    required this.strideLengthsM,
-    this.speedMps,
-    this.takeoffFromLineM,
-  });
+  const LongJumpApproach({required this.contacts, required this.strideLengthsM, this.speedMps, this.takeoffFromLineM});
 
   static LongJumpApproach? fromJson(dynamic json) {
     if (json is! Map) return null;
@@ -177,8 +174,59 @@ class LongJumpVideoTimes {
   }
 }
 
+/// Take-off board check (`takeoff` block): where the take-off toe was relative to
+/// the take-off line (the board's pit-side edge, found in the video).
+class LongJumpTakeoff {
+  /// BEFORE_BOARD | ON_BOARD | OVER_LINE
+  final String? position;
+  final bool foul;
+
+  /// Within ~3 cm of the line: the call is within the toe keypoint's noise.
+  final bool uncertain;
+
+  /// Signed metres, standard board width (0.20 m) as the scale: + behind the line, - past it.
+  final double? toeToLineM;
+
+  /// Same distance through the pit calibration (cross-check).
+  final double? toeToLineMPit;
+
+  /// Where the detected board line sits in the pit calibration (should be the board offset, 2 m).
+  final double? boardLineToPitEdgeM;
+  final LongJumpEvent? at;
+
+  /// board (whole white board) | board_partial (sliver showing next to a take-off aid)
+  final String? lineSource;
+
+  const LongJumpTakeoff({
+    this.position,
+    required this.foul,
+    this.uncertain = false,
+    this.toeToLineM,
+    this.toeToLineMPit,
+    this.boardLineToPitEdgeM,
+    this.at,
+    this.lineSource,
+  });
+
+  bool get partialBoard => lineSource == 'board_partial';
+
+  static LongJumpTakeoff? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    return LongJumpTakeoff(
+      position: json['position'] as String?,
+      foul: json['foul'] == true,
+      uncertain: json['uncertain'] == true,
+      toeToLineM: _num(json['toe_to_line_m']),
+      toeToLineMPit: _num(json['toe_to_line_m_pit']),
+      boardLineToPitEdgeM: _num(json['board_line_to_pit_edge_m']),
+      at: LongJumpEvent.fromJson(json),
+      lineSource: json['line_source'] as String?,
+    );
+  }
+}
+
 class LongJumpResult {
-  /// jump | no_takeoff | tracking_lost | error
+  /// jump | foul | no_takeoff | tracking_lost | error
   final String status;
 
   /// Image direction the athlete runs toward in the pit camera: left | right.
@@ -197,6 +245,20 @@ class LongJumpResult {
   final LongJumpFailure? failure;
   final LongJumpApproach? approach;
   final LongJumpAttemptEnd? attemptEnd;
+  final LongJumpTakeoff? takeoff;
+  final bool hasTakeoffImage;
+
+  /// heel | segmentation (nearest sand mark of any body part)
+  final String? landingSource;
+
+  /// foot | buttocks | hand | knee ... (for a segmentation mark)
+  final String? landingBodyPart;
+
+  /// How the real jump was measured: board | board_partial (toe against the board) | pit_homography.
+  final String? actualSource;
+
+  /// The number to lead with, as core/longjump chose it (`headline_m`: from the take-off line, also for a foul).
+  final double? headlineM;
 
   const LongJumpResult({
     required this.status,
@@ -215,16 +277,30 @@ class LongJumpResult {
     this.failure,
     this.approach,
     this.attemptEnd,
+    this.takeoff,
+    this.hasTakeoffImage = false,
+    this.landingSource,
+    this.landingBodyPart,
+    this.actualSource,
+    this.headlineM,
   });
 
+  /// Valid jump (measured).
   bool get isJump => status == 'jump';
 
+  /// Took off past the take-off line: not measured (the distance is kept for reference).
+  bool get isFoul => status == 'foul';
+
+  /// Took off and landed (valid or foul): events, diagram and video times exist.
+  bool get jumped => isJump || isFoul;
+
   /// Board time: touchdown on the board -> toe-off.
-  double? get contactTimeS =>
-      (boardContact != null && toeOff != null) ? toeOff!.timeS - boardContact!.timeS : null;
+  double? get contactTimeS => (boardContact != null && toeOff != null) ? toeOff!.timeS - boardContact!.timeS : null;
 
   /// How far behind the take-off line the athlete took off (m); negative = past the line (foul).
   double? get takeoffBehindLineM {
+    final board = takeoff?.toeToLineM;
+    if (board != null) return board;
     if (actualM != null && officialM != null) return actualM! - officialM!;
     final fromLine = approach?.takeoffFromLineM;
     return fromLine == null ? null : -fromLine;
@@ -250,6 +326,12 @@ class LongJumpResult {
       failure: LongJumpFailure.fromJson(json['failure']),
       approach: LongJumpApproach.fromJson(json['approach']),
       attemptEnd: LongJumpAttemptEnd.fromJson(json['attempt_end']),
+      takeoff: LongJumpTakeoff.fromJson(json['takeoff']),
+      hasTakeoffImage: json['has_takeoff_image'] == true,
+      landingSource: (distance?['landing_point'] as Map?)?['source'] as String?,
+      landingBodyPart: (distance?['landing_point'] as Map?)?['body_part'] as String?,
+      actualSource: distance?['actual_source'] as String?,
+      headlineM: _num(json['headline_m']),
     );
   }
 }

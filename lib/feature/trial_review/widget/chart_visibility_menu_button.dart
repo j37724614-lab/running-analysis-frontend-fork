@@ -28,11 +28,7 @@ class ChartVisibilityMenuButton extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         for (final type in MetricsChartType.values)
-          CheckedPopupMenuItem<MetricsChartType>(
-            value: type,
-            checked: visible.contains(type),
-            child: Text(type.label),
-          ),
+          CheckedPopupMenuItem<MetricsChartType>(value: type, checked: visible.contains(type), child: Text(type.label)),
       ],
     );
   }

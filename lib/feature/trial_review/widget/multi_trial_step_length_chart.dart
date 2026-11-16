@@ -90,12 +90,7 @@ class MultiTrialStepLengthChart extends StatelessWidget {
             extraLinesData: ExtraLinesData(
               verticalLines: [
                 if (stepRank != null)
-                  VerticalLine(
-                    x: stepRank.toDouble(),
-                    color: Colors.black54,
-                    strokeWidth: 2,
-                    dashArray: [4, 3],
-                  ),
+                  VerticalLine(x: stepRank.toDouble(), color: Colors.black54, strokeWidth: 2, dashArray: [4, 3]),
               ],
             ),
             lineBarsData: barsData,

@@ -165,7 +165,8 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     // Advance only when playback itself ran to the end -- not when a paused video is scrubbed there
     // (the player also marks a seek to the very end as "completed").
     final end = value.duration - const Duration(milliseconds: 50);
-    final ranToEnd = (_lastPlayingPosition[index] ?? Duration.zero) >= value.duration - const Duration(milliseconds: 400);
+    final ranToEnd =
+        (_lastPlayingPosition[index] ?? Duration.zero) >= value.duration - const Duration(milliseconds: 400);
     if (!value.isPlaying && value.duration > Duration.zero && value.position >= end && ranToEnd) {
       _lastPlayingPosition[index] = Duration.zero;
       _advanceSequential();

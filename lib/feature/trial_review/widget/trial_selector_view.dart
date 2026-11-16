@@ -38,10 +38,7 @@ class TrialSelectorView extends ConsumerWidget {
             data: (List<RunSessionInfo> history) {
               final others = history.where((s) => s.runSessionId != currentRunSessionId).toList();
               if (others.isEmpty) {
-                return const Text(
-                  '沒有其他可比較的試跳',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
-                );
+                return const Text('沒有其他可比較的試跳', style: TextStyle(fontSize: 13, color: Colors.black54));
               }
               return Wrap(
                 spacing: 8,

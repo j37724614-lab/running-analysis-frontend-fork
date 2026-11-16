@@ -41,9 +41,7 @@ class MetricsPanel extends ConsumerWidget {
 
     final allTrialIds = [runSessionId, ...comparisonIds];
     final trialColors = assignTrialColors(allTrialIds);
-    final trialLabels = {
-      for (final id in allTrialIds) id: id == runSessionId ? '目前試跳' : id.substring(0, 8),
-    };
+    final trialLabels = {for (final id in allTrialIds) id: id == runSessionId ? '目前試跳' : id.substring(0, 8)};
 
     // Watch steps for every selected trial; charts render with whichever
     // have resolved so far rather than blocking on the slowest one.
@@ -56,16 +54,12 @@ class MetricsPanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: const [ChartVisibilityMenuButton()],
-        ),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: const [ChartVisibilityMenuButton()]),
         if (visibleCharts.contains(MetricsChartType.stepLengthFrequency)) ...[
           AsyncValueWidget(
             value: stepsAsync,
             loading: const _LoadingCard(),
-            data: (StepsData steps) =>
-                StepLengthFrequencyChart(runSessionId: runSessionId, data: steps),
+            data: (StepsData steps) => StepLengthFrequencyChart(runSessionId: runSessionId, data: steps),
           ),
           const SizedBox(height: 12),
         ],
@@ -73,8 +67,7 @@ class MetricsPanel extends ConsumerWidget {
           AsyncValueWidget(
             value: stepsAsync,
             loading: const _LoadingCard(),
-            data: (StepsData steps) =>
-                StepLateralPathChart(data: steps, playbackController: playbackController),
+            data: (StepsData steps) => StepLateralPathChart(data: steps, playbackController: playbackController),
           ),
           const SizedBox(height: 12),
         ],
@@ -87,8 +80,7 @@ class MetricsPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (runnerId != null)
-          TrialSelectorView(runnerId: runnerId, currentRunSessionId: runSessionId),
+        if (runnerId != null) TrialSelectorView(runnerId: runnerId, currentRunSessionId: runSessionId),
       ],
     );
   }

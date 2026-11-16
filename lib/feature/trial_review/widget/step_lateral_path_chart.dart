@@ -84,10 +84,8 @@ class StepLateralPathChart extends StatelessWidget {
             return _buildChart(
               allPoints: scalePoints,
               visiblePoints: visiblePoints,
-              syncLabel:
-                  'Cam ${activeIndex + 1} · ${_formatDuration(videoController.value.position)}',
-              runwayWidthM:
-                  data.runwayWidthByCam?[activeIndex] ?? _anyRunwayWidthM(data.runwayWidthByCam),
+              syncLabel: 'Cam ${activeIndex + 1} · ${_formatDuration(videoController.value.position)}',
+              runwayWidthM: data.runwayWidthByCam?[activeIndex] ?? _anyRunwayWidthM(data.runwayWidthByCam),
             );
           },
         );
@@ -99,8 +97,7 @@ class StepLateralPathChart extends StatelessWidget {
   /// camera) or as a fallback when the active camera's own anchors are
   /// missing -- every camera calibrates the same physical lane, so any
   /// entry is the operator's real measurement, not a guess.
-  double? _anyRunwayWidthM(Map<int, double>? byCam) =>
-      byCam == null || byCam.isEmpty ? null : byCam.values.first;
+  double? _anyRunwayWidthM(Map<int, double>? byCam) => byCam == null || byCam.isEmpty ? null : byCam.values.first;
 
   Widget _buildChart({
     required List<_LandingPoint> allPoints,
@@ -129,11 +126,7 @@ class StepLateralPathChart extends StatelessWidget {
       height: 240,
       child: CustomPaint(
         size: Size.infinite,
-        painter: _FootprintTrailPainter(
-          allPoints: allPoints,
-          visiblePoints: visiblePoints,
-          runwayWidthM: runwayWidthM,
-        ),
+        painter: _FootprintTrailPainter(allPoints: allPoints, visiblePoints: visiblePoints, runwayWidthM: runwayWidthM),
       ),
     );
   }
@@ -271,19 +264,14 @@ class _FootprintTrailPainter extends CustomPainter {
     // Equal scale on both axes -- like the reference video, the runway is
     // never stretched. Whichever axis is the tighter fit sets the scale;
     // the plot area is then centered within the looser axis's slack.
-    final pxPerMeter = (availWidth / spanX < availHeight / spanY)
-        ? availWidth / spanX
-        : availHeight / spanY;
+    final pxPerMeter = (availWidth / spanX < availHeight / spanY) ? availWidth / spanX : availHeight / spanY;
     final plotWidth = spanX * pxPerMeter;
     final plotHeight = spanY * pxPerMeter;
     final plotLeft = leftGutter + (availWidth - plotWidth) / 2;
     final plotTop = topPadding + (availHeight - plotHeight) / 2;
 
     Offset toCanvas(double worldX, double worldY) {
-      return Offset(
-        plotLeft + (worldX - minX) * pxPerMeter,
-        plotTop + (worldY - minY) * pxPerMeter,
-      );
+      return Offset(plotLeft + (worldX - minX) * pxPerMeter, plotTop + (worldY - minY) * pxPerMeter);
     }
 
     void drawText(

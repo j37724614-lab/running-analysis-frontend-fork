@@ -14,10 +14,7 @@ class API {
   static List getRunner = [DioMethod.get, "$baseUrl/runner"];
   static List addRunner = [DioMethod.post, "$baseUrl/runner"];
 
-  static List getRunnerHistory(String runnerId) => [
-    DioMethod.get,
-    "$baseUrl/runner/$runnerId/run_sessions",
-  ];
+  static List getRunnerHistory(String runnerId) => [DioMethod.get, "$baseUrl/runner/$runnerId/run_sessions"];
 
   static List getRunnerUnanalyzedHistory(String runnerId) => [
     DioMethod.get,
@@ -29,30 +26,15 @@ class API {
     "$baseUrl/run_session/$runSessionId/unanalyzed",
   ];
 
-  static List getRunSessionInfo(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId",
-  ];
+  static List getRunSessionInfo(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId"];
 
-  static List getGraphData(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId/graphs",
-  ];
+  static List getGraphData(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId/graphs"];
 
-  static List getRunSessionVideo(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId/video",
-  ];
+  static List getRunSessionVideo(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId/video"];
 
-  static List getRunSessionPdf(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId/pdf",
-  ];
+  static List getRunSessionPdf(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId/pdf"];
 
-  static List getRunSessionCsv(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId/csv",
-  ];
+  static List getRunSessionCsv(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId/csv"];
 
   static List getTempVideoThumbnail(String tempVideoId) => [
     DioMethod.get,
@@ -79,10 +61,7 @@ class API {
 
   static List uploadSeperatelySelect = [DioMethod.post, "$baseUrl/upload_seperately_select"];
 
-  static List deleteRunSession(String runSessionId) => [
-    DioMethod.delete,
-    "$baseUrl/run_session/$runSessionId",
-  ];
+  static List deleteRunSession(String runSessionId) => [DioMethod.delete, "$baseUrl/run_session/$runSessionId"];
 
   static List deleteRunner(String runnerId) => [DioMethod.delete, "$baseUrl/runner/$runnerId"];
 
@@ -95,10 +74,7 @@ class API {
   static String getRunSessionCameraVideo(String runSessionId, int cameraIndex) =>
       "$baseUrl/run_session/$runSessionId/video/$cameraIndex";
 
-  static List getRunSessionSteps(String runSessionId) => [
-    DioMethod.get,
-    "$baseUrl/run_session/$runSessionId/steps",
-  ];
+  static List getRunSessionSteps(String runSessionId) => [DioMethod.get, "$baseUrl/run_session/$runSessionId/steps"];
 
   static List getRunSessionLongJump(String runSessionId) => [
     DioMethod.get,
@@ -107,6 +83,9 @@ class API {
 
   static String runSessionLongJumpLandingImage(String runSessionId) =>
       "$baseUrl/run_session/$runSessionId/long_jump/landing_image";
+
+  static String runSessionLongJumpTakeoffImage(String runSessionId) =>
+      "$baseUrl/run_session/$runSessionId/long_jump/takeoff_image";
 
   static List getRunSessionToePath(String runSessionId) => [
     DioMethod.get,

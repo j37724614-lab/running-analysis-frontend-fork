@@ -45,9 +45,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
     // from) get dropped from this plot but still occupy a rank, so using a
     // plain 1..N loop index here would drift the plotted points off of
     // wherever the cursor lands.
-    final byRank = {
-      for (final step in chronological) stepRank(chronological, step.stepIndex): step,
-    };
+    final byRank = {for (final step in chronological) stepRank(chronological, step.stepIndex): step};
     final lengthSpots = <FlSpot>[];
     final cadenceSpots = <FlSpot>[];
     for (final step in lengthSteps) {
@@ -95,12 +93,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
             extraLinesData: ExtraLinesData(
               verticalLines: [
                 if (stepRank != null)
-                  VerticalLine(
-                    x: stepRank.toDouble(),
-                    color: Colors.black54,
-                    strokeWidth: 2,
-                    dashArray: [4, 3],
-                  ),
+                  VerticalLine(x: stepRank.toDouble(), color: Colors.black54, strokeWidth: 2, dashArray: [4, 3]),
               ],
             ),
             lineTouchData: LineTouchData(
@@ -119,18 +112,8 @@ class StepLengthFrequencyChart extends StatelessWidget {
               ),
             ),
             lineBarsData: [
-              LineChartBarData(
-                spots: lengthSpots,
-                color: lengthColor,
-                barWidth: 3,
-                dotData: FlDotData(show: true),
-              ),
-              LineChartBarData(
-                spots: cadenceSpots,
-                color: cadenceColor,
-                barWidth: 3,
-                dotData: FlDotData(show: true),
-              ),
+              LineChartBarData(spots: lengthSpots, color: lengthColor, barWidth: 3, dotData: FlDotData(show: true)),
+              LineChartBarData(spots: cadenceSpots, color: cadenceColor, barWidth: 3, dotData: FlDotData(show: true)),
             ],
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -149,10 +132,8 @@ class StepLengthFrequencyChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: lengthSpots.isNotEmpty,
                   reservedSize: 40,
-                  getTitlesWidget: (value, meta) => Text(
-                    (value * lenSpan + lenMin).toStringAsFixed(2),
-                    style: const TextStyle(fontSize: 10),
-                  ),
+                  getTitlesWidget: (value, meta) =>
+                      Text((value * lenSpan + lenMin).toStringAsFixed(2), style: const TextStyle(fontSize: 10)),
                 ),
               ),
               rightTitles: AxisTitles(
@@ -162,10 +143,8 @@ class StepLengthFrequencyChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: cadenceSpots.isNotEmpty,
                   reservedSize: 40,
-                  getTitlesWidget: (value, meta) => Text(
-                    (value * cadSpan + cadMin).toStringAsFixed(0),
-                    style: const TextStyle(fontSize: 10),
-                  ),
+                  getTitlesWidget: (value, meta) =>
+                      Text((value * cadSpan + cadMin).toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
                 ),
               ),
             ),

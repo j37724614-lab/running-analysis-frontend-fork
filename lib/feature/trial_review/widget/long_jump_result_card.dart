@@ -47,6 +47,11 @@ const _warningText = {
   'no_takeoff_toe': '離板時腳尖看不清楚，算不出起跳點。',
   'no_landing_heel': '落沙時腳跟看不清楚，無法換算距離。',
   'no_sand_landing': '沒有找到落沙的那一幀。',
+  'takeoff_near_line': '起跳腳尖距離起跳線不到 3 cm，在骨架點的誤差範圍內，建議看影片確認。',
+  'board_offset_mismatch': '影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。',
+  'sand_mark_far_behind_heel': '人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。',
+  'segmentation_unavailable': '伺服器沒有人物分割模型，落點只用腳跟計算。',
+  'board_partly_covered': '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。',
   'too_few_pose_frames': '骨架幀數太少，無法分析。',
 };
 
@@ -74,12 +79,16 @@ class _LongJumpResultCardState extends ConsumerState<LongJumpResultCard> {
     if (result == null) return const SizedBox.shrink();
     final issues = result.warnings.where((w) => w != 'no_takeoff_run_through').toList();
     final token = ref.read(authProvider).token;
-    var imageUrl = API.runSessionLongJumpLandingImage(widget.runSessionId);
-    if (token != null && token.isNotEmpty) imageUrl = '$imageUrl?token=$token';
+    String withToken(String url) => token != null && token.isNotEmpty ? '$url?token=$token' : url;
+    final imageUrl = withToken(API.runSessionLongJumpLandingImage(widget.runSessionId));
+    final takeoffImageUrl = result.hasTakeoffImage
+        ? withToken(API.runSessionLongJumpTakeoffImage(widget.runSessionId))
+        : null;
 
     return LongJumpResultView(
       result: result,
       imageUrl: imageUrl,
+      takeoffImageUrl: takeoffImageUrl,
       showIssues: _showIssues,
       onToggleIssues: issues.isEmpty ? null : () => setState(() => _showIssues = !_showIssues),
       showDiagram: widget.showDiagram,
@@ -91,6 +100,9 @@ class _LongJumpResultCardState extends ConsumerState<LongJumpResultCard> {
 class LongJumpResultView extends StatelessWidget {
   final LongJumpResult result;
   final String? imageUrl;
+
+  /// Zoomed take-off board (foul evidence); null when the board was not found.
+  final String? takeoffImageUrl;
   final bool showIssues;
   final VoidCallback? onToggleIssues;
 
@@ -101,6 +113,7 @@ class LongJumpResultView extends StatelessWidget {
     super.key,
     required this.result,
     this.imageUrl,
+    this.takeoffImageUrl,
     this.showIssues = false,
     this.onToggleIssues,
     this.showDiagram = true,
@@ -125,8 +138,8 @@ class LongJumpResultView extends StatelessWidget {
             _Header(result: result, issueCount: issues.length, onTap: onToggleIssues, expanded: showIssues),
             if (showIssues && issues.isNotEmpty) _IssueList(issues: issues),
             const SizedBox(height: 14),
-            if (result.isJump)
-              _JumpView(result: result, imageUrl: imageUrl, showDiagram: showDiagram)
+            if (result.jumped)
+              _JumpView(result: result, imageUrl: imageUrl, takeoffImageUrl: takeoffImageUrl, showDiagram: showDiagram)
             else if (result.failure != null)
               _FailureView(
                 failure: result.failure!,
@@ -154,9 +167,12 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final behind = result.takeoffBehindLineM;
-    final foul = result.isJump && behind != null && behind < 0;
+    // without a detected board the line position is only estimated from the pit calibration
+    final suspected = result.isJump && result.takeoff == null && behind != null && behind < 0;
     final (label, icon, color) = switch (result.status) {
-      'jump' when foul => ('犯規（超線）', Icons.cancel, _bad),
+      'foul' => ('犯規 · 越線', Icons.flag, _bad),
+      'jump' when suspected => ('疑似超線', Icons.flag_outlined, _warn),
+      'jump' when result.takeoff == null => ('完成試跳 · 未判踩線', Icons.check_circle_outline, _ink2),
       'jump' => ('有效試跳', Icons.check_circle, _good),
       'no_takeoff' => ('未起跳', Icons.do_not_disturb_on, _warn),
       'tracking_lost' => ('無法分析', Icons.help, _muted),
@@ -253,9 +269,10 @@ class _IssueList extends StatelessWidget {
 class _JumpView extends StatelessWidget {
   final LongJumpResult result;
   final String? imageUrl;
+  final String? takeoffImageUrl;
   final bool showDiagram;
 
-  const _JumpView({required this.result, this.imageUrl, this.showDiagram = true});
+  const _JumpView({required this.result, this.imageUrl, this.takeoffImageUrl, this.showDiagram = true});
 
   @override
   Widget build(BuildContext context) {
@@ -270,34 +287,63 @@ class _JumpView extends StatelessWidget {
             ? '踩板精準，線後僅 ${_cm(behind)}'
             : '起跳點在線後 ${_cm(behind)}',
       if (r.flightTimeS != null) '騰空 ${_s(r.flightTimeS)} 秒',
+      if (r.takeoff == null) '影片中找不到白色踏板，未判定是否踩線',
     ].join('　·　');
+    final landingPart = _bodyPart[r.landingBodyPart];
+    final landingCaption = r.landingSource == 'segmentation'
+        ? '黃線每 1 m；紅圈＝離起跳線最近的沙坑痕跡${landingPart == null ? '' : '（$landingPart）'}'
+        : '黃線每 1 m；紅圈＝量測的腳跟';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Hero(
-          label: '正式成績',
-          value: r.officialM == null ? '—' : r.officialM!.toStringAsFixed(2),
-          unit: r.officialM == null ? '' : 'm',
-          caption: verdict,
-          color: _ink,
-        ),
+        if (r.isFoul) ...[
+          _FoulBanner(result: r),
+          if (takeoffImageUrl != null) ...[
+            const SizedBox(height: 12),
+            _Evidence(
+              title: '起跳檢查（判定依據）',
+              caption: r.takeoff?.partialBoard ?? false
+                  ? '黃框＝輔助板旁露出的白色踏板；紅線＝由它推出的起跳線；圓圈＝起跳腳尖；以沙坑標定換算'
+                  : '紅線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖；以國際標準踏板寬 20 cm 換算',
+              imageUrl: takeoffImageUrl!,
+            ),
+          ],
+        ] else
+          _Hero(
+            label: '正式成績',
+            value: r.officialM == null ? '—' : r.officialM!.toStringAsFixed(2),
+            unit: r.officialM == null ? '' : 'm',
+            caption: verdict,
+            color: _ink,
+          ),
         if (showDiagram) ...[const SizedBox(height: 14), _JumpDiagram.forJump(r)],
         const SizedBox(height: 14),
         _KpiGrid(
           tiles: [
+            if (r.isFoul) ...[
+              _Kpi(
+                label: '越線',
+                value: behind == null || behind >= 0 ? '—' : '${(behind.abs() * 100).round()}',
+                unit: 'cm',
+                note: '腳尖超過起跳線',
+                color: _bad,
+              ),
+            ],
             _Kpi(label: '騰空時間', value: _s(r.flightTimeS), unit: 's', note: '離板 → 落沙'),
             _Kpi(label: '觸板時間', value: _s(r.contactTimeS), unit: 's', note: '踩板 → 離板'),
             _Kpi(label: '助跑速度', value: _s(r.approach?.speedMps), unit: 'm/s', note: '最後三步平均'),
-            if (behind != null && behind < 0)
-              _Kpi(label: '超線', value: '${(behind.abs() * 100).round()}', unit: 'cm', note: '犯規', color: _bad)
-            else
-              _Kpi(
-                label: '踏板損失',
-                value: behind == null ? '—' : '${(behind * 100).round()}',
-                unit: 'cm',
-                note: '起跳點到起跳線',
-              ),
+            if (!r.isFoul) ...[
+              if (behind != null && behind < 0)
+                _Kpi(label: '超線', value: '${(behind.abs() * 100).round()}', unit: 'cm', note: '疑似犯規', color: _warn)
+              else
+                _Kpi(
+                  label: '踏板損失',
+                  value: behind == null ? '—' : '${(behind * 100).round()}',
+                  unit: 'cm',
+                  note: '起跳點到起跳線',
+                ),
+            ],
           ],
         ),
         if (strides.any((v) => v > 0)) ...[const SizedBox(height: 14), _StrideRhythm(strides: strides)],
@@ -314,15 +360,213 @@ class _JumpView extends StatelessWidget {
         ],
         if (imageUrl != null && r.officialM != null)
           _Details(
-            title: '落點檢查圖',
-            caption: '黃線每 1 m；紅圈＝量測的腳跟',
-            imageUrl: imageUrl!,
+            images: [
+              if (!r.isFoul && takeoffImageUrl != null)
+                (
+                  '起跳檢查圖',
+                  r.takeoff?.partialBoard ?? false
+                      ? '黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）'
+                      : '線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）',
+                  takeoffImageUrl!,
+                ),
+              ('落點檢查圖', landingCaption, imageUrl!),
+            ],
             rows: [
-              ('實際跳距（從起跳點量）', r.actualM == null ? '—' : '${r.actualM!.toStringAsFixed(2)} m'),
+              ('實際跳距（從起跳腳尖量）', r.actualM == null ? '—' : '${r.actualM!.toStringAsFixed(2)} m'),
+              ('正式量法（從起跳線量）', r.officialM == null ? '—' : '${r.officialM!.toStringAsFixed(2)} m'),
+              if (r.actualSource != null)
+                ('腳尖位置依據', r.actualSource == 'pit_homography' ? '沙坑標定換算（影片中沒有踏板可對照）' : '對照踏板（板寬 20 cm）、踏板在沙坑前 2 m'),
               ('進沙坑距離', r.landingIntoPitM == null ? '—' : '${r.landingIntoPitM!.toStringAsFixed(2)} m'),
               ('踏板到沙坑', r.boardOffsetM == null ? '—' : '${r.boardOffsetM!.toStringAsFixed(2)} m'),
+              if (r.takeoff?.toeToLineM != null && !r.takeoff!.partialBoard)
+                ('腳尖到起跳線（踏板寬換算）', _signedCm(r.takeoff!.toeToLineM!)),
+              if (r.takeoff?.toeToLineMPit != null) ('腳尖到起跳線（沙坑標定換算）', _signedCm(r.takeoff!.toeToLineMPit!)),
+              if (r.takeoff?.partialBoard ?? false) ('起跳線依據', '輔助板旁露出的白色踏板'),
+              if (r.takeoff?.boardLineToPitEdgeM != null)
+                ('偵測到的踏板離沙坑', '${r.takeoff!.boardLineToPitEdgeM!.toStringAsFixed(2)} m'),
+              if (r.landingSource != null)
+                (
+                  '落點依據',
+                  r.landingSource == 'segmentation'
+                      ? '人物分割：最近痕跡${landingPart == null ? '' : '（$landingPart）'}'
+                      : '腳跟關鍵點',
+                ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+const _bodyPart = {'foot': '腳', 'buttocks': '臀部', 'hand': '手', 'knee': '膝蓋', 'elbow': '手肘', 'shoulder': '肩膀'};
+
+String _signedCm(double m) => m < 0 ? '越線 ${_cm(m)}' : '線後 ${_cm(m)}';
+
+/// A foul: the measured distance stays the headline, flagged by the red judge's flag and how far past the line.
+class _FoulBanner extends StatelessWidget {
+  final LongJumpResult result;
+
+  const _FoulBanner({required this.result});
+
+  @override
+  Widget build(BuildContext context) {
+    final over = result.takeoffBehindLineM;
+    final cm = over == null || over >= 0 ? null : (over.abs() * 100).round();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFCA5A5)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 40,
+            height: 52,
+            child: CustomPaint(painter: _JudgeFlagPainter(color: _bad)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('跳遠距離（從起跳線量）', style: TextStyle(fontSize: 12, color: _ink2, letterSpacing: 0.5)),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          result.headlineM == null ? '—' : result.headlineM!.toStringAsFixed(2),
+                          style: const TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.w800,
+                            color: _ink,
+                            height: 1.1,
+                            fontFeatures: _tabular,
+                          ),
+                        ),
+                        if (result.headlineM != null) ...[
+                          const SizedBox(width: 6),
+                          const Text(
+                            'm',
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: _ink2),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(color: _bad, borderRadius: BorderRadius.circular(20)),
+                      child: const Text(
+                        '犯規 · 踩線',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  cm == null ? '起跳腳越過起跳線' : '起跳腳尖越過起跳線 $cm cm',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _bad),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (result.actualM != null) '實際跳距（從腳尖量）${result.actualM!.toStringAsFixed(2)} m',
+                    '正式比賽中踩線犯規不計成績',
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 12, color: _ink2),
+                ),
+                if (result.takeoff?.uncertain ?? false) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    '差距在骨架點誤差範圍內（< 3 cm），建議看影片確認',
+                    style: TextStyle(fontSize: 12, color: _warn, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A judge's flag on its pole: red = foul, white = valid.
+class _JudgeFlagPainter extends CustomPainter {
+  final Color color;
+
+  const _JudgeFlagPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pole = Paint()
+      ..color = const Color(0xFF6B7280)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(6, 2), Offset(6, size.height - 2), pole);
+    final w = size.width - 8;
+    final flag = Path()
+      ..moveTo(7, 4)
+      ..cubicTo(7 + w * 0.35, 0, 7 + w * 0.65, 10, 7 + w, 5)
+      ..lineTo(7 + w, 5 + size.height * 0.42)
+      ..cubicTo(7 + w * 0.65, 10 + size.height * 0.42, 7 + w * 0.35, size.height * 0.42, 7, 4 + size.height * 0.44)
+      ..close();
+    canvas.drawPath(flag, Paint()..color = color);
+    canvas.drawPath(
+      flag,
+      Paint()
+        ..color = Colors.black.withAlpha(40)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _JudgeFlagPainter old) => old.color != color;
+}
+
+/// A titled check image shown open (not collapsed): the evidence of a verdict.
+class _Evidence extends StatelessWidget {
+  final String title;
+  final String caption;
+  final String imageUrl;
+
+  const _Evidence({required this.title, required this.caption, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink),
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.network(
+            imageUrl,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Container(
+              height: 60,
+              alignment: Alignment.center,
+              color: _tile,
+              child: const Text('檢查圖載入失敗', style: TextStyle(fontSize: 12, color: _muted)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(caption, style: const TextStyle(fontSize: 11, color: _muted, height: 1.4)),
       ],
     );
   }
@@ -387,9 +631,7 @@ class _FailureView extends StatelessWidget {
         ],
         if (imageUrl != null && f.lineCrossing != null && f.takeoffLineSource == 'pit_calibration')
           _Details(
-            title: '過線檢查圖',
-            caption: '紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地',
-            imageUrl: imageUrl!,
+            images: [('過線檢查圖', '紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地', imageUrl!)],
             rows: [
               ('經過起跳線', '${f.lineCrossing!.timeS.toStringAsFixed(2)} s（第 ${f.lineCrossing!.frame} 幀）'),
               if (last != null) ('最後一步（線前）', '${last.timeS.toStringAsFixed(2)} s（第 ${last.frame} 幀）'),
@@ -692,12 +934,10 @@ class _PhaseBar extends StatelessWidget {
 }
 
 class _Details extends StatelessWidget {
-  final String title;
-  final String caption;
-  final String imageUrl;
+  final List<(String title, String caption, String url)> images;
   final List<(String, String)> rows;
 
-  const _Details({required this.title, required this.caption, required this.imageUrl, required this.rows});
+  const _Details({required this.images, required this.rows});
 
   @override
   Widget build(BuildContext context) {
@@ -727,16 +967,18 @@ class _Details extends StatelessWidget {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('$title：$caption', style: const TextStyle(fontSize: 11, color: _muted)),
-            ),
-            const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.network(imageUrl, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-            ),
+            for (final (title, caption, url) in images) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('$title：$caption', style: const TextStyle(fontSize: 11, color: _muted)),
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              ),
+            ],
           ],
         ),
       ),
@@ -758,6 +1000,9 @@ class _JumpDiagram extends StatelessWidget {
   final List<double> failedMarks;
   final bool mirror;
 
+  /// Foul: take-off past the line, distance only for reference.
+  final bool foul;
+
   const _JumpDiagram({
     required this.approach,
     required this.strides,
@@ -766,6 +1011,7 @@ class _JumpDiagram extends StatelessWidget {
     required this.boardOffsetM,
     required this.failedMarks,
     this.mirror = false,
+    this.foul = false,
   });
 
   factory _JumpDiagram.forJump(LongJumpResult r) {
@@ -778,6 +1024,7 @@ class _JumpDiagram extends StatelessWidget {
       boardOffsetM: r.boardOffsetM ?? 2.0,
       failedMarks: const [],
       mirror: r.runDirection == 'left',
+      foul: r.isFoul,
     );
   }
 
@@ -809,6 +1056,7 @@ class _JumpDiagram extends StatelessWidget {
           boardOffsetM: boardOffsetM,
           failedMarks: failedMarks,
           mirror: mirror,
+          foul: foul,
         ),
         size: Size.infinite,
       ),
@@ -824,6 +1072,7 @@ class _JumpDiagramPainter extends CustomPainter {
   final double boardOffsetM;
   final List<double> failedMarks;
   final bool mirror;
+  final bool foul;
 
   _JumpDiagramPainter({
     required this.approach,
@@ -833,6 +1082,7 @@ class _JumpDiagramPainter extends CustomPainter {
     required this.boardOffsetM,
     required this.failedMarks,
     this.mirror = false,
+    this.foul = false,
   });
 
   @override
@@ -871,7 +1121,7 @@ class _JumpDiagramPainter extends CustomPainter {
       Paint()..color = Colors.white,
     );
     final failed = failedMarks.isNotEmpty;
-    final lineColor = failed ? _bad : _ink;
+    final lineColor = failed || foul ? _bad : _ink;
     canvas.drawLine(
       Offset(px(0), groundTop - 4),
       Offset(px(0), groundTop + band + 2),
@@ -951,7 +1201,7 @@ class _JumpDiagramPainter extends CustomPainter {
           ..strokeWidth = 1.6
           ..style = PaintingStyle.stroke,
       );
-      canvas.drawCircle(start, 5.5, Paint()..color = _good);
+      canvas.drawCircle(start, 5.5, Paint()..color = foul ? _bad : _good);
       canvas.drawCircle(
         start,
         5.5,
@@ -969,19 +1219,33 @@ class _JumpDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
-      _text(canvas, '起跳', Offset(start.dx, groundTop + band + 18), 10, _good, center: true, bold: true);
+      _text(canvas, '起跳', Offset(start.dx, groundTop + band + 18), 10, foul ? _bad : _good, center: true, bold: true);
       _text(canvas, '落點', Offset(end.dx, groundTop + band + 18), 10, _landing, center: true, bold: true);
+      if (foul && takeoffX! > 0) {
+        _text(
+          canvas,
+          '越線 ${(takeoffX! * 100).round()} cm',
+          Offset(start.dx, groundTop - 30),
+          10.5,
+          _bad,
+          center: true,
+          bold: true,
+        );
+      }
 
       // measured distance: take-off line -> landing
       final dim = Paint()
         ..color = _ink
         ..strokeWidth = 1.2;
-      canvas.drawLine(Offset(px(0), dimY), Offset(end.dx, dimY), dim);
-      canvas.drawLine(Offset(px(0), dimY - 5), Offset(px(0), dimY + 5), dim);
+      final from = px(0); // measured from the take-off line, also for a foul
+      canvas.drawLine(Offset(from, dimY), Offset(end.dx, dimY), dim);
+      canvas.drawLine(Offset(from, dimY - 5), Offset(from, dimY + 5), dim);
       canvas.drawLine(Offset(end.dx, dimY - 5), Offset(end.dx, dimY + 5), dim);
-      final label = '起跳線 → 落點  ${landingX!.toStringAsFixed(2)} m';
-      final painter = _layout(label, 12, _ink, bold: true);
-      final labelCenter = Offset((px(0) + end.dx) / 2, dimY);
+      final label = foul
+          ? '起跳線 → 落點  ${landingX!.toStringAsFixed(2)} m（犯規）'
+          : '起跳線 → 落點  ${landingX!.toStringAsFixed(2)} m';
+      final painter = _layout(label, 12, foul ? _bad : _ink, bold: true);
+      final labelCenter = Offset((from + end.dx) / 2, dimY);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: labelCenter, width: painter.width + 12, height: painter.height + 4),
@@ -1047,7 +1311,8 @@ class _JumpDiagramPainter extends CustomPainter {
       old.takeoffX != takeoffX ||
       old.landingX != landingX ||
       old.failedMarks != failedMarks ||
-      old.mirror != mirror;
+      old.mirror != mirror ||
+      old.foul != foul;
 }
 
 // ── Left-column pieces (next to the video) ───────────────────
@@ -1062,7 +1327,7 @@ class LongJumpDiagramCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(longJumpResultProvider(runSessionId)).value;
     if (r == null) return const SizedBox.shrink();
-    final Widget? diagram = r.isJump && r.officialM != null
+    final Widget? diagram = r.jumped && r.officialM != null
         ? _JumpDiagram.forJump(r)
         : (r.failure != null && r.failure!.contacts.isNotEmpty
               ? _JumpDiagram.forFailure(r.failure!, mirror: r.runDirection == 'left')
@@ -1107,7 +1372,7 @@ class LongJumpEventBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(longJumpResultProvider(runSessionId)).value;
     final times = r?.videoTimes;
-    if (r == null || times == null || !r.isJump) return const SizedBox.shrink();
+    if (r == null || times == null || !r.jumped) return const SizedBox.shrink();
     final controller = ref.watch(trialVideoControllerProvider(runSessionId)).value;
 
     Widget chip(String label, String sub, double? seconds, Color color, IconData icon) {
@@ -1162,7 +1427,15 @@ class LongJumpEventBar extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         children: [
-          chip('踩板 TD', at(r.boardContact), times.boardContactS, const Color(0xFF475569), Icons.directions_run),
+          chip(
+            r.isFoul ? '踩板 TD · 犯規' : '踩板 TD',
+            r.isFoul && (r.takeoffBehindLineM ?? 0) < 0
+                ? '${at(r.boardContact)} · 越線 ${_cm(r.takeoffBehindLineM!)}'
+                : at(r.boardContact),
+            times.boardContactS,
+            r.isFoul ? _bad : const Color(0xFF475569),
+            r.isFoul ? Icons.flag : Icons.directions_run,
+          ),
           const SizedBox(width: 8),
           chip('離板 TO', at(r.toeOff), times.toeOffS, _good, Icons.flight_takeoff),
           const SizedBox(width: 8),
