@@ -1199,4 +1199,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String deviceUploadingBadge(int count) {
     return '背景上傳中 ($count)';
   }
+
+  @override
+  String get keyboardDone => '完成';
 }

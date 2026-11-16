@@ -465,5 +465,6 @@
   "devicePendingUploads": "待上傳: {count} 部",
   "@devicePendingUploads": {"placeholders": {"count": {"type": "int"}}},
   "deviceUploadingBadge": "背景上傳中 ({count})",
-  "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}}
+  "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}},
+  "keyboardDone": "完成"
 }

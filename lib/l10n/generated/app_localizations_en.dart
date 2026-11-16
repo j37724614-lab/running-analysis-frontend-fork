@@ -1255,4 +1255,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String deviceUploadingBadge(int count) {
     return 'Uploading ($count)';
   }
+
+  @override
+  String get keyboardDone => 'Done';
 }

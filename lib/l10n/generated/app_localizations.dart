@@ -2414,6 +2414,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'背景上傳中 ({count})'**
   String deviceUploadingBadge(int count);
+
+  /// No description provided for @keyboardDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get keyboardDone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

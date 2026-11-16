@@ -427,5 +427,6 @@
   "devicePendingUploads": "Pending: {count} video(s)",
   "@devicePendingUploads": {"placeholders": {"count": {"type": "int"}}},
   "deviceUploadingBadge": "Uploading ({count})",
-  "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}}
+  "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}},
+  "keyboardDone": "Done"
 }
