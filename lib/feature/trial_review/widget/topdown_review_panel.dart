@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/utils/api.dart';
 import 'package:video_player/video_player.dart';
@@ -30,7 +31,12 @@ class TopdownReviewPanel extends ConsumerWidget {
         label: const Text('查看動態俯視回放'),
         onPressed: () => showDialog(
           context: context,
-          builder: (context) => _TopdownReviewDialog(runSessionId: runSessionId, cameraIndices: indices),
+          builder: (context) => _TopdownReviewDialog(
+            runSessionId: runSessionId,
+            cameraIndices: indices,
+            // The backend checks who is asking; a video URL bypasses Dio, so the token rides along.
+            token: ref.read(authProvider).token,
+          ),
         ),
       ),
     );
@@ -40,8 +46,9 @@ class TopdownReviewPanel extends ConsumerWidget {
 class _TopdownReviewDialog extends StatefulWidget {
   final String runSessionId;
   final List<int> cameraIndices;
+  final String? token;
 
-  const _TopdownReviewDialog({required this.runSessionId, required this.cameraIndices});
+  const _TopdownReviewDialog({required this.runSessionId, required this.cameraIndices, this.token});
 
   @override
   State<_TopdownReviewDialog> createState() => _TopdownReviewDialogState();
@@ -58,7 +65,11 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
   @override
   void initState() {
     super.initState();
-    final url = API.getTopdownReviewVideo(widget.runSessionId, widget.cameraIndices.first);
+    var url = API.getTopdownReviewVideo(widget.runSessionId, widget.cameraIndices.first);
+    final token = widget.token;
+    if (token != null && token.isNotEmpty) {
+      url = '$url${url.contains('?') ? '&' : '?'}token=$token';
+    }
     _controller = VideoPlayerController.networkUrl(Uri.parse(url));
     _controller.addListener(_handleVideoUpdate);
     _initializeAndPlay();
