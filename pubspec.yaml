@@ -50,8 +50,6 @@ dependencies:
   file_picker: ^10.3.8
   video_player: ^2.10.1
   mime: ^2.0.0
-  date_field: ^6.0.3+1
-  tuple: ^2.0.2
   flutter_spinkit: ^5.2.2
   video_player_web: ^2.4.0
   http_parser: ^4.1.2
@@ -61,8 +59,6 @@ dependencies:
   lottie: ^3.3.1
   convex_bottom_bar: ^3.2.0
   toastification: ^3.0.3
-  image: ^4.8.0
-  expansion_tile_group: ^2.3.0
   shared_preferences: ^2.5.3
   path_provider: ^2.1.5
   qr_flutter: ^4.1.0

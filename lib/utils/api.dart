@@ -2,7 +2,7 @@ import 'package:frontend/utils/net_utils.dart';
 
 class API {
   // Was hardcoded to the production URL at some point (see
-  // docs/architecture/FRONTEND_BACKEND_CONNECTION.md's "已知問題" note) --
+  // the backend repo's FRONTEND_BACKEND_CONNECTION.md, "已知問題") --
   // String.fromEnvironment lets --dart-define=API_BASE_URL=... actually
   // point local dev builds at a local backend instead of always hitting
   // production regardless of what flag is passed.
