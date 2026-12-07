@@ -62,6 +62,11 @@ class MultiTrialStepLengthChart extends StatelessWidget {
       );
     }
 
+    final firstLength = barsData.first.spots.first.y;
+    final isFlat = barsData.every(
+      (bar) => bar.mostBottomSpot.y == firstLength && bar.mostTopSpot.y == firstLength,
+    );
+
     return ChartCard(
       title: '多次試跳步幅比較（第幾步，越右越接近起跳板）',
       legend: Wrap(
@@ -94,6 +99,16 @@ class MultiTrialStepLengthChart extends StatelessWidget {
               ],
             ),
             lineBarsData: barsData,
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipItems: (spots) => spots.map((spot) {
+                  return LineTooltipItem(
+                    spot.y.toStringAsFixed(2),
+                    TextStyle(color: spot.bar.color ?? Colors.grey, fontWeight: FontWeight.bold, fontSize: 14),
+                  );
+                }).toList(),
+              ),
+            ),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
               bottomTitles: AxisTitles(
@@ -106,7 +121,24 @@ class MultiTrialStepLengthChart extends StatelessWidget {
               ),
               leftTitles: AxisTitles(
                 axisNameWidget: const Text('步幅 (m)', style: TextStyle(fontSize: 11)),
-                sideTitles: SideTitles(showTitles: true, reservedSize: 36),
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: MediaQuery.textScalerOf(context).scale(48),
+                  minIncluded: isFlat,
+                  maxIncluded: isFlat,
+                  getTitlesWidget: (value, meta) => SideTitleWidget(
+                    meta: meta,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        value.toStringAsFixed(2),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             ),

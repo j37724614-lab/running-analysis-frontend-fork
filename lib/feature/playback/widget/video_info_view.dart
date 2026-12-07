@@ -55,7 +55,7 @@ class VideoInfoView extends ConsumerWidget {
           ),
           MapEntry(
             '${l10n.avgStepLength} (${l10n.unitMeters})',
-            video.avgStepLength?.toString() ?? '',
+            video.avgStepLength?.toStringAsFixed(2) ?? '',
           ),
           MapEntry('${l10n.totalTime} (${l10n.unitSeconds})', video.totalTime.toString()),
           MapEntry(l10n.notes, video.note.toString()),

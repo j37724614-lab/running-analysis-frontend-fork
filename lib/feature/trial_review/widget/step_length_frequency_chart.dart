@@ -132,8 +132,12 @@ class StepLengthFrequencyChart extends StatelessWidget {
                 sideTitles: SideTitles(
                   showTitles: lengthSpots.isNotEmpty,
                   reservedSize: 40,
-                  getTitlesWidget: (value, meta) =>
-                      Text((value * lenSpan + lenMin).toStringAsFixed(2), style: const TextStyle(fontSize: 10)),
+                  getTitlesWidget: (value, meta) => Text(
+                    (value * lenSpan + lenMin).toStringAsFixed(2),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(fontSize: 10),
+                  ),
                 ),
               ),
               rightTitles: AxisTitles(
@@ -142,9 +146,13 @@ class StepLengthFrequencyChart extends StatelessWidget {
                     : const Text('步頻 (spm)', style: TextStyle(fontSize: 11)),
                 sideTitles: SideTitles(
                   showTitles: cadenceSpots.isNotEmpty,
-                  reservedSize: 40,
-                  getTitlesWidget: (value, meta) =>
-                      Text((value * cadSpan + cadMin).toStringAsFixed(0), style: const TextStyle(fontSize: 10)),
+                  reservedSize: MediaQuery.textScalerOf(context).scale(48),
+                  getTitlesWidget: (value, meta) => Text(
+                    (value * cadSpan + cadMin).toStringAsFixed(2),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: const TextStyle(fontSize: 10),
+                  ),
                 ),
               ),
             ),

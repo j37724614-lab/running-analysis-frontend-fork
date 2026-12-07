@@ -54,7 +54,7 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
           _chip('跳遠成績', '${distance.toStringAsFixed(2)} m', const Color(0xFF15803D)),
         if (info.avgStepLength != null) _chip('平均步幅', '${info.avgStepLength!.toStringAsFixed(2)} m', null),
         if (longJump == null && steps?.avgCadenceSpm != null)
-          _chip('平均步頻', '${steps!.avgCadenceSpm!.toStringAsFixed(0)} spm', null),
+          _chip('平均步頻', '${steps!.avgCadenceSpm!.toStringAsFixed(2)} spm', null),
         _chip('相機', '${info.cameraCount} 台', null),
       ],
     );

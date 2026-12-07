@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/metrics_panel.dart';
 import 'package:frontend/feature/trial_review/widget/multi_trial_step_length_chart.dart';
 import 'package:frontend/feature/trial_review/widget/step_length_frequency_chart.dart';
 import 'package:frontend/feature/trial_review/widget/step_lateral_path_chart.dart';
@@ -63,7 +65,7 @@ void main() {
     final data = StepsData(
       avgCadenceSpm: 205,
       steps: [
-        StepSample(stepIndex: 1, timeSec: 0.1, cam: 0, cadenceSpm: 200),
+        StepSample(stepIndex: 1, timeSec: 0.1, cam: 0, cadenceSpm: 200.126),
         StepSample(stepIndex: 2, timeSec: 0.4, cam: 0, cadenceSpm: 210),
       ],
     );
@@ -87,6 +89,7 @@ void main() {
     );
 
     expect(find.text('步頻 (spm)'), findsWidgets);
+    expect(find.text('200.13'), findsOneWidget);
     expect(find.text('沒有步幅/步頻資料'), findsNothing);
   });
 
@@ -123,6 +126,79 @@ void main() {
     );
 
     expect(find.text('沒有有效步幅可供比較'), findsOneWidget);
+  });
+
+  testWidgets('step-length comparison is below the knee curve with single-line ticks', (tester) async {
+    final data = StepsData(
+      steps: [
+        StepSample(stepIndex: 1, timeSec: 0.1, cam: 0, stepLengthM: 1.723456),
+        StepSample(stepIndex: 2, timeSec: 0.4, cam: 0, stepLengthM: 1.90),
+        StepSample(stepIndex: 3, timeSec: 0.7, cam: 0, stepLengthM: 1.48),
+      ],
+    );
+    final knee = KneeLast3.fromJson({
+      'steps': [],
+      'curve': {
+        't': [1, 2],
+        'videoSec': [1, 2],
+        'cam': [0, 0],
+        'left': [120, 130],
+        'right': [110, 120],
+      },
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trialReviewStepsProvider('trial').overrideWith((ref) async => data),
+          kneeLast3Provider('trial').overrideWith((ref) async => knee),
+          trialVideoControllerProvider(
+            'trial',
+          ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 320,
+                child: SingleChildScrollView(child: MetricsPanel(runSessionId: 'trial')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final comparison = find.byType(MultiTrialStepLengthChart);
+    expect(tester.getTopLeft(comparison).dy, greaterThan(tester.getBottomLeft(find.byType(KneeCurveCard)).dy));
+    final chart = tester.widget<LineChart>(find.descendant(of: comparison, matching: find.byType(LineChart))).data;
+    final bar = chart.lineBarsData.single;
+    final spot = bar.spots.first;
+    expect(spot.y, 1.723456);
+    final tooltip = chart.lineTouchData.touchTooltipData.getTooltipItems([LineBarSpot(bar, 0, spot)]);
+    expect(tooltip.single?.text, '1.72');
+    final titles = find.descendant(
+      of: comparison,
+      matching: find.byWidgetPredicate((widget) => widget is SideTitleWidget && widget.meta.axisSide == AxisSide.left),
+    );
+    expect(titles, findsAtLeastNWidgets(2));
+    final labelRects = <Rect>[];
+    for (final title in tester.widgetList<SideTitleWidget>(titles)) {
+      final label = find.descendant(of: find.byWidget(title), matching: find.byType(Text));
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      final text = paragraph.text.toPlainText();
+      expect(text, matches(RegExp(r'^\d+\.\d{2}$')));
+      final selection = TextSelection(baseOffset: 0, extentOffset: text.length);
+      expect(paragraph.getBoxesForSelection(selection), hasLength(1));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      labelRects.add(tester.getRect(label));
+    }
+    labelRects.sort((a, b) => a.top.compareTo(b.top));
+    for (var i = 1; i < labelRects.length; i++) {
+      expect(labelRects[i].top, greaterThanOrEqualTo(labelRects[i - 1].bottom));
+    }
   });
 
   testWidgets('labels the footprint chart as synchronized with playback', (tester) async {
