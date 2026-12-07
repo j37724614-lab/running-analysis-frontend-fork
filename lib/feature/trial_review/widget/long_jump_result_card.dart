@@ -51,6 +51,8 @@ const _warningText = {
   'board_offset_mismatch': '影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。',
   'sand_mark_far_behind_heel': '人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。',
   'segmentation_unavailable': '伺服器沒有人物分割模型，落點只用腳跟計算。',
+  'sand_trace_unconfirmed': '沙痕證據不足，距離暫用首次落沙的腳跟估計。',
+  'sand_trace_occluded': '沙痕被遮擋，落點依連續影格的身體接觸位置推估。',
   'board_partly_covered': '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。',
   'too_few_pose_frames': '骨架幀數太少，無法分析。',
 };
@@ -289,10 +291,12 @@ class _JumpView extends StatelessWidget {
       if (r.flightTimeS != null) '騰空 ${_s(r.flightTimeS)} 秒',
       if (r.takeoff == null) '影片中找不到白色踏板，未判定是否踩線',
     ].join('　·　');
-    final landingPart = _bodyPart[r.landingBodyPart];
-    final landingCaption = r.landingSource == 'segmentation'
-        ? '黃線每 1 m；紅圈＝離起跳線最近的沙坑痕跡${landingPart == null ? '' : '（$landingPart）'}'
-        : '黃線每 1 m；紅圈＝量測的腳跟';
+    final landingMethod = switch (r.landingSource) {
+      'segmentation' => '人物分割估計',
+      'heel' => '關鍵點估計',
+      _ => null,
+    };
+    final contactTrial = r.contactPartTrial;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -317,6 +321,10 @@ class _JumpView extends StatelessWidget {
             caption: verdict,
             color: _ink,
           ),
+        if (contactTrial != null) ...[
+          const SizedBox(height: 12),
+          _LandingContactTrialSummary(trial: contactTrial),
+        ],
         if (showDiagram) ...[const SizedBox(height: 14), _JumpDiagram.forJump(r)],
         const SizedBox(height: 14),
         _KpiGrid(
@@ -369,7 +377,7 @@ class _JumpView extends StatelessWidget {
                       : '線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）',
                   takeoffImageUrl!,
                 ),
-              ('落點檢查圖', landingCaption, imageUrl!),
+              ('落點檢查圖', '黃線每 1 m；紅圈＝量距落點', imageUrl!),
             ],
             rows: [
               ('實際跳距（從起跳腳尖量）', r.actualM == null ? '—' : '${r.actualM!.toStringAsFixed(2)} m'),
@@ -384,13 +392,7 @@ class _JumpView extends StatelessWidget {
               if (r.takeoff?.partialBoard ?? false) ('起跳線依據', '輔助板旁露出的白色踏板'),
               if (r.takeoff?.boardLineToPitEdgeM != null)
                 ('偵測到的踏板離沙坑', '${r.takeoff!.boardLineToPitEdgeM!.toStringAsFixed(2)} m'),
-              if (r.landingSource != null)
-                (
-                  '落點依據',
-                  r.landingSource == 'segmentation'
-                      ? '人物分割：最近痕跡${landingPart == null ? '' : '（$landingPart）'}'
-                      : '腳跟關鍵點',
-                ),
+              if (landingMethod != null) ('落點依據', landingMethod),
             ],
           ),
       ],
@@ -398,7 +400,37 @@ class _JumpView extends StatelessWidget {
   }
 }
 
-const _bodyPart = {'foot': '腳', 'buttocks': '臀部', 'hand': '手', 'knee': '膝蓋', 'elbow': '手肘', 'shoulder': '肩膀'};
+class _LandingContactTrialSummary extends StatelessWidget {
+  final LandingContactTrial trial;
+
+  const _LandingContactTrialSummary({required this.trial});
+
+  @override
+  Widget build(BuildContext context) {
+    final part = switch (trial.bodyPart) {
+      'foot' => '腳部',
+      'buttocks' => '臀部',
+      'hand' => '手部',
+      'knee' => '膝部',
+      'elbow' => '手肘',
+      'shoulder' => '肩部',
+      _ => '部位未確認',
+    };
+    final shownPart = trial.evidence == 'tracked_contact' ? '$part（推定）' : part;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(10)),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        children: [
+          const Text('落點接觸部位', style: TextStyle(fontWeight: FontWeight.w700, color: _ink2)),
+          Text(shownPart, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
 
 String _signedCm(double m) => m < 0 ? '越線 ${_cm(m)}' : '線後 ${_cm(m)}';
 

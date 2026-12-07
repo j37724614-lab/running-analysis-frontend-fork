@@ -225,6 +225,29 @@ class LongJumpTakeoff {
   }
 }
 
+class LandingContactTrial {
+  final String? bodyPart;
+  final String? evidence;
+
+  const LandingContactTrial({this.bodyPart, this.evidence});
+
+  static LandingContactTrial? fromMeasurement(dynamic json) {
+    if (json is! Map || json['contact_evidence'] is! String) return null;
+    final evidence = json['contact_evidence'] as String;
+    final bodyPart = json['body_part'];
+    return LandingContactTrial(
+      bodyPart: evidence != 'heel_fallback' && bodyPart is String ? bodyPart : null,
+      evidence: evidence,
+    );
+  }
+
+  static LandingContactTrial? fromJson(dynamic json) {
+    if (json is! Map || json['matched_formal_mark'] != true) return null;
+    final bodyPart = json['body_part'];
+    return LandingContactTrial(bodyPart: bodyPart is String ? bodyPart : null);
+  }
+}
+
 class LongJumpResult {
   /// jump | foul | no_takeoff | tracking_lost | error
   final String status;
@@ -248,11 +271,9 @@ class LongJumpResult {
   final LongJumpTakeoff? takeoff;
   final bool hasTakeoffImage;
 
-  /// heel | segmentation (nearest sand mark of any body part)
+  /// heel | segmentation
   final String? landingSource;
-
-  /// foot | buttocks | hand | knee ... (for a segmentation mark)
-  final String? landingBodyPart;
+  final LandingContactTrial? contactPartTrial;
 
   /// How the real jump was measured: board | board_partial (toe against the board) | pit_homography.
   final String? actualSource;
@@ -280,7 +301,7 @@ class LongJumpResult {
     this.takeoff,
     this.hasTakeoffImage = false,
     this.landingSource,
-    this.landingBodyPart,
+    this.contactPartTrial,
     this.actualSource,
     this.headlineM,
   });
@@ -329,7 +350,9 @@ class LongJumpResult {
       takeoff: LongJumpTakeoff.fromJson(json['takeoff']),
       hasTakeoffImage: json['has_takeoff_image'] == true,
       landingSource: (distance?['landing_point'] as Map?)?['source'] as String?,
-      landingBodyPart: (distance?['landing_point'] as Map?)?['body_part'] as String?,
+      contactPartTrial:
+          LandingContactTrial.fromMeasurement(distance?['landing_point']) ??
+          LandingContactTrial.fromJson(json['contact_part_trial']),
       actualSource: distance?['actual_source'] as String?,
       headlineM: _num(json['headline_m']),
     );
