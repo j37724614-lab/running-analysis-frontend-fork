@@ -56,7 +56,6 @@ dependencies:
   intl: ^0.20.2
   web_socket_channel: ^3.0.1
   camera: ^0.11.1
-  lottie: ^3.3.1
   convex_bottom_bar: ^3.2.0
   toastification: ^3.0.3
   shared_preferences: ^2.5.3
@@ -93,7 +92,6 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    - assets/splash.json
     - assets/icon.png
     - assets/mock_runner_frame.jpg
 
