@@ -39,27 +39,16 @@
       z-index: 9999;
     }
 
-    #lottie {
-      width: 200px;
-      height: 200px;
+    #lj-splash {
+      width: min(340px, 88vw);
+      height: auto;
+      overflow: visible;
     }
 
     .hide {
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.4s ease;
-    }
-
-    #watermark-mask {
-      position: absolute;
-      right: 0;
-      bottom: 0;
-      width: 80px;
-      /* 視 watermark 大小調 */
-      height: 80px;
-      background: #A5C3ED;
-      /* 跟 splash 背景色一致 */
-      z-index: 10000;
     }
   </style>
 
@@ -74,17 +63,35 @@
 
   <title>跳遠分析</title>
   <link rel="manifest" href="manifest.json">
-
-  <!-- ===== Lottie Web ===== -->
-  <script src="https://unpkg.com/lottie-web/build/player/lottie.min.js"></script>
 </head>
 
 <body>
 
   <!-- ===== Splash DOM ===== -->
   <div id="splash">
-    <div id="lottie"></div>
-    <div id="watermark-mask"></div>
+    <svg id="lj-splash" viewBox="140 40 182 104" role="img" aria-label="載入中">
+      <!-- 起跳板前一小段助跑道、起跳板、沙坑 -->
+      <rect x="152" y="128" width="60" height="5" rx="2.5" fill="#fff" opacity="0.55" />
+      <rect id="lj-board" x="186" y="127" width="12" height="7" rx="1.5" fill="#fff" />
+      <rect x="212" y="127.5" width="102" height="9" rx="4.5" fill="#F3D9A4" stroke="#E0BC78" stroke-width="1.2" />
+      <ellipse id="lj-mark" cx="288" cy="130.5" rx="8" ry="2" fill="#D4A95A" opacity="0" />
+
+      <!-- 飛行軌跡 -->
+      <path id="lj-trail" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"
+        stroke-dasharray="0.1 5" opacity="0" />
+
+      <g id="lj-sand" fill="#D9AE5F"></g>
+
+      <!-- 跳遠選手：後側肢體顏色較淺，看起來有前後 -->
+      <g id="lj-runner" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.2">
+        <polyline id="lj-arm-b" stroke="#4A6AA8" />
+        <polyline id="lj-leg-b" stroke="#4A6AA8" />
+        <line id="lj-torso" stroke="#1F3B73" stroke-width="5" />
+        <polyline id="lj-leg-a" stroke="#1F3B73" />
+        <polyline id="lj-arm-a" stroke="#1F3B73" />
+        <circle id="lj-head" r="5.4" fill="#1F3B73" />
+      </g>
+    </svg>
   </div>
 
   <!-- Flutter bootstrap -->
@@ -92,24 +99,218 @@
 
   <!-- ===== Splash Logic ===== -->
   <script>
-    // 啟動 Lottie 動畫
-    const anim = lottie.loadAnimation({
-      container: document.getElementById('lottie'),
-      renderer: 'svg',
-      loop: true,
-      autoplay: true,
-      path: 'splash.json'   // 放在 web/splash.json
-    });
+    // ===== 跳遠載入動畫：助跑最後一步 → 起跳 → 飛行 → 落沙坐下，循環播放 =====
+    (function () {
+      const svg = document.getElementById('lj-splash');
+      if (!svg) return;
+      const ctl = (window.LJ_SPLASH = window.LJ_SPLASH || { speed: 1, paused: false });
+      const $ = (id) => document.getElementById(id);
 
-    // Flutter 第一幀出來後，關閉 splash
-    window.addEventListener('flutter-first-frame', function () {
-      document.getElementById('splash').classList.add('hide');
-    });
+      // 場地與身體尺寸（SVG 座標，y 向下）
+      const G = 126;          // 腳踩在地上時腳踝的高度
+      const BOARD_X = 192;    // 起跳腳踩的位置（起跳板中間）
+      const LAND_X = 288;     // 落地時腳跟的位置
+      const THIGH = 13, SHIN = 13, TORSO = 17, NECK = 7, UPPER = 10, FORE = 9;
+      const STRIDE = 53;      // 跑一個完整步伐循環前進的距離
+      const RUN_CYCLES = 3;
 
-    // 保底：避免某些情況 flutter-first-frame 沒觸發
-    setTimeout(() => {
-      document.getElementById('splash').classList.add('hide');
-    }, 4000);
+      // 時間軸（秒）
+      const T = { runEnd: 1.0, takeoffEnd: 1.16, land: 1.66, sit: 1.84, fadeOut: 2.4, loop: 2.9 };
+      // 只播跳躍：從最後一步踩上起跳板前開始
+      const START = T.runEnd - 0.12;
+
+      // 姿勢：角度都從「垂直向下」量起，正值代表往前（往右）
+      // leg = [大腿角, 膝蓋彎曲]；arm = [上臂角, 手肘彎曲]；lean = 軀幹前傾
+      const TAKEOFF = { lean: 0.15, legA: [-0.45, 0.12], legB: [1.45, 1.8], armA: [1.9, 0.6], armB: [-0.8, 0.9] };
+      const SAIL = { lean: 0.1, legA: [1.0, 1.5], legB: [1.2, 1.4], armA: [2.3, 0.3], armB: [2.1, 0.4] };
+      const LANDING = { lean: 0.5, legA: [1.2, 0.1], legB: [1.25, 0.15], armA: [1.0, 0.3], armB: [0.8, 0.4] };
+      // 落沙後坐在沙裡：膝蓋屈起、腳掌留在沙裡，雙手往前
+      const SIT = { lean: 0.4, legA: [1.95, 0.99], legB: [1.9, 0.9], armA: [1.3, 0.25], armB: [1.15, 0.35] };
+
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+      const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
+      const lerp = (a, b, k) => a + (b - a) * k;
+      const progress = (t, a, b) => clamp01((t - a) / (b - a));
+      const lerpPair = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+      const lerpPose = (a, b, k) => ({
+        lean: lerp(a.lean, b.lean, k),
+        legA: lerpPair(a.legA, b.legA, k), legB: lerpPair(a.legB, b.legB, k),
+        armA: lerpPair(a.armA, b.armA, k), armB: lerpPair(a.armB, b.armB, k),
+      });
+
+      // 從髖關節算出膝蓋、腳踝的位置（相對髖關節）
+      function legOffset([thigh, bend]) {
+        const knee = [THIGH * Math.sin(thigh), THIGH * Math.cos(thigh)];
+        const shin = thigh - bend;
+        return { knee, ankle: [knee[0] + SHIN * Math.sin(shin), knee[1] + SHIN * Math.cos(shin)] };
+      }
+
+      // 跑步循環：phi = 0 時 A 腳剛好著地
+      function runPose(phi) {
+        const leg = (p) => [0.55 * Math.cos(p), 0.3 + 1.5 * Math.max(0, Math.sin(p - Math.PI))];
+        const arm = (p) => [-0.7 * Math.cos(p), 1.5];
+        return { lean: 0.28, legA: leg(phi), legB: leg(phi + Math.PI), armA: arm(phi), armB: arm(phi + Math.PI) };
+      }
+
+      const RUN_END_HIP_X = BOARD_X - legOffset(runPose(0).legA).ankle[0];
+      const RUN_START_HIP_X = RUN_END_HIP_X - STRIDE * RUN_CYCLES;
+      const anchored = (ankle, pose) => {
+        const off = legOffset(pose.legA).ankle;
+        return [ankle[0] - off[0], ankle[1] - off[1]];
+      };
+      const TAKEOFF_HIP = anchored([BOARD_X, G], TAKEOFF);
+      const LANDING_HIP = anchored([LAND_X, G], LANDING);
+      const SLIDE = 3;  // 腳跟在沙裡往前滑的距離
+      const FLIGHT_PEAK = 24;
+
+      function flightHip(s) {
+        return [
+          lerp(TAKEOFF_HIP[0], LANDING_HIP[0], s),
+          lerp(TAKEOFF_HIP[1], LANDING_HIP[1], s) - 4 * FLIGHT_PEAK * s * (1 - s),
+        ];
+      }
+
+      // 回傳某個時間點的姿勢和髖關節位置
+      function stateAt(t) {
+        if (t < T.runEnd) {
+          const x = lerp(RUN_START_HIP_X, RUN_END_HIP_X, t / T.runEnd);
+          const pose = runPose((2 * Math.PI * (x - RUN_START_HIP_X)) / STRIDE);
+          const lowest = Math.max(legOffset(pose.legA).ankle[1], legOffset(pose.legB).ankle[1]);
+          return { pose, hip: [x, G - lowest] };
+        }
+        if (t < T.takeoffEnd) {
+          const pose = lerpPose(runPose(0), TAKEOFF, ease(progress(t, T.runEnd, T.takeoffEnd)));
+          return { pose, hip: anchored([BOARD_X, G], pose) };
+        }
+        if (t < T.land) {
+          const s = progress(t, T.takeoffEnd, T.land);
+          const pose = s < 0.5
+            ? lerpPose(TAKEOFF, SAIL, ease(s / 0.5))
+            : lerpPose(SAIL, LANDING, ease((s - 0.5) / 0.5));
+          return { pose, hip: flightHip(s) };
+        }
+        const k = ease(progress(t, T.land, T.sit));
+        const pose = lerpPose(LANDING, SIT, k);
+        return { pose, hip: anchored([LAND_X + SLIDE * k, G], pose) };
+      }
+
+      const pts = (...ps) => ps.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+      const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+
+      function drawRunner({ pose, hip }) {
+        const up = [Math.sin(pose.lean), -Math.cos(pose.lean)];
+        const shoulder = [hip[0] + TORSO * up[0], hip[1] + TORSO * up[1]];
+        const head = [hip[0] + (TORSO + NECK) * up[0], hip[1] + (TORSO + NECK) * up[1]];
+        for (const side of ['a', 'b']) {
+          const leg = legOffset(side === 'a' ? pose.legA : pose.legB);
+          $('lj-leg-' + side).setAttribute('points', pts(hip, add(hip, leg.knee), add(hip, leg.ankle)));
+          const [u, e] = side === 'a' ? pose.armA : pose.armB;
+          const elbow = [shoulder[0] + UPPER * Math.sin(u), shoulder[1] + UPPER * Math.cos(u)];
+          const hand = [elbow[0] + FORE * Math.sin(u + e), elbow[1] + FORE * Math.cos(u + e)];
+          $('lj-arm-' + side).setAttribute('points', pts(shoulder, elbow, hand));
+        }
+        const torso = $('lj-torso');
+        torso.setAttribute('x1', hip[0]); torso.setAttribute('y1', hip[1]);
+        torso.setAttribute('x2', shoulder[0]); torso.setAttribute('y2', shoulder[1]);
+        $('lj-head').setAttribute('cx', head[0]); $('lj-head').setAttribute('cy', head[1]);
+      }
+
+      // 落沙揚起的沙子（固定的一組，每圈都一樣）
+      const SAND = [
+        [-34, -62, 1.6], [-18, -80, 2.0], [-6, -95, 1.5], [8, -88, 1.9], [20, -72, 1.4],
+        [32, -58, 1.8], [44, -45, 1.3], [-26, -48, 1.3], [14, -105, 1.2],
+      ];
+      const BURSTS = [
+        { at: T.land, x: LAND_X - 2, speed: 1, grains: SAND },
+      ];
+      const sandGroup = $('lj-sand');
+      for (const burst of BURSTS) {
+        burst.dots = burst.grains.map(([, , r]) => {
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('r', r * 1.4 * Math.sqrt(burst.speed));
+          sandGroup.appendChild(c);
+          return c;
+        });
+      }
+
+      function drawEffects(t) {
+        // 起跳板：踩上去時亮一下
+        const boardGlow = t >= T.runEnd - 0.02 && t < T.takeoffEnd + 0.12;
+        $('lj-board').setAttribute('fill', boardGlow ? '#FFE08A' : '#fff');
+
+        // 飛行軌跡：沿著髖關節的路徑一路畫出來
+        const s = progress(t, T.takeoffEnd, T.land);
+        const trail = $('lj-trail');
+        if (t >= T.takeoffEnd && s > 0) {
+          const steps = Math.max(2, Math.round(24 * s));
+          const path = [];
+          for (let i = 0; i <= steps; i++) path.push(flightHip((s * i) / steps));
+          trail.setAttribute('d', 'M' + pts(...path).replace(/ /g, ' L'));
+          trail.setAttribute('opacity', (0.85 * (1 - progress(t, T.fadeOut, T.fadeOut + 0.4))).toFixed(3));
+        } else {
+          trail.setAttribute('opacity', 0);
+        }
+
+        // 沙子噴濺
+        for (const burst of BURSTS) {
+          const dt = t - burst.at;
+          const life = 0.45;
+          burst.dots.forEach((c, i) => {
+            const [vx, vy] = burst.grains[i];
+            if (dt < 0 || dt > life) { c.setAttribute('opacity', 0); return; }
+            c.setAttribute('cx', burst.x + (i - 4) * 1.2 + vx * burst.speed * dt);
+            c.setAttribute('cy', 127 + vy * burst.speed * dt + 0.5 * 320 * dt * dt);
+            c.setAttribute('opacity', (1 - dt / life).toFixed(3));
+          });
+        }
+
+        // 沙坑上的落地痕跡
+        const fade = 1 - progress(t, T.fadeOut + 0.1, T.loop - 0.05);
+        $('lj-mark').setAttribute('opacity', t >= T.land ? (0.9 * fade).toFixed(3) : 0);
+      }
+
+      function draw(t) {
+        drawRunner(stateAt(t));
+        const fadeIn = progress(t, START, START + 0.15);
+        const fadeOut = 1 - progress(t, T.fadeOut, T.fadeOut + 0.3);
+        $('lj-runner').setAttribute('opacity', Math.min(fadeIn, fadeOut).toFixed(3));
+        drawEffects(t);
+      }
+
+      const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion) {
+        draw(T.takeoffEnd + 0.25);
+        return;
+      }
+
+      let time = 0;
+      let last = null;
+      let running = true;
+      function frame(now) {
+        if (!running) return;
+        if (last !== null && !ctl.paused) {
+          time = (time + ((now - last) / 1000) * ctl.speed) % (T.loop - START);
+        }
+        last = now;
+        draw(START + time);
+        requestAnimationFrame(frame);
+      }
+      ctl.stop = () => { running = false; };
+      requestAnimationFrame(frame);
+    })();
+
+    // Flutter 第一幀出來後，淡出載入畫面並停止動畫
+    function hideSplash() {
+      const splash = document.getElementById('splash');
+      if (splash.classList.contains('hide')) return;
+      splash.classList.add('hide');
+      setTimeout(() => window.LJ_SPLASH && window.LJ_SPLASH.stop && window.LJ_SPLASH.stop(), 450);
+    }
+    window.addEventListener('flutter-first-frame', hideSplash);
+
+    // 保底：flutter-first-frame 沒觸發時也不要一直卡在載入畫面。
+    // 原本是 4 秒，網路慢時 Flutter 還沒載完就先關掉，只剩一片空白，所以放寬到 20 秒。
+    setTimeout(hideSplash, 20000);
   </script>
 
 </body>
