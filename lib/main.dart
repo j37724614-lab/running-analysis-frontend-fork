@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
@@ -7,8 +8,16 @@ import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/utils/router.dart';
 import 'package:toastification/toastification.dart';
 
+// --dart-define=E2E=true: build for Bombadil UI tests.
+const _e2e = bool.fromEnvironment('E2E');
+
 void main() {
   usePathUrlStrategy();
+  if (_e2e) {
+    // CanvasKit only builds a DOM (the semantics tree) when semantics are on; Bombadil reads the DOM.
+    WidgetsFlutterBinding.ensureInitialized();
+    SemanticsBinding.instance.ensureSemantics();
+  }
   runApp(ProviderScope(child: MyApp()));
 }
 
