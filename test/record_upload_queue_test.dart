@@ -304,4 +304,27 @@ void main() {
     await pumpEventQueue();
     expect(backend.sessionCalls.map((call) => call['runSessionId']), ['S0', 'S1']);
   });
+  group('the backup download is named after the runner, camera and time', () {
+    PendingVideoUpload video(String filename, String mimeType) => PendingVideoUpload(
+      id: 'x',
+      snapshot: _snapshot(camera: 1),
+      bytes: Uint8List.fromList([1]),
+      filename: filename,
+      mimeType: mimeType,
+    );
+
+    test('keeps the recording\'s own video extension', () {
+      expect(video('REC_8F3A.mp4', 'video/mp4').backupFilename('王小明'), '王小明_cam2_20261207-153000.mp4');
+      expect(video('clip.MOV', 'video/quicktime').backupFilename('Amy'), 'Amy_cam2_20261207-153000.mov');
+    });
+
+    test('takes the extension from the video type when the name has none', () {
+      expect(video('blob', 'video/webm').backupFilename('Amy'), 'Amy_cam2_20261207-153000.webm');
+    });
+
+    test('replaces characters that are not allowed in file names', () {
+      expect(video('a.mp4', 'video/mp4').backupFilename(' A/B: C? '), 'A_B_C_cam2_20261207-153000.mp4');
+      expect(video('a.mp4', 'video/mp4').backupFilename(''), 'runner_cam2_20261207-153000.mp4');
+    });
+  });
 }

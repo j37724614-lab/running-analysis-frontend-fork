@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+import 'package:mime/mime.dart';
 
 enum PendingUploadStatus { queued, uploading, completed, failed }
 
@@ -105,6 +106,23 @@ class PendingVideoUpload {
 
   /// Still needs uploading (or a retry).
   bool get isPending => status != PendingUploadStatus.completed;
+
+  /// The name a backup download gets, e.g. 王小明_cam2_20261207-153000.mp4, so several backups
+  /// can be told apart. [runnerName] is passed in: the snapshot may only hold the runner's id.
+  String backupFilename(String runnerName) {
+    final runner = runnerName
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    final t = snapshot.recordedAt;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final time = '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}${two(t.second)}';
+    final dot = filename.lastIndexOf('.');
+    final ext = dot > 0
+        ? filename.substring(dot + 1).toLowerCase()
+        : (extensionFromMime(mimeType) ?? 'mp4');
+    return '${runner.isEmpty ? 'runner' : runner}_cam${snapshot.cameraIndex + 1}_$time.$ext';
+  }
 
   PendingVideoUpload copyWith({PendingUploadStatus? status, String? error}) => PendingVideoUpload(
     id: id,

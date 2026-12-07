@@ -1672,7 +1672,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), shape: buttonShape),
-                onPressed: () => saveBytesToFile(item.bytes, item.filename),
+                onPressed: () => saveBytesToFile(item.bytes, item.backupFilename(runnerName)),
                 icon: const Icon(Icons.download_rounded, size: 14),
                 label: Text(l10n.saveVideoToLocal, style: buttonText),
               ),
