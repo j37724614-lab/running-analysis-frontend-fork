@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 
-/// Lets the user show/hide individual metrics-panel charts (①②③), so a
+/// Lets the user show/hide individual metrics-panel charts, so a
 /// long parameter list can stay a single scroll instead of needing
 /// pagination. Refuses to hide the last remaining visible chart so the
 /// panel is never left completely empty.

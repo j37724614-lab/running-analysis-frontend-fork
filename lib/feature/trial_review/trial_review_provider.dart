@@ -23,7 +23,8 @@ final trialReviewComparisonIdsProvider = StateProvider<Set<String>>((ref) => {})
 enum MetricsChartType {
   stepLengthFrequency('①步幅＋步頻'),
   stepLateralPath('②同步腳步俯視路徑'),
-  multiTrialStepLength('③多次試跳步幅比較');
+  kneeLast3('③最後三步膝角'),
+  multiTrialStepLength('④多次試跳步幅比較');
 
   const MetricsChartType(this.label);
   final String label;

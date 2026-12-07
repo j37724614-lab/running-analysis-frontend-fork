@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/entities/step_data.dart';
+import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/multi_trial_step_length_chart.dart';
 import 'package:frontend/feature/trial_review/widget/step_length_frequency_chart.dart';
@@ -11,6 +13,52 @@ import 'package:frontend/feature/trial_review/widget/step_lateral_path_chart.dar
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
 
 void main() {
+  testWidgets('knee curve ends at the final stance without later samples', (tester) async {
+    Map<String, dynamic> location(double t) => {'cam': 0, 'videoSec': t, 't': t};
+    final data = KneeLast3.fromJson({
+      'toeOff': location(2.5),
+      'steps': [
+        {
+          'label': '起跳步',
+          'foot': 'left',
+          'isTakeoff': true,
+          'valid': true,
+          'touchdown': location(2),
+          'stanceEnd': location(2.5),
+          'min': location(2.25),
+          'kneeMinDeg': 124,
+        },
+      ],
+      'curve': {
+        't': [1.5, 2, 2.25, 2.5, 2.75, 3],
+        'videoSec': [1.5, 2, 2.25, 2.5, 2.75, 3],
+        'cam': [0, 0, 0, 0, 0, 0],
+        'left': [110, 140, 124, 150, 175, 80],
+        'right': [112, 90, 85, 95, 120, 130],
+      },
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          kneeLast3Provider('trial').overrideWith((ref) async => data),
+          trialVideoControllerProvider(
+            'trial',
+          ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
+        ],
+        child: const MaterialApp(home: Scaffold(body: KneeCurveCard(runSessionId: 'trial'))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(chart.maxX, 2.5);
+    for (final series in chart.lineBarsData.take(2)) {
+      expect(series.spots.map((spot) => spot.x), [1.5, 2, 2.25, 2.5]);
+    }
+    expect(chart.lineBarsData[2].spots.single, const FlSpot(2.25, 124));
+  });
+
   testWidgets('step frequency remains visible when step length is unavailable', (tester) async {
     final data = StepsData(
       avgCadenceSpm: 205,

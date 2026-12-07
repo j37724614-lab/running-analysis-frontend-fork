@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/multi_trial_step_length_chart.dart';
@@ -10,11 +11,10 @@ import 'package:frontend/feature/trial_review/widget/trial_selector_view.dart';
 import 'package:frontend/feature/trial_review/widget/trial_review_error_view.dart';
 import 'package:frontend/widget/async_value_widget.dart';
 
-/// Right-side metrics panel: step length/frequency (①) and the top-down
-/// step lateral-position path (②) for the currently open trial only, plus a
-/// multi-trial step-length comparison chart (③) and a trial picker, driven
-/// by trialReviewComparisonIdsProvider. Which of ①②③ actually render is
-/// controlled by trialReviewVisibleChartsProvider (see
+/// Right-side metrics panel: step length/frequency (①), top-down step path (②),
+/// knee angles for the last three steps (③), and multi-trial step lengths (④).
+/// The trial picker drives trialReviewComparisonIdsProvider. Which charts render
+/// is controlled by trialReviewVisibleChartsProvider (see
 /// ChartVisibilityMenuButton) -- the panel already scrolls
 /// (trial_review_page.dart wraps it in a SingleChildScrollView), so hiding
 /// unwanted charts is how a long parameter list stays a single scroll
@@ -68,6 +68,15 @@ class MetricsPanel extends ConsumerWidget {
             value: stepsAsync,
             loading: const _LoadingCard(),
             data: (StepsData steps) => StepLateralPathChart(data: steps, playbackController: playbackController),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (visibleCharts.contains(MetricsChartType.kneeLast3)) ...[
+          KneeLast3Panel(
+            runSessionId: runSessionId,
+            trialIds: allTrialIds,
+            trialColors: trialColors,
+            trialLabels: trialLabels,
           ),
           const SizedBox(height: 12),
         ],
