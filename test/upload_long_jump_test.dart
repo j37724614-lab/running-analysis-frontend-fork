@@ -35,8 +35,9 @@ class _RecordingBackend extends FakeBackendRepo {
     bool isLongJump,
     int cameraIndex,
     String tempVideoId,
-    AnchorResult? anchors,
-  ) async {
+    AnchorResult? anchors, {
+    String? runSessionId,
+  }) async {
     uploadSeperatelyLongJump.add(isLongJump);
     return UploadSeperatelyStatus(
       runnerId: runnerId,

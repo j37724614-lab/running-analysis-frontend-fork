@@ -210,13 +210,15 @@ class RestBackendRepo implements BackendInterface {
     bool isLongJump,
     int cameraIndex,
     String tempVideoId,
-    AnchorResult? anchors,
-  ) async {
+    AnchorResult? anchors, {
+    String? runSessionId,
+  }) async {
     final response = await NetUtils().reqeustData(
       API.uploadSeperatelyNew[1],
       method: API.uploadSeperatelyNew[0],
       postData: {
         "runnerId": runnerId,
+        if (runSessionId != null) "runSessionId": runSessionId,
         "date": DateFormat('yyyy-MM-dd HH:mm:ss').format(date),
         "cameraCount": cameraCount,
         "fps": fps,

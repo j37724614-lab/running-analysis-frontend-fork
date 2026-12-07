@@ -406,5 +406,26 @@
       }
     }
   },
-  "selectRunnerOrEnterCodePrompt": "Please select a runner first, or enter session code/link above"
+  "selectRunnerOrEnterCodePrompt": "Please select a runner first, or enter session code/link above",
+  "slowNetworkMode": "Slow Network Mode (Background / Deferred Upload)",
+  "slowNetworkModeDesc": "Unlock immediately after stopping recording so you can record the next runner right away; videos are queued locally for background or manual upload",
+  "slowNetworkModeActiveBadge": "Slow Network Mode active (videos are queued after recording without blocking the next run)",
+  "pauseAutoUploadToggle": "Pause auto-upload (save locally first, upload manually after all runs)",
+  "notifyAllDevicesUpload": "Trigger Upload on All Devices",
+  "stopRecordingAndQueue": "Stop Recording (Save to Queue)",
+  "uploadQueueTitle": "Local Video Upload Queue",
+  "uploadAllQueued": "Upload All",
+  "clearCompletedUploads": "Clear Completed",
+  "queueStatusPaused": "Saved Locally (Paused)",
+  "queueStatusQueued": "Queued",
+  "queueStatusUploading": "Uploading...",
+  "queueStatusCompleted": "Uploaded",
+  "queueStatusFailed": "Upload Failed",
+  "retryUpload": "Retry",
+  "uploadNow": "Upload Now",
+  "saveVideoToLocal": "Save Backup",
+  "devicePendingUploads": "Pending: {count} video(s)",
+  "@devicePendingUploads": {"placeholders": {"count": {"type": "int"}}},
+  "deviceUploadingBadge": "Uploading ({count})",
+  "@deviceUploadingBadge": {"placeholders": {"count": {"type": "int"}}}
 }

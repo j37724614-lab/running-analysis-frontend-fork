@@ -40,8 +40,9 @@ abstract class BackendInterface {
     bool isLongJump,
     int cameraIndex,
     String tempVideoId,
-    AnchorResult? anchors,
-  );
+    AnchorResult? anchors, {
+    String? runSessionId,
+  });
   Future<UploadSeperatelyStatus> uploadSeperatelySelect(
     String runnerId,
     String runSessionId,

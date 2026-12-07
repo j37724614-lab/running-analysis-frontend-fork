@@ -239,8 +239,9 @@ class FakeBackendRepo implements BackendInterface {
     bool isLongJump,
     int cameraIndex,
     String tempVideoId,
-    AnchorResult? anchors,
-  ) {
+    AnchorResult? anchors, {
+    String? runSessionId,
+  }) {
     return Future.delayed(
       const Duration(seconds: 1),
       () => UploadSeperatelyStatus(

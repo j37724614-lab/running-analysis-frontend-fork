@@ -7,8 +7,18 @@ class RecordMember {
   final int? cameraIndex;
   final bool isReady;
   final bool isMaster;
+  // 網路慢模式：這台裝置的待上傳影片數、是否正在上傳
+  final int pendingUploadCount;
+  final bool isUploading;
 
-  RecordMember({required this.id, this.cameraIndex, this.isReady = false, this.isMaster = false});
+  RecordMember({
+    required this.id,
+    this.cameraIndex,
+    this.isReady = false,
+    this.isMaster = false,
+    this.pendingUploadCount = 0,
+    this.isUploading = false,
+  });
 
   factory RecordMember.fromJson(Map<String, dynamic> json) {
     return RecordMember(
@@ -16,6 +26,8 @@ class RecordMember {
       cameraIndex: json['cameraIndex'],
       isReady: json['isReady'] ?? false,
       isMaster: json['isMaster'] ?? false,
+      pendingUploadCount: json['pendingUploadCount'] ?? 0,
+      isUploading: json['isUploading'] ?? false,
     );
   }
 }
@@ -36,6 +48,9 @@ enum RecordMessageType {
   controlGranted,
   controlRevoked,
   controlRejected,
+  setSlowNetworkMode,
+  updateQueueStatus,
+  triggerQueueUpload,
 }
 
 class RecordMessage {

@@ -1,5 +1,6 @@
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
 
@@ -35,6 +36,15 @@ class RecordState {
   final String? pendingControlRequestFrom;
   final bool isWaitingForControlApproval;
 
+  // Slow-network mode (set by the room master) and this device's upload queue
+  final bool slowNetworkMode;
+  final bool pauseAutoUpload;
+  final String? recordingSessionId; // pre-assigned by the room when recording starts
+  final DateTime? recordedAt;
+  final RecordingSnapshot? stoppedRecording; // this device's last recording, as it stopped
+  final int queuedStopCount; // bumped when a slow-mode stop should go straight to the queue
+  final List<PendingVideoUpload> uploadQueue;
+
   RecordState({
     this.role = RecordRole.none,
     this.status = RecordStatus.idle,
@@ -58,9 +68,21 @@ class RecordState {
     this.isAllUploaded = false,
     this.pendingControlRequestFrom,
     this.isWaitingForControlApproval = false,
+    this.slowNetworkMode = false,
+    this.pauseAutoUpload = false,
+    this.recordingSessionId,
+    this.recordedAt,
+    this.stoppedRecording,
+    this.queuedStopCount = 0,
+    this.uploadQueue = const [],
   });
 
   bool get anchorIsSet => anchorResult != null;
+
+  int get pendingQueueCount => uploadQueue.where((item) => item.isPending).length;
+
+  bool get isUploadingQueue =>
+      uploadQueue.any((item) => item.status == PendingUploadStatus.uploading);
 
   RecordState copyWith({
     RecordRole? role,
@@ -88,6 +110,13 @@ class RecordState {
     String? pendingControlRequestFrom,
     bool? isWaitingForControlApproval,
     bool clearPendingControlRequest = false,
+    bool? slowNetworkMode,
+    bool? pauseAutoUpload,
+    String? recordingSessionId,
+    DateTime? recordedAt,
+    RecordingSnapshot? stoppedRecording,
+    int? queuedStopCount,
+    List<PendingVideoUpload>? uploadQueue,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -116,6 +145,13 @@ class RecordState {
           ? null
           : (pendingControlRequestFrom ?? this.pendingControlRequestFrom),
       isWaitingForControlApproval: isWaitingForControlApproval ?? this.isWaitingForControlApproval,
+      slowNetworkMode: slowNetworkMode ?? this.slowNetworkMode,
+      pauseAutoUpload: pauseAutoUpload ?? this.pauseAutoUpload,
+      recordingSessionId: recordingSessionId ?? this.recordingSessionId,
+      recordedAt: recordedAt ?? this.recordedAt,
+      stoppedRecording: stoppedRecording ?? this.stoppedRecording,
+      queuedStopCount: queuedStopCount ?? this.queuedStopCount,
+      uploadQueue: uploadQueue ?? this.uploadQueue,
     );
   }
 }

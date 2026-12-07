@@ -1138,4 +1138,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get selectRunnerOrEnterCodePrompt => '請先選擇跑者，或於上方輸入補傳代碼/連結';
+
+  @override
+  String get slowNetworkMode => '網路慢模式（背景／稍後上傳）';
+
+  @override
+  String get slowNetworkModeDesc => '結束錄影後立即解鎖可拍下一位選手，影片先存入待傳佇列於背景排隊或稍後手動上傳';
+
+  @override
+  String get slowNetworkModeActiveBadge => '網路慢模式已啟用（結束錄影後將直接存入佇列，不阻塞下一趟錄影）';
+
+  @override
+  String get pauseAutoUploadToggle => '暫停自動上傳（先僅暫存本機，等拍完再手動一鍵上傳）';
+
+  @override
+  String get notifyAllDevicesUpload => '通知所有裝置開始上傳';
+
+  @override
+  String get stopRecordingAndQueue => '結束錄影（存入待傳佇列）';
+
+  @override
+  String get uploadQueueTitle => '本機待上傳影片佇列';
+
+  @override
+  String get uploadAllQueued => '全部開始上傳';
+
+  @override
+  String get clearCompletedUploads => '清除已完成';
+
+  @override
+  String get queueStatusPaused => '已暫存（待手動上傳）';
+
+  @override
+  String get queueStatusQueued => '排隊等待中';
+
+  @override
+  String get queueStatusUploading => '上傳中...';
+
+  @override
+  String get queueStatusCompleted => '已上傳完成';
+
+  @override
+  String get queueStatusFailed => '上傳失敗';
+
+  @override
+  String get retryUpload => '重試上傳';
+
+  @override
+  String get uploadNow => '立即上傳';
+
+  @override
+  String get saveVideoToLocal => '下載備份';
+
+  @override
+  String devicePendingUploads(int count) {
+    return '待上傳: $count 部';
+  }
+
+  @override
+  String deviceUploadingBadge(int count) {
+    return '背景上傳中 ($count)';
+  }
 }

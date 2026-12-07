@@ -11,11 +11,14 @@ import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/feature/record/widget/record_tour_placeholder_view.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
+import 'package:frontend/utils/download_helper/download_helper.dart';
 import 'package:frontend/utils/locale_provider.dart';
+import 'package:intl/intl.dart';
 import 'package:frontend/widget/async_value_widget.dart';
 import 'package:frontend/widget/rounded_box_widget.dart';
 import 'package:frontend/entities/runner_info.dart';
@@ -661,6 +664,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                           ],
                         ),
                       ],
+                      if (state.slowNetworkMode && state.analysisMode == AnalysisMode.server)
+                        _buildSlowNetworkBadge(),
                       Text(
                         l10n.connectedDevices,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -707,10 +712,20 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                         ],
                                       ],
                                     ),
-                                    subtitle: Text(
-                                      member.cameraIndex != null
-                                          ? '${l10n.camera} ${member.cameraIndex! + 1}'
-                                          : l10n.cameraNotAssigned,
+                                    subtitle: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          member.cameraIndex != null
+                                              ? '${l10n.camera} ${member.cameraIndex! + 1}'
+                                              : l10n.cameraNotAssigned,
+                                        ),
+                                        if (member.pendingUploadCount > 0)
+                                          _buildPendingUploadBadge(
+                                            member.pendingUploadCount,
+                                            member.isUploading,
+                                          ),
+                                      ],
                                     ),
                                     trailing: Icon(
                                       member.isReady ? Icons.check_circle : Icons.error,
@@ -761,7 +776,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             ),
                             onPressed: () => controller.stopRecording(),
                             child: Text(
-                              l10n.stopRecordingAndUpload,
+                              state.slowNetworkMode && state.analysisMode == AnalysisMode.server
+                                  ? l10n.stopRecordingAndQueue
+                                  : l10n.stopRecordingAndUpload,
                               style: const TextStyle(fontSize: 20),
                             ),
                           ),
@@ -909,6 +926,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               : const RecordCameraView(),
                         ),
                       ],
+                      if (state.uploadQueue.isNotEmpty) _buildUploadQueueSection(state, controller),
                       if (state.role == RecordRole.slave) ...[
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
@@ -1293,6 +1311,381 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   onChanged: (v) => controller.setNote(v),
                 ),
               ),
+            ],
+          ),
+          if (state.analysisMode == AnalysisMode.server) _buildSlowNetworkControls(state, controller),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSlowNetworkBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF93C5FD)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_queue_rounded, size: 18, color: Color(0xFF1D4ED8)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.l10n.slowNetworkModeActiveBadge,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: Color(0xFF1E3A8A),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingUploadBadge(int pendingCount, bool isUploading) {
+    final l10n = context.l10n;
+    final foreground = isUploading ? const Color(0xFF1E40AF) : const Color(0xFF92400E);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: isUploading ? const Color(0xFFDBEAFE) : const Color(0xFFFEF3C7),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            if (isUploading)
+              const SizedBox(
+                width: 10,
+                height: 10,
+                child: CircularProgressIndicator(strokeWidth: 1.8, color: Color(0xFF1D4ED8)),
+              )
+            else
+              const Icon(Icons.schedule_send_rounded, size: 12, color: Color(0xFFB45309)),
+            Text(
+              isUploading
+                  ? l10n.deviceUploadingBadge(pendingCount)
+                  : l10n.devicePendingUploads(pendingCount),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: foreground),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Master only (the config section is): slow-network switch, pause checkbox, notify button.
+  Widget _buildSlowNetworkControls(RecordState state, RecordController controller) {
+    final l10n = context.l10n;
+    final slow = state.slowNetworkMode;
+    final anyPending =
+        state.pendingQueueCount > 0 || state.members.any((m) => m.pendingUploadCount > 0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: slow ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: slow ? const Color(0xFF60A5FA) : Colors.grey.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.cloud_queue_rounded,
+                size: 20,
+                color: slow ? const Color(0xFF1D4ED8) : Colors.black54,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.slowNetworkMode,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: slow ? const Color(0xFF1E3A8A) : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.slowNetworkModeDesc,
+                      style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: slow,
+                onChanged: (v) => controller.setSlowNetworkMode(slowNetworkMode: v),
+              ),
+            ],
+          ),
+          if (slow) ...[
+            const Divider(height: 16),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: state.pauseAutoUpload,
+              onChanged: (v) => controller.setSlowNetworkMode(pauseAutoUpload: v ?? false),
+              title: Text(
+                l10n.pauseAutoUploadToggle,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF1E3A8A),
+                ),
+              ),
+            ),
+          ],
+          if (anyPending) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1D4ED8),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: controller.triggerRoomQueueUpload,
+                icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+                label: Text(
+                  l10n.notifyAllDevicesUpload,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// This device's videos that are waiting, uploading, failed or just uploaded.
+  Widget _buildUploadQueueSection(RecordState state, RecordController controller) {
+    final l10n = context.l10n;
+    final runners = ref.watch(uploadRunnerListProvider).value ?? const <RunnerInfo>[];
+    final hasWaiting = state.uploadQueue.any(
+      (i) => i.status == PendingUploadStatus.queued || i.status == PendingUploadStatus.failed,
+    );
+    final hasCompleted = state.uploadQueue.any((i) => i.status == PendingUploadStatus.completed);
+    const pillShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18)));
+    const smallBold = TextStyle(fontSize: 12, fontWeight: FontWeight.bold);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(width: 2.5, color: Theme.of(context).primaryColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.video_library_rounded, size: 20, color: Color(0xFF1E40AF)),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${l10n.uploadQueueTitle} (${state.uploadQueue.length})',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (hasWaiting)
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1D4ED8),
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 34),
+                        shape: pillShape,
+                      ),
+                      onPressed: state.isUploadingQueue ? null : controller.uploadAllQueued,
+                      icon: const Icon(Icons.cloud_upload_rounded, size: 15),
+                      label: Text(l10n.uploadAllQueued, style: smallBold),
+                    ),
+                  if (hasCompleted)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        shape: pillShape,
+                      ),
+                      onPressed: controller.clearCompletedQueueItems,
+                      icon: const Icon(Icons.cleaning_services_outlined, size: 14),
+                      label: Text(l10n.clearCompletedUploads, style: smallBold),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          for (final item in state.uploadQueue)
+            _buildUploadQueueItem(item, state.pauseAutoUpload, runners, controller),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUploadQueueItem(
+    PendingVideoUpload item,
+    bool paused,
+    List<RunnerInfo> runners,
+    RecordController controller,
+  ) {
+    final l10n = context.l10n;
+    final snap = item.snapshot;
+    final runnerName = snap.runnerName?.isNotEmpty == true
+        ? snap.runnerName!
+        : runners.where((r) => r.id == snap.runnerId).firstOrNull?.name ?? 'Runner';
+    final details = [
+      DateFormat('HH:mm:ss').format(snap.recordedAt),
+      '${item.sizeInMb.toStringAsFixed(1)} MB',
+      if (snap.note.isNotEmpty) snap.note,
+    ].join(' • ');
+    final (Color badgeBg, Color badgeFg, String statusLabel) = switch (item.status) {
+      PendingUploadStatus.queued when paused => (
+        const Color(0xFFFEF3C7),
+        const Color(0xFF92400E),
+        l10n.queueStatusPaused,
+      ),
+      PendingUploadStatus.queued => (
+        const Color(0xFFE0F2FE),
+        const Color(0xFF0369A1),
+        l10n.queueStatusQueued,
+      ),
+      PendingUploadStatus.uploading => (
+        const Color(0xFFDBEAFE),
+        const Color(0xFF1D4ED8),
+        l10n.queueStatusUploading,
+      ),
+      PendingUploadStatus.completed => (
+        const Color(0xFFDCFCE7),
+        const Color(0xFF15803D),
+        l10n.queueStatusCompleted,
+      ),
+      PendingUploadStatus.failed => (
+        const Color(0xFFFEE2E2),
+        const Color(0xFFB91C1C),
+        l10n.queueStatusFailed,
+      ),
+    };
+    const buttonText = TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold);
+    final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$runnerName • ${l10n.camera} ${snap.cameraIndex + 1}'
+                  '${snap.isLongJump ? ' • ${l10n.longJumpMode}' : ''}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    if (item.status == PendingUploadStatus.uploading)
+                      SizedBox(
+                        width: 10,
+                        height: 10,
+                        child: CircularProgressIndicator(strokeWidth: 1.8, color: badgeFg),
+                      ),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: badgeFg),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Text(details, style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600)),
+          if (item.error?.isNotEmpty == true)
+            Text(
+              item.error!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Colors.red),
+            ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (item.status == PendingUploadStatus.queued ||
+                  item.status == PendingUploadStatus.failed)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).primaryColor,
+                    foregroundColor: Colors.black87,
+                    elevation: 0,
+                    minimumSize: const Size(0, 30),
+                    shape: buttonShape,
+                  ),
+                  onPressed: () => controller.uploadQueueItem(item.id),
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 14),
+                  label: Text(
+                    item.status == PendingUploadStatus.failed ? l10n.retryUpload : l10n.uploadNow,
+                    style: buttonText,
+                  ),
+                ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), shape: buttonShape),
+                onPressed: () => saveBytesToFile(item.bytes, item.filename),
+                icon: const Icon(Icons.download_rounded, size: 14),
+                label: Text(l10n.saveVideoToLocal, style: buttonText),
+              ),
+              if (item.status != PendingUploadStatus.uploading)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    minimumSize: const Size(0, 30),
+                  ),
+                  onPressed: () => controller.removeQueueItem(item.id),
+                  icon: const Icon(Icons.delete_outline, size: 15),
+                  label: Text(l10n.delete, style: buttonText),
+                ),
             ],
           ),
         ],

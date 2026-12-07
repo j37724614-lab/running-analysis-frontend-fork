@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
@@ -10,6 +12,8 @@ import 'package:frontend/feature/analysis/uuid_v4.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
@@ -25,7 +29,11 @@ class RecordController extends StateNotifier<RecordState> {
 
   RecordController(this._ref) : super(RecordState()) {
     _ref.listen<AnalysisRunState>(analysisRunControllerProvider, _onAnalysisRunChanged);
+    unawaited(_restoreUploadQueue());
   }
+
+  UploadQueueStore get _queueStore => _ref.read(uploadQueueStoreProvider);
+  bool _isQueueWorkerRunning = false;
 
   String? _activeLocalRequestId;
 
@@ -74,6 +82,9 @@ class RecordController extends StateNotifier<RecordState> {
     }
   }
 
+  @visibleForTesting
+  void receive(String message) => _listen(message);
+
   void _listen(dynamic message) {
     final json = jsonDecode(message);
     final msg = RecordMessage.fromJson(json);
@@ -83,16 +94,20 @@ class RecordController extends StateNotifier<RecordState> {
         final roomId = msg.data['roomId'];
         final membersJson = msg.data['members'] as List;
         final members = membersJson.map((e) => RecordMember.fromJson(e)).toList();
-        final newStatus =
-            state.status == RecordStatus.idle || state.status == RecordStatus.connecting
-            ? RecordStatus.ready
-            : state.status;
+        final justConnected =
+            state.status == RecordStatus.idle || state.status == RecordStatus.connecting;
+        final newStatus = justConnected ? RecordStatus.ready : state.status;
+        final wasPaused = state.pauseAutoUpload;
         state = state.copyWith(
           status: newStatus,
           roomId: roomId,
           members: members,
           expectedCameraCount: msg.data['expectedCameraCount'] ?? state.expectedCameraCount,
+          slowNetworkMode: msg.data['slowNetworkMode'] ?? state.slowNetworkMode,
+          pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
         );
+        if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
+        if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         break;
       case RecordMessageType.startRecording:
         final requestedMode = AnalysisMode.values.where(
@@ -106,12 +121,33 @@ class RecordController extends StateNotifier<RecordState> {
           note: msg.data['note'] ?? '',
           isLongJump: msg.data['isLongJump'] ?? false,
           analysisMode: requestedMode.isEmpty ? state.analysisMode : requestedMode.first,
+          recordingSessionId: msg.data['recordingSessionId'],
+          recordedAt: DateTime.now(),
           clearSharedRunSessionId: true,
           isAllUploaded: false,
         );
         break;
       case RecordMessageType.stopRecording:
-        state = state.copyWith(status: RecordStatus.uploading, isAllUploaded: false);
+        final slowNetworkMode = msg.data['slowNetworkMode'] ?? state.slowNetworkMode;
+        state = state.copyWith(
+          slowNetworkMode: slowNetworkMode,
+          pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
+          stoppedRecording: _snapshotOfRecording(),
+        );
+        if (slowNetworkMode && state.analysisMode == AnalysisMode.server) {
+          // The camera view stops recording and queues the video; the room is free right away.
+          state = state.copyWith(
+            status: RecordStatus.ready,
+            isAllUploaded: false,
+            queuedStopCount: state.queuedStopCount + 1,
+          );
+        } else {
+          state = state.copyWith(status: RecordStatus.uploading, isAllUploaded: false);
+        }
+        break;
+      case RecordMessageType.triggerQueueUpload:
+        state = state.copyWith(pauseAutoUpload: false);
+        uploadAllQueued();
         break;
       case RecordMessageType.uploadComplete:
         final isAllUploaded = msg.data['isAllUploaded'] == true;
@@ -402,6 +438,212 @@ class RecordController extends StateNotifier<RecordState> {
     }
   }
 
+  // ── Slow-network mode and the upload queue ─────────────────────────────
+
+  RecordingSnapshot _snapshotOfRecording() => RecordingSnapshot(
+    runSessionId: state.recordingSessionId,
+    runnerId: state.runnerId,
+    runnerName: state.runnerName,
+    recordedAt: state.recordedAt ?? DateTime.now(),
+    cameraIndex: state.myCameraIndex ?? 0,
+    cameraCount: state.expectedCameraCount > 0 ? state.expectedCameraCount : 1,
+    fps: state.fps,
+    note: state.note,
+    isLongJump: state.isLongJump,
+    anchors: state.anchorResult,
+  );
+
+  /// Master only: slow-network mode and pausing the automatic upload apply to the whole room.
+  void setSlowNetworkMode({bool? slowNetworkMode, bool? pauseAutoUpload}) {
+    if (state.role != RecordRole.master) return;
+    final slow = slowNetworkMode ?? state.slowNetworkMode;
+    final pause = slow && (pauseAutoUpload ?? state.pauseAutoUpload);
+    final wasPaused = state.pauseAutoUpload;
+    state = state.copyWith(slowNetworkMode: slow, pauseAutoUpload: pause);
+    _send(
+      RecordMessage(
+        type: RecordMessageType.setSlowNetworkMode,
+        data: {'slowNetworkMode': slow, 'pauseAutoUpload': pause},
+      ),
+    );
+    if (wasPaused && !pause) unawaited(_processUploadQueue());
+  }
+
+  /// Master only: every device starts uploading its queue now (and the room is unpaused).
+  void triggerRoomQueueUpload() {
+    if (state.role != RecordRole.master) return;
+    _send(RecordMessage(type: RecordMessageType.triggerQueueUpload, data: {}));
+    state = state.copyWith(pauseAutoUpload: false);
+    uploadAllQueued();
+  }
+
+  /// Puts a recorded video in this device's queue and keeps it on the device until it is uploaded.
+  /// With [uploadNow] it is uploaded right away (even if the room is paused) and the result says
+  /// whether that worked; otherwise it waits its turn behind the queue.
+  Future<bool> queueRecording(
+    UploadVideoFile video,
+    RecordingSnapshot snapshot, {
+    bool uploadNow = false,
+  }) async {
+    final item = PendingVideoUpload(
+      id: '${DateTime.now().microsecondsSinceEpoch}_cam${snapshot.cameraIndex + 1}',
+      snapshot: snapshot,
+      bytes: video.bytes,
+      filename: video.filename,
+      mimeType: video.mimeType,
+    );
+    try {
+      await _queueStore.save(item);
+    } catch (e) {
+      if (kDebugMode) print('無法把影片存到本機佇列: $e');
+    }
+    // No await between adding the item and starting its upload, or the queue worker could take it.
+    _setQueue([...state.uploadQueue.where((i) => i.id != item.id), item]);
+    if (uploadNow) return _uploadQueueItem(item.id);
+    unawaited(_processUploadQueue());
+    return true;
+  }
+
+  /// Uploads everything still waiting, including failed videos, even while the room is paused.
+  void uploadAllQueued() {
+    _setQueue([
+      for (final item in state.uploadQueue)
+        item.status == PendingUploadStatus.failed
+            ? item.copyWith(status: PendingUploadStatus.queued)
+            : item,
+    ]);
+    unawaited(_processUploadQueue(evenIfPaused: true));
+  }
+
+  Future<void> uploadQueueItem(String id) => _uploadQueueItem(id);
+
+  Future<void> removeQueueItem(String id) async {
+    _setQueue(state.uploadQueue.where((item) => item.id != id).toList());
+    await _deleteStored(id);
+  }
+
+  void clearCompletedQueueItems() {
+    _setQueue(state.uploadQueue.where((item) => item.isPending).toList());
+  }
+
+  Future<void> _restoreUploadQueue() async {
+    final List<PendingVideoUpload> stored;
+    try {
+      stored = await _queueStore.loadAll();
+    } catch (e) {
+      if (kDebugMode) print('無法讀取本機待上傳佇列: $e');
+      return;
+    }
+    if (!mounted || stored.isEmpty) return;
+    final known = state.uploadQueue.map((item) => item.id).toSet();
+    _setQueue([...stored.where((item) => !known.contains(item.id)), ...state.uploadQueue]);
+    unawaited(_processUploadQueue());
+  }
+
+  Future<void> _processUploadQueue({bool evenIfPaused = false}) async {
+    if (_isQueueWorkerRunning) return;
+    _isQueueWorkerRunning = true;
+    try {
+      while (mounted && (evenIfPaused || !state.pauseAutoUpload)) {
+        // Do not compete with a recording for bandwidth; carry on once it stops.
+        if (state.status == RecordStatus.recording) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        final next = state.uploadQueue.where((item) => item.status == PendingUploadStatus.queued);
+        if (next.isEmpty) break;
+        await _uploadQueueItem(next.first.id);
+      }
+    } finally {
+      _isQueueWorkerRunning = false;
+    }
+  }
+
+  Future<bool> _uploadQueueItem(String id) async {
+    final item = state.uploadQueue.where((i) => i.id == id).firstOrNull;
+    if (item == null ||
+        item.status == PendingUploadStatus.uploading ||
+        item.status == PendingUploadStatus.completed) {
+      return item?.status == PendingUploadStatus.completed;
+    }
+    _replaceQueueItem(item.copyWith(status: PendingUploadStatus.uploading));
+    final snap = item.snapshot;
+    try {
+      final runnerId = snap.runnerId;
+      if (runnerId == null) throw StateError('這支影片沒有選手資料，無法上傳');
+      final backend = _ref.read(backendProvider);
+      final tempVideoId = await backend.uploadVideo(
+        snap.cameraIndex,
+        UploadVideoFile(bytes: item.bytes, filename: item.filename, mimeType: item.mimeType),
+      );
+      final status = await backend.uploadSeperatelyNew(
+        runnerId,
+        snap.recordedAt,
+        snap.cameraCount,
+        snap.fps,
+        snap.note,
+        snap.isLongJump,
+        snap.cameraIndex,
+        tempVideoId,
+        snap.anchors,
+        runSessionId: snap.runSessionId,
+      );
+      if (!mounted) return true;
+      _replaceQueueItem(item.copyWith(status: PendingUploadStatus.completed));
+      await _deleteStored(id);
+      if (status.isAllUploaded) {
+        _send(
+          RecordMessage(
+            type: RecordMessageType.uploadComplete,
+            data: {'runSessionId': status.runSessionId, 'runnerId': runnerId, 'isAllUploaded': true},
+          ),
+          reportError: false,
+          connectIfNeeded: false,
+        );
+      }
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      final failed = item.copyWith(status: PendingUploadStatus.failed, error: '$e');
+      _replaceQueueItem(failed);
+      try {
+        await _queueStore.save(failed);
+      } catch (_) {}
+      return false;
+    }
+  }
+
+  void _replaceQueueItem(PendingVideoUpload item) {
+    _setQueue([for (final i in state.uploadQueue) i.id == item.id ? item : i]);
+  }
+
+  Future<void> _deleteStored(String id) async {
+    try {
+      await _queueStore.delete(id);
+    } catch (e) {
+      if (kDebugMode) print('無法刪除本機佇列影片: $e');
+    }
+  }
+
+  void _setQueue(List<PendingVideoUpload> queue) {
+    state = state.copyWith(uploadQueue: queue);
+    _queueStore.warnBeforeLeaving(state.pendingQueueCount > 0);
+    _reportQueueToRoom();
+  }
+
+  /// Tells the room how many videos this device still has to upload (shown to the master).
+  void _reportQueueToRoom() {
+    if (state.roomId == null) return;
+    _send(
+      RecordMessage(
+        type: RecordMessageType.updateQueueStatus,
+        data: {'pendingUploadCount': state.pendingQueueCount, 'isUploading': state.isUploadingQueue},
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
   void updateReadyStatus(bool isReady) {
     if (state.status != RecordStatus.ready) return;
     final msg = RecordMessage(type: RecordMessageType.updateReady, data: {'isReady': isReady});
@@ -435,7 +677,7 @@ class RecordController extends StateNotifier<RecordState> {
       _activeLocalRequestId = null;
     }
     _channel?.sink.close();
-    state = RecordState();
+    state = RecordState(uploadQueue: state.uploadQueue);
   }
 
   @override

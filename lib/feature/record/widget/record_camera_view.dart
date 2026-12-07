@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/local_video_stager_factory.dart';
 import 'package:frontend/widget/loading_icon.dart';
@@ -248,10 +248,58 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     });
   }
 
+  /// 補上副檔名與 MIME 類型，讀出影片位元組。
+  static Future<UploadVideoFile> _toUploadFile(XFile file) async {
+    var filename = file.name;
+    final mimeType = lookupMimeType(filename) ?? file.mimeType ?? 'video/webm';
+    if (!filename.contains('.')) {
+      final ext = extensionFromMime(mimeType) ?? (mimeType.contains('mp4') ? 'mp4' : 'webm');
+      filename = '$filename.$ext';
+    }
+    return UploadVideoFile(bytes: await file.readAsBytes(), filename: filename, mimeType: mimeType);
+  }
+
+  /// 網路慢模式：停止錄影後影片直接進待上傳佇列，房間馬上可以錄下一趟。
+  void _listenToQueuedStops() {
+    ref.listen<int>(recordControllerProvider.select((s) => s.queuedStopCount), (prev, next) {
+      if (prev == null || next <= prev) return;
+      final snapshot = ref.read(recordControllerProvider).stoppedRecording;
+      if (snapshot != null) unawaited(_stopAndQueue(snapshot));
+    });
+  }
+
+  Future<void> _stopAndQueue(RecordingSnapshot snapshot) async {
+    final controller = ref.read(recordControllerProvider.notifier);
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
+      controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+      return;
+    }
+    try {
+      final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+      await controller.queueRecording(await _toUploadFile(file), snapshot);
+      if (mounted) {
+        toastification.show(
+          context: context,
+          title: const Text('已加入待上傳佇列', style: TextStyle(fontWeight: FontWeight.bold)),
+          description: Text('相機 ${snapshot.cameraIndex + 1} 的影片已存在這台裝置，會在背景上傳。'),
+          type: ToastificationType.info,
+          style: ToastificationStyle.minimal,
+          alignment: Alignment.bottomCenter,
+          autoCloseDuration: const Duration(seconds: 3),
+        );
+      }
+    } on TimeoutException {
+      controller.reportRecordingFailure('停止錄影超過 30 秒沒有回應，影片沒有存進佇列，請重新錄影。');
+    } catch (e) {
+      if (kDebugMode) print('停止錄影或加入佇列失敗: $e');
+      controller.reportRecordingFailure('無法把影片加入待上傳佇列：$e');
+    }
+  }
+
   Future<void> _processUpload() async {
     if (_recordedFile == null || _isUploading) return;
 
-    final backend = ref.read(backendProvider);
     final controller = ref.read(recordControllerProvider.notifier);
 
     if (mounted) {
@@ -277,115 +325,14 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         return;
       }
 
-      String filename = _recordedFile!.name;
-      String mimeType =
-          lookupMimeType(filename) ?? _recordedFile!.mimeType ?? 'video/webm'; // Fallback
+      final snapshot = ref.read(recordControllerProvider).stoppedRecording;
+      if (snapshot == null) throw Exception('找不到這次錄影的資料');
+      final uploadFile = await _toUploadFile(_recordedFile!);
+      // 先存進待上傳佇列再上傳：上傳失敗時影片留在佇列裡，可以重試或下載備份。
+      final uploaded = await controller.queueRecording(uploadFile, snapshot, uploadNow: true);
+      if (!uploaded) throw Exception('上傳失敗，影片已保留在待上傳佇列');
 
-      // 若檔名沒有副檔名，根據 mimeType 自動補上正確的副檔名
-      if (!filename.contains('.')) {
-        final ext = extensionFromMime(mimeType);
-        if (ext != null) {
-          filename = '$filename.$ext';
-        } else {
-          // 若無法從 mime 判斷，根據常見格式做最後的 fallback
-          if (mimeType.contains('mp4')) {
-            filename = '$filename.mp4';
-          } else {
-            filename = '$filename.webm';
-          }
-        }
-      }
-
-      final uploadFile = UploadVideoFile(
-        bytes: await _recordedFile!.readAsBytes(),
-        filename: filename,
-        mimeType: mimeType,
-      );
-
-      // 所有設備先平行上傳影片檔，取得各自的 tempVideoId。
-      final tempVideoId = await backend.uploadVideo(initialState.myCameraIndex ?? 0, uploadFile);
-
-      // temp upload 完成後再判斷由哪一台相機建立 run session。
-      final currentState = ref.read(recordControllerProvider);
-      final recordingMembers =
-          currentState.members.where((member) => member.cameraIndex != null).toList()
-            ..sort((a, b) => a.cameraIndex!.compareTo(b.cameraIndex!));
-      final minCameraIndex = recordingMembers.isNotEmpty ? recordingMembers.first.cameraIndex : 0;
-      final isLeader = currentState.myCameraIndex == minCameraIndex;
-
-      if (isLeader) {
-        String? actualRunnerId = currentState.runnerId;
-        if (actualRunnerId == null && currentState.runnerName != null) {
-          actualRunnerId = await backend.addRunner(currentState.runnerName!);
-          if (kDebugMode) print('建立新選手: $actualRunnerId');
-        }
-
-        if (actualRunnerId == null) {
-          throw Exception('未指定選手');
-        }
-
-        final status = await backend.uploadSeperatelyNew(
-          actualRunnerId,
-          DateTime.now(),
-          currentState.expectedCameraCount,
-          currentState.fps,
-          currentState.note,
-          currentState.isLongJump,
-          currentState.myCameraIndex!,
-          tempVideoId,
-          currentState.anchorResult,
-        );
-        controller.notifyUploadComplete(
-          status.runSessionId,
-          runnerId: actualRunnerId,
-          isAllUploaded: status.isAllUploaded,
-        );
-      } else {
-        // Slave 已完成 temp upload，只等待 Leader 建立 session（最多 30 秒）。
-        String? runSessionId = ref.read(recordControllerProvider).sharedRunSessionId;
-        if (runSessionId == null) {
-          for (var i = 0; i < 60; i++) {
-            if (!mounted) return;
-            await Future.delayed(const Duration(milliseconds: 500));
-            runSessionId = ref.read(recordControllerProvider).sharedRunSessionId;
-            if (runSessionId != null) break;
-          }
-        }
-
-        if (runSessionId == null) {
-          throw Exception('等待主相機建立 Session 超時');
-        }
-
-        var currentRunnerId = ref.read(recordControllerProvider).runnerId;
-        if (currentRunnerId == null && currentState.runnerName != null) {
-          currentRunnerId = await backend.addRunner(currentState.runnerName!);
-        }
-        if (currentRunnerId == null) {
-          throw Exception('未指定選手');
-        }
-
-        final status = await backend.uploadSeperatelySelect(
-          currentRunnerId,
-          runSessionId,
-          currentState.myCameraIndex!,
-          tempVideoId,
-          currentState.anchorResult,
-        );
-
-        if (status.isAllUploaded) {
-          controller.notifyUploadComplete(
-            status.runSessionId,
-            runnerId: currentRunnerId,
-            isAllUploaded: true,
-          );
-        }
-      }
-
-      if (kDebugMode) {
-        print(
-          '自動上傳完成: 相機 ${currentState.myCameraIndex != null ? currentState.myCameraIndex! + 1 : '未知'}',
-        );
-      }
+      if (kDebugMode) print('自動上傳完成: 相機 ${snapshot.cameraIndex + 1}');
 
       final finalState = ref.read(recordControllerProvider);
       controller.updateReadyStatus(finalState.isPhysicallyReady && finalState.anchorIsSet);
@@ -428,6 +375,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   Widget build(BuildContext context) {
     _listenToRecordingStatus();
     _listenToRecordingFps();
+    _listenToQueuedStops();
 
     // final state = ref.watch(recordControllerProvider);
     // if (state.role == RecordRole.slave && !_previewTimerStarted) {
