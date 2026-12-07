@@ -1,14 +1,15 @@
 # 目前分支 vs 上游 `32615a5`：逐項對齊評估
 
 產生日期：2026-12-07（Asia/Taipei）
+最後更新：2026-12-07，U2 已對齊並上線（剩全螢幕待上傳數量一個小地方），其餘 15 項都還沒對齊
 
 ## 比較目標
 
-- 目前分支：`integrate/f413c3c`，HEAD `c627029`（另有未 commit 的改動，見最後一節）
+- 目前分支：`integrate/f413c3c`，HEAD `ab4c504`（工作目錄乾淨，領先 origin 9 個 commit，尚未 push）
 - 上游：`32615a58cbfefc7c8bf25b10c0d9bba38e5c88b3`（[hsuanya/running-analysis-frontend](https://github.com/hsuanya/running-analysis-frontend.git) main，2026-11-17）
 - 共同祖先：`f413c3c`
-- 分岔後：目前分支 28 個 commit，上游 17 個 commit
-- 若整包合併，`git merge-tree` 顯示 **22 個檔案衝突**
+- 分岔後：目前分支 36 個 commit，上游 17 個 commit
+- 若整包合併，`git merge-tree` 顯示 **25 個檔案衝突**（原本 22 個，U2 移植後多了 `record_enums.dart`、`backend_provider.dart` 等）
 
 ## 怎麼用這份文件
 
@@ -16,7 +17,7 @@
 
 「衝突檔案」是指整包合併時會衝突、且這個 commit 有改到的檔案。如果只 cherry-pick 單一 commit，實際衝突可能會比較少。
 
-「後端」是指 `running-analysis-backend/running-analysis-backend` 目前的程式碼，`b56feb3`。
+「後端」是指 `running-analysis-backend/running-analysis-backend` 目前的程式碼：`jeter-dev` 分支 `45cfc8f`（領先 origin 7 個 commit，尚未 push）。
 
 幾乎每一項都會改到 `lib/l10n/app_en.arb` 和 `app_zh.arb`。這兩個檔案的衝突只是兩邊都新增翻譯字串，各項不再重複列出。
 
@@ -27,7 +28,7 @@
 | # | 上游功能 | 規模 | 需要後端 | 和目前功能重疊 | 決定 |
 |---|---|---|---|---|---|
 | U1 | 一般回放頁逐幀控制、跑者聚焦影片 | 中 | 聚焦影片要 | **逐幀在賽事回顧頁已有**，缺的是一般回放頁和自動聚焦 | ☐ |
-| U2 | 慢速網路模式、背景上傳佇列、本機備份 | **大** | 要 | 本機分析同步工作、錄影流程 | ☐ |
+| U2 | 慢速網路模式、背景上傳佇列、本機備份 | **大** | 要 | 本機分析同步工作、錄影流程 | ✅ 已對齊（12/7 上線），剩 1 個小地方沒帶，見 U2 |
 | U3 | 電子水平儀 | 小 | 不用 | 無 | ☐ |
 | U4 | 相機規格同步、外接相機控制、60fps 顯示 | 大 | 要 | 錄影畫面 | ☐ |
 | U5 | 房主踢人 | 小 | 要 | 無 | ☐ |
@@ -42,6 +43,18 @@
 | U14 | 導覽在沒有紀錄時顯示佔位卡片 | 小 | 不用 | 無 | ☐ |
 | U15 | 手機可收起鍵盤 | 小 | 不用 | 無 | ☐ |
 | U16 | 版本號 1.0.1+2、iOS／macOS 權限 | 小 | 不用 | iOS 設定 | ☐ |
+
+### 還沒對齊的項目（2026-12-07 逐項查過程式碼）
+
+前端和後端都搜尋過各項的關鍵程式（例如 `sensors_plus`、`kickMember`、`trackWidth`、`runningDirection`、`delete_session_dialog`、`keyboard_dismiss_wrapper`、`focus_video`、`updateCameraInfo`），都找不到。結果如下：
+
+| 狀態 | 項目 |
+|---|---|
+| ✅ 已對齊 | U2 |
+| ⚠️ 已對齊但有遺漏 | U2 剩 1 個小地方：全螢幕相機畫面的待上傳數量（見 U2） |
+| ☐ 不用後端，可以直接帶 | U3、U10、U11、U12、U13、U14、U15、U16、U7 的刪除場次、U1 的一般回放頁逐幀 |
+| ☐ 前端後端都要改 | U1 的跑者聚焦、U4、U5、U6（後端來源待確認）、U7 的就緒同步、U9 |
+| ☐ 要先決定做法 | U8（和每台相機的 `runwayWidthM` 重疊） |
 
 ---
 
@@ -76,23 +89,31 @@
 
 ---
 
-## U2. 慢速網路模式、背景上傳佇列、本機備份
+## U2. 慢速網路模式、背景上傳佇列、本機備份　✅ 已對齊（2026-12-07 上線）
 
-- **commit**：`5bd2e3b`（+1980 / −83，這次最大的一項）
-- **內容**：
-  - 房主可以開「慢速網路模式」和「暫停自動上傳」，透過 WebSocket 同步給所有成員。
-  - 按下停止錄影後馬上解鎖相機，可以連續錄下一位選手，不用等上傳。
-  - 錄影的中繼資料（場次、選手、相機編號、標定點、跑道設定）會快照進背景上傳佇列。
-  - 佇列和影片在重新整理或重開 App 後都還在：網頁版存在 IndexedDB，iOS 存在 Documents。
-  - 可以下載本機備份影片，iOS 也開放「檔案」App 存取。
-  - 成員列表和全螢幕相機畫面會即時顯示每台裝置待上傳的數量。
-- **改到的檔案**：`record_controller.dart`、`record_page.dart`、`record_state.dart`、`record_camera_view.dart`、`backend_*`、`ios/Runner/Info.plist`（以上都衝突），另有新增的 `record/camera/queue_storage_helper*`、`video_saver_helper*`
-- **後端**：要。WebSocket 會送 `setSlowNetworkMode`、`updateQueueStatus`、`triggerQueueUpload`，後端的 `routes/record.py` 目前都不處理，也不會轉發給其他成員。
-- **重疊**：目前分支的錄影流程已經加了「錄完做本機分析」（`recorded_local_analysis_request.dart`）和持久化同步工作（`local_sync_job_store.dart`）。兩邊都在改錄影結束後的流程，是**最難合的一項**。
-- **評估提示**：比賽現場網路不穩的話很有價值，但要一起改後端，而且得把兩套「錄完之後」的流程整合成一套。
+- **上游 commit**：`5bd2e3b`（+1980 / −83）
+- **我們的 commit**：前端 `594e6fa`、後端 `45cfc8f`（`feat/slow-network-queue` 分支，已 fast-forward 合進 `integrate/f413c3c` 和 `jeter-dev`）
+- **已帶進來的功能**：
+  - 房主可以開「網路慢模式」和「暫停自動上傳」，透過 WebSocket 同步給所有成員。
+  - 網路慢模式下，停止錄影後房間馬上可以錄下一位，影片進背景上傳佇列。
+  - 佇列裡每支影片都帶著自己的快照：選手、相機編號、場次、fps、備註、跳遠模式、6 點標定和跑道寬。
+  - 佇列和影片在重新整理或重開 App 後都還在：網頁版存在 IndexedDB，iOS 存在 `Documents/upload_queue`。
+  - 待上傳佇列面板：立即上傳、重試、下載備份、刪除、全部開始上傳、清除已完成。
+  - 成員列表會即時顯示每台裝置待上傳的數量；房主可以按「通知所有裝置開始上傳」。
+  - iOS 開放「檔案」App 存取佇列影片。
+- **和上游不同的做法**：
+  - **後端是自己寫的**：上游後端 `3e7fcd7` 沒有對應的實作。開始錄影時，後端就發一個 `recordingSessionId` 給所有裝置；`upload_seperately_new` 收到 `runSessionId` 時，第一台上傳的建立場次，之後的加入同一個場次。重複上傳同一台相機不會重跑分析，所有相機到齊才開始分析。
+  - **一般模式也走佇列**：拿掉原本「等主相機建立場次，最多 30 秒」的流程，各裝置上傳順序不限。上傳失敗的影片留在佇列裡，可以重試或下載備份。
+  - **和本機分析的整合**：Local 分析模式不受影響，網路慢模式的開關也只在 Server 模式出現。
+- **原本列出的 4 個小地方，查證後的處理**：
+  1. **全螢幕相機畫面的待上傳數量**：還沒做。上游在全螢幕相機畫面也有顯示，我們只在成員列表顯示。約 30 行，只改 `record_camera_view.dart`。
+  2. ~~iOS 錄影檔副檔名~~：**不用做**。查了 iOS 相機外掛 `camera_avfoundation` 0.9.21+2 的原始碼，錄影檔固定是 `REC_xxx.mp4`，副檔名本來就正確。上游處理的 `.temp` 應該是 macOS 或舊版外掛的情況。
+  3. ~~備份檔名~~：**已修正**。下載備份時改用「選手_相機_時間」命名，例如 `王小明_cam2_20261207-153000.mp4`（`PendingVideoUpload.backupFilename`），副檔名沿用原檔，沒有副檔名時從影片類型判斷。
+  4. ~~iOS 下載備份~~：**已修正，而且原本比預期嚴重**。iOS 上用的 `file_picker` 10.3.8，在 iOS 和 Android 存檔時一定要傳入檔案內容，我們的 `saveBytesToFile` 沒傳，按下去會出錯但被吞掉，畫面完全沒反應。同一個函式也被回放頁的「下載 PDF 報告」「下載 CSV」使用，**這兩個按鈕在 iOS App 上原本也沒作用**，這次一起修好了（`download_helper_nonweb.dart`）。
+- **測試**：後端新增 12 個測試；前端新增 9 個佇列測試，以及修正第 3、4 點時新增的備份檔名測試 3 個、下載測試 3 個。
 
-決定：☐ 對齊　☐ 不對齊　☐ 之後再說
-備註：
+決定：☑ 對齊（已完成）
+備註：只剩第 1 點（全螢幕待上傳數量）要不要補，再決定。
 
 ---
 
@@ -118,7 +139,7 @@
   - 支援外接相機的控制。
   - 修正相機 60fps 的顯示。
 - **改到的檔案**：新增 `record/camera/camera_name_helper.dart`、`camera_specs_helper*`。衝突的是 `record_camera_view.dart`（+513 行）、`record_controller.dart`、`record_page.dart`、`record_state.dart`。
-- **後端**：要。WebSocket 會送 `updateCameraInfo`，成員資料多了 `cameraName` 和 `cameraSpecs`。後端的 `RoomMember.to_dict()` 目前只回傳 `id`、`cameraIndex`、`isMaster`、`isReady`。
+- **後端**：要。WebSocket 會送 `updateCameraInfo`，成員資料多了 `cameraName` 和 `cameraSpecs`。後端的 `RoomMember.to_dict()` 目前回傳 `id`、`cameraIndex`、`isMaster`、`isReady`，以及 U2 加的 `pendingUploadCount`、`isUploading`，還沒有相機名稱和規格。
 - **重疊**：錄影畫面。
 
 決定：☐ 對齊　☐ 不對齊　☐ 之後再說
@@ -216,7 +237,10 @@
   - 上傳影片的選取流程改用新的 `video_picker_helper.dart`。
 - **改到的檔案**：衝突的是 `record_*`、`upload_all_view.dart`、`utils/net_utils.dart`、`web/index.html`。`login_page.dart`、`register_page.dart` 可以自動合併。
 - **後端**：不用。
-- **注意**：目前分支的 `web/index.html` 有部署在 `/long_jump_analysis` 用的設定，合併時一定要保留，不然正式網站會壞掉。
+- **注意**：上游的 `web/index.html` 改了三件事：`<base href>` 改成 `$FLUTTER_BASE_HREF`、拿掉點擊時的反白、修正 iOS Safari 檔案選取框造成的畫面捲動。
+  - `<base href="/long_jump_analysis/">` 一定要保留，不然正式網站會壞掉。
+  - 目前分支的 `index.html` 在 `5656c7e` 換成了**跳遠載入動畫**（SVG，不再用 lottie-web），合併時也要保留。
+  - 上游那兩段 CSS（點擊反白、iOS Safari 檔案選取框）可以帶進來，和我們的改動不衝突。
 
 決定：☐ 對齊　☐ 只帶登入錯誤提示　☐ 不對齊　☐ 之後再說
 備註：
@@ -265,7 +289,7 @@
 
 - **commit**：`41cfdd4`
 - **內容**：在原生手機 App 上點空白處可以收起鍵盤。新增 `widget/keyboard_dismiss_wrapper.dart`，並在 `main.dart` 包一層。
-- **改到的檔案**：幾乎都是新增。`main.dart` 目前有未 commit 的改動，要注意。
+- **改到的檔案**：幾乎都是新增，另外在 `main.dart` 包一層。
 - **後端**：不用。
 
 決定：☐ 對齊　☐ 不對齊　☐ 之後再說
@@ -280,6 +304,8 @@
 - **改到的檔案**：衝突的是 `ios/Runner/Info.plist`、`pubspec.yaml`
 - **後端**：不用。
 - **注意**：目前分支為了本機分析，也改過 iOS 設定和 `pubspec.yaml`（依賴本機的 `runner_pose` 套件），要逐行合併。
+  - `Info.plist`：U2 已經加了 `UIFileSharingEnabled`、`LSSupportsOpeningDocumentsInPlace`，合併時保留。
+  - `pubspec.yaml`：上游還依賴 `lottie` 和 `assets/splash.json`，我們已經移除（見下方套件差異），合併時不要加回來。
 
 決定：☐ 對齊　☐ 不對齊　☐ 之後再說
 備註：
@@ -300,23 +326,26 @@
 | 部署在 `/long_jump_analysis` | `web/index.html`、`utils/api.dart` |
 | 上傳時的「跳遠模式」選項 | 上傳表單 |
 | API 重試 | `utils/api_retry.dart` |
+| 跳遠載入動畫（網頁和 App 開啟畫面） | `web/index.html`、`feature/splash/long_jump_splash_animation.dart` |
+| 錄影時預先分配的場次 ID（U2 的後端做法） | `record/record_controller.dart`、後端 `routes/upload.py`、`routes/record.py` |
 
 套件差異：
-- 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）和 `path_provider`。
-- 上游多了 `sensors_plus`（U3 會用到）、`image`、`date_field`、`tuple`、`expansion_tile_group`。
-- 目前分支在 `c627029` 刪掉了 4 個沒用到的套件。對齊時，只把實際用到的套件加回來。
+- 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
+- 上游多了 `sensors_plus`（U3 會用到）、`image`、`date_field`、`tuple`、`expansion_tile_group`、`lottie`。
+- 目前分支在 `c627029` 刪掉了 4 個沒用到的套件，在 `ab4c504` 刪掉了 `lottie`（載入動畫改用自己畫的）。對齊時，只把實際用到的套件加回來。
 
 ---
 
 ## 合併前要先處理
 
-1. **未 commit 的改動**：12 個檔案（+275 / −37），以及新資料夾 `lib/feature/trial_review/prototype_knee_last3/`。這是 12/1 做的「④最後三步膝角」卡片。
-2. **未 push 的 commit**：`c627029`。
-3. **正式網站跑的就是這個分支**（18001）。建議另外開分支做對齊，確認沒問題再合回來。
+1. ~~未 commit 的改動~~：已在 12/7 整理成 commit（`d7e4abf`、`dd821c4`、`9ad3902`、`23effe3`），工作目錄現在是乾淨的。
+2. **未 push 的 commit**：前端 9 個（`c627029` 到 `ab4c504`），後端 7 個（`jeter-dev` 到 `45cfc8f`）。
+3. **正式網站跑的就是這個分支**（前端 18001、後端 18000）。建議另外開分支做對齊，確認沒問題再合回來（U2 就是這樣做的：先在 `feat/slow-network-queue` 和 18010／18011 測試，再合進來）。
 
 ## 建議順序（供參考）
 
 1. 先帶不用改後端、衝突少的：U3、U14、U15、U7 的刪除場次、U13。
 2. 再看錄影頁的一系列改動：U10、U11、U12，以及 U4、U5、U6、U9 的前端部分。這些都改同一組 `record_*` 檔案，最好一起處理。
 3. U8 先決定跑道寬用哪種做法。
-4. U2 和 U1 的聚焦模式要等後端一起改，最後再做。
+4. ~~U2~~ 已完成；剩下的「全螢幕待上傳數量」可以和錄影頁那批一起補。
+5. U1 的跑者聚焦要等後端一起改，最後再做。
