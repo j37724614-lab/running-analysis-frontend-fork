@@ -1,11 +1,11 @@
 # 目前分支 vs 上游 `32615a5`：逐項對齊評估
 
 產生日期：2026-12-07（Asia/Taipei）
-最後更新：2026-12-07，U2 已對齊並上線（剩全螢幕待上傳數量一個小地方），其餘 15 項都還沒對齊
+最後更新：2026-12-08，U2 已對齊並上線（剩全螢幕待上傳數量一個小地方），其餘 15 項都還沒對齊
 
 ## 比較目標
 
-- 目前分支：`integrate/f413c3c`，HEAD `ab4c504`（工作目錄乾淨，領先 origin 9 個 commit，尚未 push）
+- 目前分支：`integrate/f413c3c`，最後一個程式 commit 是 `d363ba4`，之後只有文件 commit（工作目錄乾淨，領先 origin 13 個 commit，尚未 push）
 - 上游：`32615a58cbfefc7c8bf25b10c0d9bba38e5c88b3`（[hsuanya/running-analysis-frontend](https://github.com/hsuanya/running-analysis-frontend.git) main，2026-11-17）
 - 共同祖先：`f413c3c`
 - 分岔後：目前分支 36 個 commit，上游 17 個 commit
@@ -339,7 +339,7 @@
 ## 合併前要先處理
 
 1. ~~未 commit 的改動~~：已在 12/7 整理成 commit（`d7e4abf`、`dd821c4`、`9ad3902`、`23effe3`），工作目錄現在是乾淨的。
-2. **未 push 的 commit**：前端 9 個（`c627029` 到 `ab4c504`），後端 7 個（`jeter-dev` 到 `45cfc8f`）。
+2. **未 push 的 commit**：前端 13 個（`c627029` 到最新的文件 commit），後端 7 個（`jeter-dev` 到 `45cfc8f`）。
 3. **正式網站跑的就是這個分支**（前端 18001、後端 18000）。建議另外開分支做對齊，確認沒問題再合回來（U2 就是這樣做的：先在 `feat/slow-network-queue` 和 18010／18011 測試，再合進來）。
 
 ## 建議順序（供參考）
