@@ -15,6 +15,7 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/camera_specs_line.dart';
 import 'package:frontend/feature/record/widget/my_rooms_section.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
@@ -267,7 +268,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         ? _buildInitialView(displayState, controller)
         : _buildRoomView(displayState, controller, isTourDemo: isDemoInRoom && !inRealRoom);
 
-    return body;
+    return Column(
+      children: [
+        const ReconnectingBanner(),
+        Expanded(child: body),
+      ],
+    );
   }
 
   Widget _buildInitialView(RecordState state, RecordController controller) {

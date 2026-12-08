@@ -65,6 +65,8 @@ enum RecordMessageType {
   setFps,
   sync,
   syncReport,
+  ping,
+  pong,
 }
 
 class RecordMessage {

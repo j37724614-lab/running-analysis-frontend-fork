@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -28,8 +29,11 @@ RecordState localRecordingCompletedState(RecordState state, {required String run
 class RecordController extends StateNotifier<RecordState> {
   WebSocketChannel? _channel;
   final Ref _ref;
+  final WebSocketChannel Function(Uri) _connectChannel;
 
-  RecordController(this._ref) : super(RecordState()) {
+  RecordController(this._ref, {@visibleForTesting WebSocketChannel Function(Uri)? connectChannel})
+    : _connectChannel = connectChannel ?? WebSocketChannel.connect,
+      super(RecordState()) {
     _ref.listen<AnalysisRunState>(analysisRunControllerProvider, _onAnalysisRunChanged);
     unawaited(_restoreUploadQueue());
   }
@@ -46,6 +50,26 @@ class RecordController extends StateNotifier<RecordState> {
   DateTime? _scheduledStartTime;
   DateTime? _scheduledStopTime;
 
+  // A dropped connection does not throw the phone out of the room: it rejoins by itself.
+  // Random per app launch: the server recognises a phone that comes back on a new connection and
+  // replaces its old entry. Per launch rather than stored, so two browser tabs are two phones.
+  static final String _deviceId = _newDeviceId();
+  static const Duration _heartbeatInterval = Duration(seconds: 2);
+  // Nothing heard for ~6 s: e.g. walked out of Wi-Fi, which the socket itself does not report.
+  static const int _silentHeartbeatsBeforeDrop = 3;
+  static const int _maxRejoinDelaySeconds = 5;
+  static const Duration _rejoinGiveUpAfter = Duration(minutes: 15);
+  Timer? _heartbeatTimer;
+  int _silentHeartbeats = 0;
+  Timer? _rejoinTimer;
+  int _rejoinAttempts = 0;
+  Duration _rejoinWaited = Duration.zero;
+
+  static String _newDeviceId() {
+    final random = Random.secure();
+    return List.generate(8, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
   String get _wsUrl {
     if (kIsWeb) {
       final base = Uri.base;
@@ -61,8 +85,9 @@ class RecordController extends StateNotifier<RecordState> {
 
   void _connect() {
     _channel?.sink.close();
-    final channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
+    final channel = _connectChannel(Uri.parse(_wsUrl));
     _channel = channel;
+    _startHeartbeat();
     channel.stream.listen(
       _listen,
       onError: (Object error) => _onError(error, channel: channel),
@@ -77,7 +102,8 @@ class RecordController extends StateNotifier<RecordState> {
   }) async {
     try {
       if (_channel == null) {
-        if (!connectIfNeeded) return false;
+        // while rejoining, only the rejoin opens a connection (it also rejoins the room)
+        if (!connectIfNeeded || state.isReconnecting) return false;
         _connect();
       }
       final channel = _channel;
@@ -95,6 +121,7 @@ class RecordController extends StateNotifier<RecordState> {
   void receive(String message) => _listen(message);
 
   void _listen(dynamic message) {
+    _silentHeartbeats = 0;
     final json = jsonDecode(message);
     final msg = RecordMessage.fromJson(json);
 
@@ -126,6 +153,7 @@ class RecordController extends StateNotifier<RecordState> {
           myMemberId: msg.data['myMemberId'],
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
+        if (state.isReconnecting) _onRejoined();
         if (justConnected) _sendCameraSpecs();
         if (justConnected) {
           _clock.reset();
@@ -228,6 +256,7 @@ class RecordController extends StateNotifier<RecordState> {
       case RecordMessageType.error:
         state = state.copyWith(
           status: RecordStatus.idle,
+          isReconnecting: false,
           error: msg.data['message'],
           clearRoomId: true,
           clearMembers: true,
@@ -240,6 +269,7 @@ class RecordController extends StateNotifier<RecordState> {
 
   void _onError(Object error, {WebSocketChannel? channel}) {
     if (channel != null && !identical(_channel, channel)) return;
+    if (_rejoinAfterDrop()) return;
     _channel = null;
     state = state.copyWith(
       status: RecordStatus.idle,
@@ -251,6 +281,7 @@ class RecordController extends StateNotifier<RecordState> {
 
   void _onDone(WebSocketChannel channel) {
     if (!identical(_channel, channel)) return;
+    if (_rejoinAfterDrop()) return;
     _channel = null;
     if (state.isAllUploaded) return;
     if (state.status != RecordStatus.idle) {
@@ -336,6 +367,113 @@ class RecordController extends StateNotifier<RecordState> {
     if (_clockProbesLeft > 0) _sendClockProbe();
   }
 
+  void _startHeartbeat() {
+    _heartbeatTimer?.cancel();
+    _silentHeartbeats = 0;
+    _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) => _onHeartbeat());
+  }
+
+  void _onHeartbeat() {
+    final channel = _channel;
+    if (channel == null) return;
+    if (++_silentHeartbeats >= _silentHeartbeatsBeforeDrop) {
+      _heartbeatTimer?.cancel();
+      channel.sink.close();
+      _onDone(channel);
+      return;
+    }
+    _send(
+      RecordMessage(type: RecordMessageType.ping, data: {}),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
+  /// In a room, a dropped connection keeps the room on screen and rejoins it; returns false when
+  /// this phone was not in a room yet (the caller then reports the error as before).
+  bool _rejoinAfterDrop() {
+    final inRoom =
+        state.roomId != null &&
+        const {
+          RecordStatus.ready,
+          RecordStatus.recording,
+          RecordStatus.uploading,
+        }.contains(state.status);
+    if (!inRoom) return false;
+    _channel = null;
+    _heartbeatTimer?.cancel();
+    if (!state.isReconnecting) {
+      _rejoinAttempts = 0;
+      _rejoinWaited = Duration.zero;
+      state = state.copyWith(isReconnecting: true);
+    }
+    _scheduleRejoin();
+    return true;
+  }
+
+  /// Waits 1, 2, 3, 4, then 5 s between attempts; gives up after [_rejoinGiveUpAfter].
+  void _scheduleRejoin() {
+    _rejoinTimer?.cancel();
+    if (_rejoinWaited >= _rejoinGiveUpAfter) {
+      _giveUpRejoining();
+      return;
+    }
+    final delay = Duration(seconds: min(++_rejoinAttempts, _maxRejoinDelaySeconds));
+    _rejoinWaited += delay;
+    _rejoinTimer = Timer(delay, _rejoin);
+  }
+
+  void _rejoin() {
+    final roomId = state.roomId;
+    if (!state.isReconnecting || roomId == null) return;
+    _connect();
+    _send(
+      RecordMessage(
+        type: RecordMessageType.joinRoom,
+        data: {
+          'roomId': roomId,
+          'cameraIndex': state.myCameraIndex,
+          'isMaster': state.role == RecordRole.master,
+          'deviceId': _deviceId,
+        },
+      ),
+    );
+  }
+
+  /// Back in the room: the server has a fresh entry for this phone, so tell it again what it knew.
+  void _onRejoined() {
+    _stopRejoining();
+    final me = state.members.where((member) => member.id == state.myMemberId).firstOrNull;
+    state = state.copyWith(
+      isReconnecting: false,
+      // a host gets its role back unless another phone took control meanwhile
+      role: me == null ? state.role : (me.isMaster ? RecordRole.master : RecordRole.slave),
+    );
+    _clock.reset();
+    _startClockSync();
+    _sendCameraSpecs();
+    if (state.pendingQueueCount > 0) _reportQueueToRoom();
+    if (state.myCameraIndex != null) {
+      updateReadyStatus(state.isPhysicallyReady && state.anchorIsSet);
+    }
+  }
+
+  void _giveUpRejoining() {
+    _stopRejoining();
+    state = state.copyWith(
+      status: RecordStatus.idle,
+      isReconnecting: false,
+      error: '連線中斷太久，已離開房間，請重新加入。',
+      clearRoomId: true,
+      clearMembers: true,
+    );
+  }
+
+  void _stopRejoining() {
+    _rejoinTimer?.cancel();
+    _rejoinTimer = null;
+  }
+
   void createRoom(int expectedCameraCount) {
     state = state.copyWith(
       status: RecordStatus.connecting,
@@ -354,6 +492,7 @@ class RecordController extends StateNotifier<RecordState> {
         'fps': state.fps,
         // lets phones on the same account find this room in their list of open rooms
         'token': _ref.read(authProvider).token,
+        'deviceId': _deviceId,
       },
     );
     _send(msg);
@@ -413,7 +552,7 @@ class RecordController extends StateNotifier<RecordState> {
     _connect();
     final msg = RecordMessage(
       type: RecordMessageType.joinRoom,
-      data: {'roomId': roomId, 'cameraIndex': cameraIndex},
+      data: {'roomId': roomId, 'cameraIndex': cameraIndex, 'deviceId': _deviceId},
     );
     _send(msg);
   }
@@ -861,6 +1000,8 @@ class RecordController extends StateNotifier<RecordState> {
       unawaited(_ref.read(analysisRunControllerProvider.notifier).cancel());
       _activeLocalRequestId = null;
     }
+    _stopRejoining();
+    _heartbeatTimer?.cancel();
     _channel?.sink.close();
     state = RecordState(uploadQueue: state.uploadQueue);
   }
@@ -871,7 +1012,11 @@ class RecordController extends StateNotifier<RecordState> {
       unawaited(_ref.read(analysisRunControllerProvider.notifier).cancel());
       _activeLocalRequestId = null;
     }
-    _channel?.sink.close();
+    _stopRejoining();
+    _heartbeatTimer?.cancel();
+    final channel = _channel;
+    _channel = null;
+    channel?.sink.close();
     super.dispose();
   }
 }

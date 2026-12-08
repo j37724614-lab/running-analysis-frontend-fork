@@ -51,6 +51,7 @@ class RecordState {
   final int notReadyAlertTick; // bumped when the host tried to start while this device is not ready
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
   final int fpsChangedNoticeTick; // bumped when the host changed the FPS this camera follows
+  final bool isReconnecting; // the connection dropped; rejoining the room automatically
 
   RecordState({
     this.role = RecordRole.none,
@@ -86,6 +87,7 @@ class RecordState {
     this.notReadyAlertTick = 0,
     this.cameraSpecs,
     this.fpsChangedNoticeTick = 0,
+    this.isReconnecting = false,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -135,6 +137,7 @@ class RecordState {
     int? notReadyAlertTick,
     CameraSpecs? cameraSpecs,
     int? fpsChangedNoticeTick,
+    bool? isReconnecting,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -174,6 +177,7 @@ class RecordState {
       notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,
       cameraSpecs: cameraSpecs ?? this.cameraSpecs,
       fpsChangedNoticeTick: fpsChangedNoticeTick ?? this.fpsChangedNoticeTick,
+      isReconnecting: isReconnecting ?? this.isReconnecting,
     );
   }
 }

@@ -23,6 +23,7 @@ import 'package:frontend/feature/record/camera_specs/camera_track.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
+import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/upload_queue_badge.dart';
 
 class RecordCameraView extends ConsumerStatefulWidget {
@@ -588,6 +589,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             ],
           ),
         ),
+        if (isFullscreen) const Positioned(top: 0, left: 0, right: 0, child: ReconnectingBanner()),
         // 縮放控制拉桿（錨點模式時隱藏）
         if (!isAnchorMode &&
             state.status != RecordStatus.recording &&
