@@ -173,6 +173,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         final isKicked = next == 'kickedByHost';
         final isMissingCameras = next.startsWith('missingCameras:');
         final isMasterLost = next == 'masterLost';
+        final isRoomClosed = next == 'roomClosed';
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
@@ -182,6 +183,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           errorMsg = '這一趟相機 ${next.split(':').last} 沒有影片，不會自動分析';
         } else if (isMasterLost) {
           errorMsg = '房主離開超過 10 分鐘，伺服器已自動停止錄影';
+        } else if (isRoomClosed) {
+          errorMsg = '房間閒置超過 1 小時，已自動關閉';
         } else if (isInvalidCamPos) {
           final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
           errorMsg = l10n.invalidCameraPosition(count);
@@ -191,11 +194,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         toastification.show(
           context: context,
           title: Text(
-            isKicked || isMissingCameras || isMasterLost ? 'Warning' : 'Error',
+            isKicked || isMissingCameras || isMasterLost || isRoomClosed ? 'Warning' : 'Error',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           description: Text(errorMsg),
-          type: isKicked || isMissingCameras || isMasterLost
+          type: isKicked || isMissingCameras || isMasterLost || isRoomClosed
               ? ToastificationType.warning
               : ToastificationType.error,
           style: ToastificationStyle.minimal,

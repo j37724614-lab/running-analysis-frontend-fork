@@ -73,6 +73,7 @@ enum RecordMessageType {
   notifyNotReady,
   kickMember,
   kicked,
+  roomClosed,
   updateCameraInfo,
   setFps,
   sync,

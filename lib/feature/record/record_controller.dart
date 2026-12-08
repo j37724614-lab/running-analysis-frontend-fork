@@ -283,6 +283,11 @@ class RecordController extends StateNotifier<RecordState> {
         leaveRoom();
         state = state.copyWith(error: msg.data['message'] ?? 'kickedByHost');
         break;
+      case RecordMessageType.roomClosed:
+        // nobody recorded in the room for an hour: the server closed it and hangs up
+        leaveRoom();
+        state = state.copyWith(error: 'roomClosed');
+        break;
       case RecordMessageType.error:
         if (state.isReconnecting && msg.data['code'] == 'roomNotFound') {
           _onRoomGone();
