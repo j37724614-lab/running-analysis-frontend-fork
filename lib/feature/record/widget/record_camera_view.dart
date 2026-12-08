@@ -22,6 +22,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
+import 'package:frontend/feature/record/widget/upload_queue_badge.dart';
 
 class RecordCameraView extends ConsumerStatefulWidget {
   const RecordCameraView({super.key});
@@ -610,6 +611,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // 本機待上傳佇列（全螢幕時也看得到）
+                if (UploadQueueBadge.isVisible(state)) ...[
+                  UploadQueueBadge(state: state),
+                  const SizedBox(width: 8),
+                ],
                 // 電子水平儀開關
                 Tooltip(
                   message: context.l10n.levelIndicator,
