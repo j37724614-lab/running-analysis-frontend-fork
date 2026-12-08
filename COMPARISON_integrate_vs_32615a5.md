@@ -406,6 +406,7 @@
 | 跳遠載入動畫（網頁和 App 開啟畫面） | `web/index.html`、`feature/splash/long_jump_splash_animation.dart` |
 | 錄影時預先分配的場次 ID（U2 的後端做法） | `record/record_controller.dart`、後端 `routes/upload.py`、`routes/record.py` |
 | 所有相機在伺服器排定的同一刻開錄和停錄（對時、倒數、各台回報晚了幾毫秒；12/8 上線） | `record/sync/clock_sync.dart`、`record/record_controller.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
+| 斷線自動接回（心跳、自動重連回原房間和相機位置、房間保留 5 分鐘）、停錄先等開錄完成、回報沒有影片的原因、房間事件紀錄加時間（12/8 上線） | `record/record_controller.dart`、`record/sync/in_flight_task.dart`、`record/widget/reconnecting_banner.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
