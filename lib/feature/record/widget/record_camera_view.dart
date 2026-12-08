@@ -10,6 +10,7 @@ import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
@@ -35,6 +36,8 @@ class RecordCameraView extends ConsumerStatefulWidget {
 
 class _RecordCameraViewState extends ConsumerState<RecordCameraView> with ChangeNotifier {
   static const _recordingStartTimeout = Duration(seconds: 15);
+  // How long a stop waits for a start call still in progress (see _stopAtScheduledTime).
+  static const _startCallWaitLimit = Duration(seconds: 10);
   static const _recordingStopTimeout = Duration(seconds: 30);
 
   CameraController? _controller;
@@ -45,6 +48,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   // call took; reported to the server with the stop timing.
   int? _startLateMs;
   int? _startCallMs;
+  final InFlightTask _startCall = InFlightTask();
   bool _isShowingFullscreen = false;
   bool _isReconfiguringCamera = false;
 
@@ -231,17 +235,38 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   bool get _isStillStarting =>
       mounted && ref.read(recordControllerProvider).status == RecordStatus.recording;
 
-  /// Waits for the room's common stop time; returns how late the stop call is (server clock).
-  Future<int?> _waitForScheduledStop(RecordController recordController) async {
+  /// Stops this camera at the room's common stop time and reports how late it was, with the reason
+  /// when it has no video. Waits first for that time, and for a start call still in progress (a
+  /// short take can be stopped before startVideoRecording() returned). Returns null without a video.
+  Future<XFile?> _stopAtScheduledTime(RecordController recordController) async {
     await recordController.waitForScheduledStop(isCancelled: () => !mounted);
-    return recordController.msLate(recordController.scheduledStopTime);
+    await _startCall.waitForCompletion(_startCallWaitLimit);
+    final stopLateMs = recordController.msLate(recordController.scheduledStopTime);
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
+      _reportSyncTiming(recordController, stopLateMs, RecordingFailure.notRecording);
+      return null;
+    }
+    try {
+      final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+      _reportSyncTiming(recordController, stopLateMs, null);
+      return file;
+    } catch (_) {
+      _reportSyncTiming(recordController, stopLateMs, RecordingFailure.stopFailed);
+      rethrow;
+    }
   }
 
-  void _reportSyncTiming(RecordController recordController, int? stopLateMs) {
+  void _reportSyncTiming(
+    RecordController recordController,
+    int? stopLateMs,
+    RecordingFailure? failure,
+  ) {
     recordController.reportSyncTiming(
       startLateMs: _startLateMs,
       startCallMs: _startCallMs,
       stopLateMs: stopLateMs,
+      failure: failure,
     );
   }
 
@@ -269,7 +294,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         if (!_isStillStarting) return;
         try {
           final startCall = Stopwatch()..start();
-          await camera.startVideoRecording().timeout(_recordingStartTimeout);
+          await _startCall.run(() => camera.startVideoRecording().timeout(_recordingStartTimeout));
           _startCallMs = startCall.elapsedMilliseconds;
           _startLateMs = recordController.msLate(recordController.scheduledStartTime);
         } on TimeoutException {
@@ -284,18 +309,13 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           ref.read(recordControllerProvider.notifier).reportRecordingFailure('無法開始錄影：$e');
         }
       } else if (next == RecordStatus.uploading) {
-        final camera = _controller;
-        if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
-          ref
-              .read(recordControllerProvider.notifier)
-              .reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
-          return;
-        }
         final recordController = ref.read(recordControllerProvider.notifier);
-        final stopLateMs = await _waitForScheduledStop(recordController);
         try {
-          final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
-          _reportSyncTiming(recordController, stopLateMs);
+          final file = await _stopAtScheduledTime(recordController);
+          if (file == null) {
+            recordController.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+            return;
+          }
           if (mounted) {
             setState(() {
               _recordedFile = file;
@@ -343,15 +363,12 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   Future<void> _stopAndQueue(RecordingSnapshot snapshot) async {
     final controller = ref.read(recordControllerProvider.notifier);
-    final camera = _controller;
-    if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
-      controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
-      return;
-    }
-    final stopLateMs = await _waitForScheduledStop(controller);
     try {
-      final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
-      _reportSyncTiming(controller, stopLateMs);
+      final file = await _stopAtScheduledTime(controller);
+      if (file == null) {
+        controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+        return;
+      }
       await controller.queueRecording(await _toUploadFile(file), snapshot);
       if (mounted) {
         toastification.show(

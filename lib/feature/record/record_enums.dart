@@ -4,6 +4,15 @@ enum RecordRole { master, slave, none }
 
 enum RecordStatus { idle, connecting, ready, recording, uploading, finished }
 
+/// Why this camera ended a recording without a video (sent with its sync report).
+enum RecordingFailure {
+  /// the camera was not recording when the stop came (the start failed or never happened)
+  notRecording,
+
+  /// stopping the camera failed
+  stopFailed,
+}
+
 class RecordMember {
   final String id;
   final int? cameraIndex;

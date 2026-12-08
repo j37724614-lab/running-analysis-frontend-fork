@@ -320,8 +320,14 @@ class RecordController extends StateNotifier<RecordState> {
   int? msLate(DateTime? scheduled) =>
       scheduled == null ? null : serverNow().difference(scheduled).inMilliseconds;
 
-  /// Tells the server how late this camera actually started and stopped (it logs it).
-  void reportSyncTiming({int? startLateMs, int? startCallMs, int? stopLateMs}) {
+  /// Tells the server how late this camera actually started and stopped, and why it has no video
+  /// when [failure] is set (the server logs it).
+  void reportSyncTiming({
+    int? startLateMs,
+    int? startCallMs,
+    int? stopLateMs,
+    RecordingFailure? failure,
+  }) {
     _send(
       RecordMessage(
         type: RecordMessageType.syncReport,
@@ -332,6 +338,7 @@ class RecordController extends StateNotifier<RecordState> {
           'startCallMs': startCallMs,
           'clockRttMs': _clock.rttMs,
           'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          'failureReason': failure?.name,
         },
       ),
       reportError: false,

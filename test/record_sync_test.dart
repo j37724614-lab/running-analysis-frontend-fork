@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/auth/auth_state.dart';
 import 'package:frontend/feature/record/record_controller.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/sync/clock_sync.dart';
+
+import 'helpers/fake_record_channel.dart';
 
 class _TestAuthNotifier extends AuthNotifier {
   @override
@@ -209,6 +213,27 @@ void main() {
       controller.receive(jsonEncode({'type': 'startRecording', 'data': {}}));
       expect(controller.scheduledStartTime, isNull);
       expect(controller.scheduledStopTime, isNull);
+    });
+
+    test('a camera without a video tells the server why', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.joinAsCamera(async);
+
+        h.controller.reportSyncTiming(stopLateMs: 3, failure: RecordingFailure.notRecording);
+        h.controller.reportSyncTiming(stopLateMs: 3, failure: RecordingFailure.stopFailed);
+        h.controller.reportSyncTiming(startLateMs: 1, stopLateMs: 3);
+        async.flushMicrotasks();
+
+        final reports = h.channel.sentData('syncReport');
+        expect(reports.map((report) => report['failureReason']), [
+          'notRecording',
+          'stopFailed',
+          null,
+        ]);
+        expect(reports.last['stopLateMs'], 3);
+        h.container.dispose();
+      });
     });
 
     test('lateness is measured on the server clock', () {
