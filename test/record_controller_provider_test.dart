@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/auth/auth_state.dart';
+import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -304,5 +305,18 @@ void main() {
     test('leaves the host alone, which sent it', () {
       expect(ticksAfterNotice(camera: true, landscape: false, anchored: false, host: true), 0);
     });
+  });
+
+  test('this device keeps the camera specs it reported', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+
+    container
+        .read(recordControllerProvider.notifier)
+        .reportCameraSpecs(const CameraSpecs(width: 1920, height: 1080, fps: 30));
+
+    expect(container.read(recordControllerProvider).cameraSpecs!.fps, 30);
   });
 }

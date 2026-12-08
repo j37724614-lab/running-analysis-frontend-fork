@@ -19,6 +19,7 @@ import 'package:frontend/utils/locale_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:frontend/feature/record/camera_specs/camera_specs_reader.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
@@ -120,6 +121,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         _currentZoom = 1.0;
       }
 
+      await _reportCameraSpecs(_controller!);
+
       if (mounted) {
         setState(() {
           _isInitialized = true;
@@ -140,6 +143,18 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           autoCloseDuration: const Duration(seconds: 4),
         );
       }
+    }
+  }
+
+  /// Tells the room what this camera actually delivers, so the host can spot an FPS mismatch.
+  Future<void> _reportCameraSpecs(CameraController camera) async {
+    try {
+      final specs = await readCameraSpecs(camera);
+      if (specs != null && mounted) {
+        ref.read(recordControllerProvider.notifier).reportCameraSpecs(specs);
+      }
+    } catch (e) {
+      if (kDebugMode) print('無法讀取相機規格: $e');
     }
   }
 

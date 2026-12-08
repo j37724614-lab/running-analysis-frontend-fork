@@ -463,5 +463,8 @@
   "thisDevice": "This Device",
   "hostPromptRotateAndAnchor": "Host attempted to start recording. Please rotate your device to landscape mode and set anchor!",
   "hostPromptRotateOnly": "Host attempted to start recording. Please rotate your device to landscape mode to get ready!",
-  "hostPromptAnchorOnly": "Host attempted to start recording. Please set anchor calibration to get ready!"
+  "hostPromptAnchorOnly": "Host attempted to start recording. Please set anchor calibration to get ready!",
+  "cameraFpsNotReported": "FPS not reported",
+  "cameraFpsMismatch": "differs from the chosen {expected} FPS",
+  "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}}
 }

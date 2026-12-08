@@ -2534,6 +2534,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'房主已嘗試啟動錄影，請設定錨點以準備就緒！'**
   String get hostPromptAnchorOnly;
+
+  /// No description provided for @cameraFpsNotReported.
+  ///
+  /// In zh, this message translates to:
+  /// **'FPS 未回報'**
+  String get cameraFpsNotReported;
+
+  /// No description provided for @cameraFpsMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'和設定的 {expected} FPS 不符'**
+  String cameraFpsMismatch(int expected);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

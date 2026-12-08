@@ -13,6 +13,7 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/widget/camera_specs_line.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/feature/record/widget/record_tour_placeholder_view.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
@@ -860,6 +861,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                 )
                                               : null,
                                         ),
+                                        if (hasCamera && member.cameraSpecs != null)
+                                          CameraSpecsLine(
+                                            specs: member.cameraSpecs!,
+                                            expectedFps: state.role == RecordRole.master
+                                                ? state.fps
+                                                : null,
+                                          ),
                                         if (member.pendingUploadCount > 0)
                                           _buildPendingUploadBadge(
                                             member.pendingUploadCount,

@@ -9,6 +9,7 @@ import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/analysis/uuid_v4.dart';
+import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -117,6 +118,7 @@ class RecordController extends StateNotifier<RecordState> {
           myMemberId: msg.data['myMemberId'],
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
+        if (justConnected) _sendCameraSpecs();
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         break;
       case RecordMessageType.startRecording:
@@ -710,6 +712,25 @@ class RecordController extends StateNotifier<RecordState> {
       data: {'requesterId': requesterId, 'agree': agree},
     );
     _send(msg);
+  }
+
+  /// Records what this device's camera actually delivers and shares it with the room.
+  void reportCameraSpecs(CameraSpecs specs) {
+    state = state.copyWith(cameraSpecs: specs);
+    _sendCameraSpecs();
+  }
+
+  void _sendCameraSpecs() {
+    final specs = state.cameraSpecs;
+    if (specs == null || state.roomId == null) return;
+    _send(
+      RecordMessage(
+        type: RecordMessageType.updateCameraInfo,
+        data: {'cameraSpecs': specs.toJson()},
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
   }
 
   /// Host only: remove a device from the room.

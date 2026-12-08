@@ -501,5 +501,8 @@
   "thisDevice": "此裝置",
   "hostPromptRotateAndAnchor": "房主已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！",
   "hostPromptRotateOnly": "房主已嘗試啟動錄影，請將手機橫放以準備就緒！",
-  "hostPromptAnchorOnly": "房主已嘗試啟動錄影，請設定錨點以準備就緒！"
+  "hostPromptAnchorOnly": "房主已嘗試啟動錄影，請設定錨點以準備就緒！",
+  "cameraFpsNotReported": "FPS 未回報",
+  "cameraFpsMismatch": "和設定的 {expected} FPS 不符",
+  "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}}
 }

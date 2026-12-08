@@ -1327,4 +1327,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hostPromptAnchorOnly =>
       'Host attempted to start recording. Please set anchor calibration to get ready!';
+
+  @override
+  String get cameraFpsNotReported => 'FPS not reported';
+
+  @override
+  String cameraFpsMismatch(int expected) {
+    return 'differs from the chosen $expected FPS';
+  }
 }

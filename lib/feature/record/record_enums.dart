@@ -1,3 +1,5 @@
+import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
+
 enum RecordRole { master, slave, none }
 
 enum RecordStatus { idle, connecting, ready, recording, uploading, finished }
@@ -10,6 +12,7 @@ class RecordMember {
   // 網路慢模式：這台裝置的待上傳影片數、是否正在上傳
   final int pendingUploadCount;
   final bool isUploading;
+  final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
 
   RecordMember({
     required this.id,
@@ -18,6 +21,7 @@ class RecordMember {
     this.isMaster = false,
     this.pendingUploadCount = 0,
     this.isUploading = false,
+    this.cameraSpecs,
   });
 
   factory RecordMember.fromJson(Map<String, dynamic> json) {
@@ -28,6 +32,9 @@ class RecordMember {
       isMaster: json['isMaster'] ?? false,
       pendingUploadCount: json['pendingUploadCount'] ?? 0,
       isUploading: json['isUploading'] ?? false,
+      cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
+          ? CameraSpecs.fromJson(json['cameraSpecs'])
+          : null,
     );
   }
 }
@@ -54,6 +61,7 @@ enum RecordMessageType {
   notifyNotReady,
   kickMember,
   kicked,
+  updateCameraInfo,
 }
 
 class RecordMessage {

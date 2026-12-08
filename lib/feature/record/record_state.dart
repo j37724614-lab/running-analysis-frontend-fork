@@ -1,4 +1,5 @@
 import 'package:frontend/feature/analysis/analysis_mode.dart';
+import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
@@ -48,6 +49,7 @@ class RecordState {
   // This device's member id in the room (sent by the server in roomStatus)
   final String? myMemberId;
   final int notReadyAlertTick; // bumped when the host tried to start while this device is not ready
+  final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
 
   RecordState({
     this.role = RecordRole.none,
@@ -81,6 +83,7 @@ class RecordState {
     this.uploadQueue = const [],
     this.myMemberId,
     this.notReadyAlertTick = 0,
+    this.cameraSpecs,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -128,6 +131,7 @@ class RecordState {
     bool clearMyCameraIndex = false,
     String? myMemberId,
     int? notReadyAlertTick,
+    CameraSpecs? cameraSpecs,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -165,6 +169,7 @@ class RecordState {
       uploadQueue: uploadQueue ?? this.uploadQueue,
       myMemberId: myMemberId ?? this.myMemberId,
       notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,
+      cameraSpecs: cameraSpecs ?? this.cameraSpecs,
     );
   }
 }

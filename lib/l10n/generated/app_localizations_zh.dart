@@ -1267,4 +1267,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hostPromptAnchorOnly => '房主已嘗試啟動錄影，請設定錨點以準備就緒！';
+
+  @override
+  String get cameraFpsNotReported => 'FPS 未回報';
+
+  @override
+  String cameraFpsMismatch(int expected) {
+    return '和設定的 $expected FPS 不符';
+  }
 }
