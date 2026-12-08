@@ -184,6 +184,21 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
     });
 
+    // The host changed the FPS; this camera already switched (and kept its anchor).
+    ref.listen(recordControllerProvider.select((s) => s.fpsChangedNoticeTick), (prev, next) {
+      if (next > 0 && next != prev) {
+        toastification.show(
+          context: context,
+          title: const Text('FPS', style: TextStyle(fontWeight: FontWeight.bold)),
+          description: Text(l10n.hostChangedFps(ref.read(recordControllerProvider).fps)),
+          type: ToastificationType.info,
+          style: ToastificationStyle.minimal,
+          alignment: Alignment.bottomCenter,
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      }
+    });
+
     // The host tried to start recording while this camera was not ready.
     ref.listen(recordControllerProvider.select((s) => s.notReadyAlertTick), (prev, next) {
       if (next > 0 && next != prev) {

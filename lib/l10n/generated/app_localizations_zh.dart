@@ -1275,4 +1275,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String cameraFpsMismatch(int expected) {
     return '和設定的 $expected FPS 不符';
   }
+
+  @override
+  String hostChangedFps(int fps) {
+    return '房主已將錄影 FPS 改為 $fps，相機已自動切換';
+  }
 }

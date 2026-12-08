@@ -1335,4 +1335,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String cameraFpsMismatch(int expected) {
     return 'differs from the chosen $expected FPS';
   }
+
+  @override
+  String hostChangedFps(int fps) {
+    return 'The host changed the recording FPS to $fps; the camera switched automatically';
+  }
 }

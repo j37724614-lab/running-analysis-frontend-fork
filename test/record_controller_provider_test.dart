@@ -163,7 +163,7 @@ void main() {
     expect(container.read(recordControllerProvider).anchorResult, isNull);
   });
 
-  test('changing FPS invalidates calibration because camera format may change', () {
+  test('changing FPS keeps the anchor (the frame does not move at the same resolution)', () {
     final container = ProviderContainer(
       overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
     );
@@ -185,7 +185,7 @@ void main() {
     controller.setFps(30);
 
     expect(container.read(recordControllerProvider).fps, 30);
-    expect(container.read(recordControllerProvider).anchorResult, isNull);
+    expect(container.read(recordControllerProvider).anchorResult, isNotNull);
   });
 
   test('local completion becomes ready without waiting for WebSocket echo', () {
@@ -326,7 +326,7 @@ void main() {
       'data': {'roomId': 'R', 'expectedCameraCount': 1, 'members': [], 'fps': fps},
     });
 
-    test('a camera follows the host FPS and redoes its anchor', () {
+    test('a camera follows the host FPS, keeps its anchor and is told about the change', () {
       final container = ProviderContainer(
         overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
       );
@@ -347,11 +347,28 @@ void main() {
         ),
       );
 
+      controller.receive(roomStatus(60)); // joined at the default FPS
+      controller.receive(roomStatus(30)); // the host changes it
+
+      final state = container.read(recordControllerProvider);
+      expect(state.fps, 30);
+      expect(state.anchorResult, isNotNull);
+      expect(state.fpsChangedNoticeTick, 1);
+    });
+
+    test('a camera joining a room at another FPS follows it without a notice', () {
+      final container = ProviderContainer(
+        overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(recordControllerProvider.notifier);
+      controller.receive(jsonEncode({'type': 'controlRevoked', 'data': {}}));
+
       controller.receive(roomStatus(30));
 
       final state = container.read(recordControllerProvider);
       expect(state.fps, 30);
-      expect(state.anchorResult, isNull);
+      expect(state.fpsChangedNoticeTick, 0);
     });
 
     test('the host keeps its own FPS', () {

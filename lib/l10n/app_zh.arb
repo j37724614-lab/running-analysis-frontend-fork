@@ -504,5 +504,7 @@
   "hostPromptAnchorOnly": "房主已嘗試啟動錄影，請設定錨點以準備就緒！",
   "cameraFpsNotReported": "FPS 未回報",
   "cameraFpsMismatch": "和設定的 {expected} FPS 不符",
-  "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}}
+  "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}},
+  "hostChangedFps": "房主已將錄影 FPS 改為 {fps}，相機已自動切換",
+  "@hostChangedFps": {"placeholders": {"fps": {"type": "int"}}}
 }

@@ -50,6 +50,7 @@ class RecordState {
   final String? myMemberId;
   final int notReadyAlertTick; // bumped when the host tried to start while this device is not ready
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
+  final int fpsChangedNoticeTick; // bumped when the host changed the FPS this camera follows
 
   RecordState({
     this.role = RecordRole.none,
@@ -84,6 +85,7 @@ class RecordState {
     this.myMemberId,
     this.notReadyAlertTick = 0,
     this.cameraSpecs,
+    this.fpsChangedNoticeTick = 0,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -132,6 +134,7 @@ class RecordState {
     String? myMemberId,
     int? notReadyAlertTick,
     CameraSpecs? cameraSpecs,
+    int? fpsChangedNoticeTick,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -170,6 +173,7 @@ class RecordState {
       myMemberId: myMemberId ?? this.myMemberId,
       notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,
       cameraSpecs: cameraSpecs ?? this.cameraSpecs,
+      fpsChangedNoticeTick: fpsChangedNoticeTick ?? this.fpsChangedNoticeTick,
     );
   }
 }

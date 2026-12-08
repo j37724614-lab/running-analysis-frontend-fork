@@ -120,8 +120,15 @@ class RecordController extends StateNotifier<RecordState> {
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
         if (justConnected) _sendCameraSpecs();
         // The host's FPS: cameras follow it before recording, so they open at the chosen rate.
+        // The camera switches by itself and keeps its anchor; only a change after joining is
+        // announced.
         final roomFps = msg.data['fps'];
-        if (roomFps is int && state.role != RecordRole.master) setFps(roomFps);
+        if (roomFps is int && state.role != RecordRole.master && roomFps != state.fps) {
+          setFps(roomFps);
+          if (!justConnected) {
+            state = state.copyWith(fpsChangedNoticeTick: state.fpsChangedNoticeTick + 1);
+          }
+        }
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         break;
       case RecordMessageType.startRecording:
@@ -334,9 +341,8 @@ class RecordController extends StateNotifier<RecordState> {
 
   void setFps(int fps) {
     if (state.fps == fps) return;
-    final hadAnchor = state.anchorResult != null;
+    // The anchor is kept: at the same resolution (1080p in the app) the frame does not move.
     state = state.copyWith(fps: fps);
-    if (hadAnchor) setAnchor(null);
     if (state.role == RecordRole.master && state.roomId != null) {
       _send(RecordMessage(type: RecordMessageType.setFps, data: {'fps': fps}));
     }

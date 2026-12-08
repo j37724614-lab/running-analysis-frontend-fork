@@ -2546,6 +2546,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'和設定的 {expected} FPS 不符'**
   String cameraFpsMismatch(int expected);
+
+  /// No description provided for @hostChangedFps.
+  ///
+  /// In zh, this message translates to:
+  /// **'房主已將錄影 FPS 改為 {fps}，相機已自動切換'**
+  String hostChangedFps(int fps);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
