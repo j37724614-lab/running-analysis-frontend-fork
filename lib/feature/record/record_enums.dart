@@ -23,6 +23,7 @@ class RecordMember {
   final bool isUploading;
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
   final int? freeStorageBytes; // space left on this device; null when unknown
+  final String deviceName; // the name its user gave it; empty when none (or an older App)
 
   RecordMember({
     required this.id,
@@ -33,6 +34,7 @@ class RecordMember {
     this.isUploading = false,
     this.cameraSpecs,
     this.freeStorageBytes,
+    this.deviceName = '',
   });
 
   factory RecordMember.fromJson(Map<String, dynamic> json) {
@@ -47,6 +49,7 @@ class RecordMember {
           ? CameraSpecs.fromJson(json['cameraSpecs'])
           : null,
       freeStorageBytes: json['freeStorageBytes'] as int?,
+      deviceName: json['deviceName'] is String ? json['deviceName'] : '',
     );
   }
 }
@@ -74,6 +77,8 @@ enum RecordMessageType {
   kickMember,
   kicked,
   roomClosed,
+  updateDeviceName,
+  leaveRoom,
   updateCameraInfo,
   setFps,
   sync,

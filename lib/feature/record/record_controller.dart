@@ -11,6 +11,7 @@ import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/analysis/uuid_v4.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
+import 'package:frontend/feature/record/device_name_store.dart';
 import 'package:frontend/feature/record/last_host_room_store.dart';
 import 'package:frontend/feature/record/level/camera_level_model.dart';
 import 'package:frontend/feature/record/record_enums.dart';
@@ -45,6 +46,7 @@ class RecordController extends StateNotifier<RecordState> {
        super(RecordState()) {
     _ref.listen<AnalysisRunState>(analysisRunControllerProvider, _onAnalysisRunChanged);
     unawaited(_restoreUploadQueue());
+    unawaited(_loadDeviceName());
   }
 
   UploadQueueStore get _queueStore => _ref.read(uploadQueueStoreProvider);
@@ -64,6 +66,9 @@ class RecordController extends StateNotifier<RecordState> {
   // replaces its old entry. Per launch rather than stored, so two browser tabs are two phones; a
   // host going back to its room after the App closed takes the one it had there.
   String _deviceId = _newDeviceId();
+  // The name this phone was given; kept on the phone and sent with every create, join and rejoin.
+  String _deviceName = '';
+  String get deviceName => _deviceName;
   static const Duration _heartbeatInterval = Duration(seconds: 2);
   // Nothing heard for ~6 s: e.g. walked out of Wi-Fi, which the socket itself does not report.
   static const int _silentHeartbeatsBeforeDrop = 3;
@@ -633,6 +638,7 @@ class RecordController extends StateNotifier<RecordState> {
           'cameraIndex': state.myCameraIndex,
           'isMaster': state.role == RecordRole.master,
           'deviceId': _deviceId,
+          'deviceName': _deviceName,
           'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
         },
       ),
@@ -713,6 +719,7 @@ class RecordController extends StateNotifier<RecordState> {
       // lets phones on the same account find this room in their list of open rooms
       'token': _ref.read(authProvider).token,
       'deviceId': _deviceId,
+      'deviceName': _deviceName,
       if (roomId != null) 'roomId': roomId,
     },
   );
@@ -771,7 +778,12 @@ class RecordController extends StateNotifier<RecordState> {
     _connect();
     final msg = RecordMessage(
       type: RecordMessageType.joinRoom,
-      data: {'roomId': roomId, 'cameraIndex': cameraIndex, 'deviceId': _deviceId},
+      data: {
+        'roomId': roomId,
+        'cameraIndex': cameraIndex,
+        'deviceId': _deviceId,
+        'deviceName': _deviceName,
+      },
     );
     _send(msg);
   }
@@ -1253,6 +1265,34 @@ class RecordController extends StateNotifier<RecordState> {
     _send(RecordMessage(type: RecordMessageType.notifyNotReady, data: {}));
   }
 
+  Future<void> _loadDeviceName() async {
+    final name = await DeviceNameStore.load();
+    if (!mounted || name.isEmpty) return;
+    _deviceName = name;
+    // the phone may already be in a room (e.g. a host going back to its room right at launch)
+    if (state.roomId != null) _sendDeviceName();
+  }
+
+  /// Names this phone (cut to [DeviceNameStore.maxLength]); kept for next time and shown to the room.
+  void setDeviceName(String name) {
+    final trimmed = name.trim();
+    final cut = trimmed.length > DeviceNameStore.maxLength
+        ? trimmed.substring(0, DeviceNameStore.maxLength)
+        : trimmed;
+    if (cut == _deviceName) return;
+    _deviceName = cut;
+    unawaited(DeviceNameStore.save(cut));
+    if (state.roomId != null) _sendDeviceName();
+  }
+
+  void _sendDeviceName() {
+    _send(
+      RecordMessage(type: RecordMessageType.updateDeviceName, data: {'deviceName': _deviceName}),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
   void leaveRoom() {
     if (_activeLocalRequestId != null) {
       unawaited(_ref.read(analysisRunControllerProvider.notifier).cancel());
@@ -1261,6 +1301,14 @@ class RecordController extends StateNotifier<RecordState> {
     _stopRejoining();
     _heartbeatTimer?.cancel();
     _knownStorageLevels.clear();
+    // left on purpose, not a lost connection: written straight away, the socket closes next
+    if (state.roomId != null) {
+      try {
+        _channel?.sink.add(
+          jsonEncode(RecordMessage(type: RecordMessageType.leaveRoom, data: {}).toJson()),
+        );
+      } catch (_) {}
+    }
     _channel?.sink.close();
     unawaited(LastHostRoomStore.clear());
     state = RecordState(uploadQueue: state.uploadQueue);

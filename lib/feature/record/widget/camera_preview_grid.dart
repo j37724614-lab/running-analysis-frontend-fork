@@ -16,6 +16,12 @@ class CameraPreviewGrid extends ConsumerWidget {
     final cameraCount = ref.watch(recordControllerProvider.select((s) => s.expectedCameraCount));
     final previews = ref.watch(recordControllerProvider.select((s) => s.cameraPreviews));
     final shifts = ref.watch(recordControllerProvider.select((s) => s.cameraLevelShifts));
+    final members = ref.watch(recordControllerProvider.select((s) => s.members));
+    final names = {
+      for (final member in members)
+        if (member.cameraIndex != null && member.deviceName.isNotEmpty)
+          member.cameraIndex!: member.deviceName,
+    };
     if (cameraCount <= 0) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -37,6 +43,7 @@ class CameraPreviewGrid extends ConsumerWidget {
                       width: tileWidth,
                       child: _PreviewTile(
                         cameraIndex: index,
+                        name: names[index],
                         frame: previews[index],
                         shift: shifts[index],
                       ),
@@ -52,9 +59,15 @@ class CameraPreviewGrid extends ConsumerWidget {
 }
 
 class _PreviewTile extends StatelessWidget {
-  const _PreviewTile({required this.cameraIndex, required this.frame, required this.shift});
+  const _PreviewTile({
+    required this.cameraIndex,
+    required this.name,
+    required this.frame,
+    required this.shift,
+  });
 
   final int cameraIndex;
+  final String? name;
   final CameraPreviewFrame? frame;
   final double? shift;
 
@@ -86,7 +99,10 @@ class _PreviewTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('相機 ${cameraIndex + 1}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  name == null ? '相機 ${cameraIndex + 1}' : '相機 ${cameraIndex + 1} · $name',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 if (roll != null && pitch != null)
                   Text(
                     '左右 ${roll.abs().toStringAsFixed(1)}° · 前後 ${pitch.abs().toStringAsFixed(1)}°',

@@ -17,6 +17,7 @@ import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
 import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
+import 'package:frontend/feature/record/widget/device_name_dialog.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
 import 'package:frontend/feature/record/widget/camera_specs_line.dart';
@@ -927,7 +928,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       runSpacing: 4,
                                       children: [
                                         Text(
-                                          'ID: ${member.id}',
+                                          member.deviceName.isNotEmpty
+                                              ? member.deviceName
+                                              : 'ID: ${member.id}',
                                           style: isThisDevice
                                               ? const TextStyle(fontWeight: FontWeight.bold)
                                               : null,
@@ -1004,6 +1007,19 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                             ),
                                             onPressed: () =>
                                                 _confirmKickMember(context, member, controller),
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        if (isThisDevice) ...[
+                                          IconButton(
+                                            icon: const Icon(Icons.edit_outlined, size: 20),
+                                            tooltip: '幫這台裝置取名字',
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 32,
+                                              minHeight: 32,
+                                            ),
+                                            onPressed: () => _renameThisDevice(controller),
                                           ),
                                           const SizedBox(width: 4),
                                         ],
@@ -1724,13 +1740,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     );
   }
 
+  Future<void> _renameThisDevice(RecordController controller) async {
+    final name = await DeviceNameDialog.show(context, initialName: controller.deviceName);
+    if (name != null) controller.setDeviceName(name);
+  }
+
   void _confirmKickMember(BuildContext context, RecordMember member, RecordController controller) {
     final l10n = context.l10n;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.kickDeviceConfirmTitle),
-        content: Text(l10n.kickDeviceConfirmMessage(member.id)),
+        content: Text(
+          l10n.kickDeviceConfirmMessage(
+            member.deviceName.isNotEmpty ? member.deviceName : member.id,
+          ),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel)),
           ElevatedButton(
