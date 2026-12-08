@@ -2552,6 +2552,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'房主已將錄影 FPS 改為 {fps}，相機已自動切換'**
   String hostChangedFps(int fps);
+
+  /// No description provided for @myActiveRooms.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的活動中房間'**
+  String get myActiveRooms;
+
+  /// No description provided for @searchMyRooms.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜尋我的房間'**
+  String get searchMyRooms;
+
+  /// No description provided for @noActiveRoomsFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'目前沒有您建立的活動中房間'**
+  String get noActiveRoomsFound;
+
+  /// No description provided for @roomCamerasProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已分配相機: {assigned}/{total}'**
+  String roomCamerasProgress(int assigned, int total);
+
+  /// No description provided for @cameraOccupied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已使用'**
+  String get cameraOccupied;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -63,6 +63,7 @@ class API {
 
   static List deleteRunSession(String runSessionId) => [DioMethod.delete, "$baseUrl/run_session/$runSessionId"];
 
+  static List getMyRooms = [DioMethod.get, "$baseUrl/rooms/mine"];
   static List deleteRunner(String runnerId) => [DioMethod.delete, "$baseUrl/runner/$runnerId"];
 
   // -- Trial review (long-jump 賽事回顧 page) --

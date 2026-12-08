@@ -1340,4 +1340,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String hostChangedFps(int fps) {
     return 'The host changed the recording FPS to $fps; the camera switched automatically';
   }
+
+  @override
+  String get myActiveRooms => 'My Active Rooms';
+
+  @override
+  String get searchMyRooms => 'Search My Rooms';
+
+  @override
+  String get noActiveRoomsFound => 'No active rooms found under your account';
+
+  @override
+  String roomCamerasProgress(int assigned, int total) {
+    return 'Cameras assigned: $assigned/$total';
+  }
+
+  @override
+  String get cameraOccupied => 'In use';
 }

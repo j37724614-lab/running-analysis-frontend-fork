@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
@@ -280,6 +281,18 @@ class RestBackendRepo implements BackendInterface {
       API.deleteRunSession(runSessionId)[1],
       method: API.deleteRunSession(runSessionId)[0],
     );
+  }
+
+  @override
+  Future<List<MyRoom>> getMyRooms() async {
+    final response = await NetUtils().reqeustData<Map<String, dynamic>>(
+      API.getMyRooms[1],
+      method: API.getMyRooms[0],
+    );
+    return [
+      for (final room in response['rooms'] as List? ?? const [])
+        MyRoom.fromJson(room as Map<String, dynamic>),
+    ];
   }
 
   @override

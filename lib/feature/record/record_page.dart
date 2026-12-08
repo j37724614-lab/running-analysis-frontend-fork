@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
+import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/guide/guide_tour_service.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
@@ -14,6 +16,7 @@ import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/widget/camera_specs_line.dart';
+import 'package:frontend/feature/record/widget/my_rooms_section.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/feature/record/widget/record_tour_placeholder_view.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
@@ -42,6 +45,7 @@ class RecordPage extends ConsumerStatefulWidget {
 class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _roomController = TextEditingController();
   int _selectedCameraIndex = 0;
+  MyRoom? _pickedRoom; // picked from the account's open rooms; forgotten once the number is edited
   int _createExpectedCount = 1;
   String _newRunnerName = '';
   final ExpansibleController _expansionController = ExpansibleController();
@@ -391,8 +395,20 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               l10n.slaveDevice,
                               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             ),
+                            MyRoomsSection(
+                              load: () => ref.read(backendProvider).getMyRooms(),
+                              selectedRoomId: _pickedRoom?.roomId,
+                              onSelect: (room) => setState(() {
+                                _pickedRoom = room;
+                                _roomController.text = room.roomId;
+                                _selectedCameraIndex = room.firstFreeCameraIndex ?? 0;
+                              }),
+                            ),
                             TextField(
                               controller: _roomController,
+                              onChanged: (_) {
+                                if (_pickedRoom != null) setState(() => _pickedRoom = null);
+                              },
                               decoration: InputDecoration(
                                 hintText: l10n.enterRoomNumber,
                                 border: const OutlineInputBorder(),
@@ -407,10 +423,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 prefixIcon: const Icon(Icons.camera_alt),
                               ),
                               items: List.generate(
-                                5,
+                                _pickedRoom?.expectedCameraCount ?? 5,
                                 (i) => DropdownMenuItem(
                                   value: i,
-                                  child: Text('${l10n.camera} ${i + 1}'),
+                                  child: Text(
+                                    _pickedRoom?.isTaken(i) == true
+                                        ? '${l10n.camera} ${i + 1}（${l10n.cameraOccupied}）'
+                                        : '${l10n.camera} ${i + 1}',
+                                  ),
                                 ),
                               ),
                               onChanged: (v) => setState(() => _selectedCameraIndex = v!),

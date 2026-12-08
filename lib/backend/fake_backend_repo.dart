@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
@@ -294,6 +295,9 @@ class FakeBackendRepo implements BackendInterface {
     kVideos.removeWhere((video) => video.runSessionId == runSessionId);
     return Future.value();
   }
+
+  @override
+  Future<List<MyRoom>> getMyRooms() => Future.value(const []);
 
   @override
   Future<void> deleteRunner(String runnerId) {

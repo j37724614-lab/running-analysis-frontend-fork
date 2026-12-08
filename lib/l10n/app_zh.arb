@@ -506,5 +506,11 @@
   "cameraFpsMismatch": "和設定的 {expected} FPS 不符",
   "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}},
   "hostChangedFps": "房主已將錄影 FPS 改為 {fps}，相機已自動切換",
-  "@hostChangedFps": {"placeholders": {"fps": {"type": "int"}}}
+  "@hostChangedFps": {"placeholders": {"fps": {"type": "int"}}},
+  "myActiveRooms": "我的活動中房間",
+  "searchMyRooms": "搜尋我的房間",
+  "noActiveRoomsFound": "目前沒有您建立的活動中房間",
+  "roomCamerasProgress": "已分配相機: {assigned}/{total}",
+  "@roomCamerasProgress": {"placeholders": {"assigned": {"type": "int"}, "total": {"type": "int"}}},
+  "cameraOccupied": "已使用"
 }

@@ -257,7 +257,12 @@ class RecordController extends StateNotifier<RecordState> {
     _connect();
     final msg = RecordMessage(
       type: RecordMessageType.createRoom,
-      data: {'expectedCameraCount': expectedCameraCount, 'fps': state.fps},
+      data: {
+        'expectedCameraCount': expectedCameraCount,
+        'fps': state.fps,
+        // lets phones on the same account find this room in their list of open rooms
+        'token': _ref.read(authProvider).token,
+      },
     );
     _send(msg);
   }

@@ -1280,4 +1280,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String hostChangedFps(int fps) {
     return '房主已將錄影 FPS 改為 $fps，相機已自動切換';
   }
+
+  @override
+  String get myActiveRooms => '我的活動中房間';
+
+  @override
+  String get searchMyRooms => '搜尋我的房間';
+
+  @override
+  String get noActiveRoomsFound => '目前沒有您建立的活動中房間';
+
+  @override
+  String roomCamerasProgress(int assigned, int total) {
+    return '已分配相機: $assigned/$total';
+  }
+
+  @override
+  String get cameraOccupied => '已使用';
 }

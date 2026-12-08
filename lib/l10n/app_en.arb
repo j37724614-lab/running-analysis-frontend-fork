@@ -468,5 +468,11 @@
   "cameraFpsMismatch": "differs from the chosen {expected} FPS",
   "@cameraFpsMismatch": {"placeholders": {"expected": {"type": "int"}}},
   "hostChangedFps": "The host changed the recording FPS to {fps}; the camera switched automatically",
-  "@hostChangedFps": {"placeholders": {"fps": {"type": "int"}}}
+  "@hostChangedFps": {"placeholders": {"fps": {"type": "int"}}},
+  "myActiveRooms": "My Active Rooms",
+  "searchMyRooms": "Search My Rooms",
+  "noActiveRoomsFound": "No active rooms found under your account",
+  "roomCamerasProgress": "Cameras assigned: {assigned}/{total}",
+  "@roomCamerasProgress": {"placeholders": {"assigned": {"type": "int"}, "total": {"type": "int"}}},
+  "cameraOccupied": "In use"
 }
