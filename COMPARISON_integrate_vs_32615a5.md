@@ -405,6 +405,7 @@
 | API 重試 | `utils/api_retry.dart` |
 | 跳遠載入動畫（網頁和 App 開啟畫面） | `web/index.html`、`feature/splash/long_jump_splash_animation.dart` |
 | 錄影時預先分配的場次 ID（U2 的後端做法） | `record/record_controller.dart`、後端 `routes/upload.py`、`routes/record.py` |
+| 所有相機在伺服器排定的同一刻開錄和停錄（對時、倒數、各台回報晚了幾毫秒；12/8 上線） | `record/sync/clock_sync.dart`、`record/record_controller.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
