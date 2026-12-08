@@ -454,5 +454,14 @@
   "levelPitch": "Pitch",
   "levelSensorUnavailable": "Gyroscope sensor unavailable",
   "slavesNotReadyWarning": "{cameras} not ready (please check orientation and anchor)",
-  "@slavesNotReadyWarning": {"placeholders": {"cameras": {"type": "String"}}}
+  "@slavesNotReadyWarning": {"placeholders": {"cameras": {"type": "String"}}},
+  "kickDeviceTooltip": "Remove device from room",
+  "kickDeviceConfirmTitle": "Remove Device",
+  "kickDeviceConfirmMessage": "Are you sure you want to remove device \"{deviceId}\" from the room?",
+  "@kickDeviceConfirmMessage": {"placeholders": {"deviceId": {"type": "String"}}},
+  "kickedByHost": "You have been removed from the room by the host",
+  "thisDevice": "This Device",
+  "hostPromptRotateAndAnchor": "Host attempted to start recording. Please rotate your device to landscape mode and set anchor!",
+  "hostPromptRotateOnly": "Host attempted to start recording. Please rotate your device to landscape mode to get ready!",
+  "hostPromptAnchorOnly": "Host attempted to start recording. Please set anchor calibration to get ready!"
 }

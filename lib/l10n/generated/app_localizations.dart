@@ -2486,6 +2486,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{cameras} 尚未準備就緒 (請確認橫放與錨點設定)'**
   String slavesNotReadyWarning(String cameras);
+
+  /// No description provided for @kickDeviceTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'將此裝置移出房間'**
+  String get kickDeviceTooltip;
+
+  /// No description provided for @kickDeviceConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出裝置'**
+  String get kickDeviceConfirmTitle;
+
+  /// No description provided for @kickDeviceConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'確定要將裝置「{deviceId}」移出房間嗎？'**
+  String kickDeviceConfirmMessage(String deviceId);
+
+  /// No description provided for @kickedByHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'您已被房主移出房間'**
+  String get kickedByHost;
+
+  /// No description provided for @thisDevice.
+  ///
+  /// In zh, this message translates to:
+  /// **'此裝置'**
+  String get thisDevice;
+
+  /// No description provided for @hostPromptRotateAndAnchor.
+  ///
+  /// In zh, this message translates to:
+  /// **'房主已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！'**
+  String get hostPromptRotateAndAnchor;
+
+  /// No description provided for @hostPromptRotateOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'房主已嘗試啟動錄影，請將手機橫放以準備就緒！'**
+  String get hostPromptRotateOnly;
+
+  /// No description provided for @hostPromptAnchorOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'房主已嘗試啟動錄影，請設定錨點以準備就緒！'**
+  String get hostPromptAnchorOnly;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

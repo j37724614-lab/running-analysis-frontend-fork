@@ -492,5 +492,14 @@
   "levelPitch": "仰俯",
   "levelSensorUnavailable": "未偵測到陀螺儀感測器",
   "slavesNotReadyWarning": "{cameras} 尚未準備就緒 (請確認橫放與錨點設定)",
-  "@slavesNotReadyWarning": {"placeholders": {"cameras": {"type": "String"}}}
+  "@slavesNotReadyWarning": {"placeholders": {"cameras": {"type": "String"}}},
+  "kickDeviceTooltip": "將此裝置移出房間",
+  "kickDeviceConfirmTitle": "移出裝置",
+  "kickDeviceConfirmMessage": "確定要將裝置「{deviceId}」移出房間嗎？",
+  "@kickDeviceConfirmMessage": {"placeholders": {"deviceId": {"type": "String"}}},
+  "kickedByHost": "您已被房主移出房間",
+  "thisDevice": "此裝置",
+  "hostPromptRotateAndAnchor": "房主已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！",
+  "hostPromptRotateOnly": "房主已嘗試啟動錄影，請將手機橫放以準備就緒！",
+  "hostPromptAnchorOnly": "房主已嘗試啟動錄影，請設定錨點以準備就緒！"
 }

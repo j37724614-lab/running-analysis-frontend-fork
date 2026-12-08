@@ -156,9 +156,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     ref.listen(recordControllerProvider.select((s) => s.error), (prev, next) {
       if (next != null && next != prev) {
         final isInvalidCamPos = next.startsWith('invalidCameraPosition:');
+        final isKicked = next == 'kickedByHost';
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
+        } else if (isKicked) {
+          errorMsg = l10n.kickedByHost;
         } else if (isInvalidCamPos) {
           final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
           errorMsg = l10n.invalidCameraPosition(count);
@@ -167,9 +170,31 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         }
         toastification.show(
           context: context,
-          title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            isKicked ? 'Warning' : 'Error',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           description: Text(errorMsg),
-          type: ToastificationType.error,
+          type: isKicked ? ToastificationType.warning : ToastificationType.error,
+          style: ToastificationStyle.minimal,
+          alignment: Alignment.bottomCenter,
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      }
+    });
+
+    // The host tried to start recording while this camera was not ready.
+    ref.listen(recordControllerProvider.select((s) => s.notReadyAlertTick), (prev, next) {
+      if (next > 0 && next != prev) {
+        final current = ref.read(recordControllerProvider);
+        final prompt = !current.isPhysicallyReady && !current.anchorIsSet
+            ? l10n.hostPromptRotateAndAnchor
+            : (!current.isPhysicallyReady ? l10n.hostPromptRotateOnly : l10n.hostPromptAnchorOnly);
+        toastification.show(
+          context: context,
+          title: const Text('Warning', style: TextStyle(fontWeight: FontWeight.bold)),
+          description: Text(prompt),
+          type: ToastificationType.warning,
           style: ToastificationStyle.minimal,
           alignment: Alignment.bottomCenter,
           autoCloseDuration: const Duration(seconds: 4),
@@ -769,13 +794,36 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                   final isMemberReady = member.isMaster && !hasCamera
                                       ? true
                                       : hasCamera && !isDuplicateCamera && member.isReady;
+                                  final isThisDevice = state.myMemberId != null
+                                      ? member.id == state.myMemberId
+                                      : (state.role == RecordRole.master && member.isMaster);
+                                  final canKick =
+                                      state.role == RecordRole.master &&
+                                      !member.isMaster &&
+                                      !isThisDevice &&
+                                      state.status != RecordStatus.recording &&
+                                      state.status != RecordStatus.uploading;
                                   return ListTile(
-                                    leading: CircleAvatar(child: Text('${index + 1}')),
-                                    title: Row(
+                                    leading: CircleAvatar(
+                                      backgroundColor: isThisDevice
+                                          ? const Color(0xFF1E40AF)
+                                          : null,
+                                      foregroundColor: isThisDevice ? Colors.white : null,
+                                      child: Text('${index + 1}'),
+                                    ),
+                                    title: Wrap(
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 4,
                                       children: [
-                                        Text('ID: ${member.id}'),
-                                        if (member.isMaster) ...[
-                                          const SizedBox(width: 8),
+                                        Text(
+                                          'ID: ${member.id}',
+                                          style: isThisDevice
+                                              ? const TextStyle(fontWeight: FontWeight.bold)
+                                              : null,
+                                        ),
+                                        if (isThisDevice) _buildThisDeviceBadge(),
+                                        if (member.isMaster)
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -794,7 +842,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                               ),
                                             ),
                                           ),
-                                        ],
                                       ],
                                     ),
                                     subtitle: Column(
@@ -820,9 +867,32 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                           ),
                                       ],
                                     ),
-                                    trailing: Icon(
-                                      isMemberReady ? Icons.check_circle : Icons.error,
-                                      color: isMemberReady ? Colors.green : Colors.red,
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (canKick) ...[
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.person_remove_outlined,
+                                              size: 20,
+                                              color: Colors.redAccent,
+                                            ),
+                                            tooltip: l10n.kickDeviceTooltip,
+                                            padding: EdgeInsets.zero,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 32,
+                                              minHeight: 32,
+                                            ),
+                                            onPressed: () =>
+                                                _confirmKickMember(context, member, controller),
+                                          ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Icon(
+                                          isMemberReady ? Icons.check_circle : Icons.error,
+                                          color: isMemberReady ? Colors.green : Colors.red,
+                                        ),
+                                      ],
                                     ),
                                   );
                                 },
@@ -1044,6 +1114,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 } else {
                                   warningMsg = masterNotReadyMsg;
                                 }
+
+                                controller.notifyNotReady();
 
                                 toastification.show(
                                   context: context,
@@ -1498,6 +1570,60 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildThisDeviceBadge() {
+    const color = Color(0xFF1E40AF);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.smartphone_rounded, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            context.l10n.thisDevice,
+            style: const TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmKickMember(BuildContext context, RecordMember member, RecordController controller) {
+    final l10n = context.l10n;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.kickDeviceConfirmTitle),
+        content: Text(l10n.kickDeviceConfirmMessage(member.id)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.of(context).pop();
+              controller.kickMember(member.id);
+            },
+            child: Text(l10n.kickDeviceConfirmTitle),
           ),
         ],
       ),

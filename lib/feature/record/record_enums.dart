@@ -51,6 +51,9 @@ enum RecordMessageType {
   setSlowNetworkMode,
   updateQueueStatus,
   triggerQueueUpload,
+  notifyNotReady,
+  kickMember,
+  kicked,
 }
 
 class RecordMessage {

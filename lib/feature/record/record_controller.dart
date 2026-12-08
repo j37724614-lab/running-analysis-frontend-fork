@@ -114,6 +114,7 @@ class RecordController extends StateNotifier<RecordState> {
           error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
           slowNetworkMode: msg.data['slowNetworkMode'] ?? state.slowNetworkMode,
           pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
+          myMemberId: msg.data['myMemberId'],
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
@@ -181,6 +182,17 @@ class RecordController extends StateNotifier<RecordState> {
           isWaitingForControlApproval: false,
           error: msg.data['message'] ?? 'controlDenied',
         );
+        break;
+      case RecordMessageType.notifyNotReady:
+        // The host tried to start recording; prompt this camera if it is not ready yet.
+        final isCamera = state.role == RecordRole.slave && state.myCameraIndex != null;
+        if (isCamera && !(state.isPhysicallyReady && state.anchorIsSet)) {
+          state = state.copyWith(notReadyAlertTick: state.notReadyAlertTick + 1);
+        }
+        break;
+      case RecordMessageType.kicked:
+        leaveRoom();
+        state = state.copyWith(error: msg.data['message'] ?? 'kickedByHost');
         break;
       case RecordMessageType.error:
         state = state.copyWith(
@@ -698,6 +710,20 @@ class RecordController extends StateNotifier<RecordState> {
       data: {'requesterId': requesterId, 'agree': agree},
     );
     _send(msg);
+  }
+
+  /// Host only: remove a device from the room.
+  void kickMember(String targetMemberId) {
+    if (state.role != RecordRole.master) return;
+    _send(
+      RecordMessage(type: RecordMessageType.kickMember, data: {'targetMemberId': targetMemberId}),
+    );
+  }
+
+  /// Host only: tell the cameras that are not ready that recording was attempted.
+  void notifyNotReady() {
+    if (state.role != RecordRole.master) return;
+    _send(RecordMessage(type: RecordMessageType.notifyNotReady, data: {}));
   }
 
   void leaveRoom() {

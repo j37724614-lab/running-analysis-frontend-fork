@@ -1298,4 +1298,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String slavesNotReadyWarning(String cameras) {
     return '$cameras not ready (please check orientation and anchor)';
   }
+
+  @override
+  String get kickDeviceTooltip => 'Remove device from room';
+
+  @override
+  String get kickDeviceConfirmTitle => 'Remove Device';
+
+  @override
+  String kickDeviceConfirmMessage(String deviceId) {
+    return 'Are you sure you want to remove device \"$deviceId\" from the room?';
+  }
+
+  @override
+  String get kickedByHost => 'You have been removed from the room by the host';
+
+  @override
+  String get thisDevice => 'This Device';
+
+  @override
+  String get hostPromptRotateAndAnchor =>
+      'Host attempted to start recording. Please rotate your device to landscape mode and set anchor!';
+
+  @override
+  String get hostPromptRotateOnly =>
+      'Host attempted to start recording. Please rotate your device to landscape mode to get ready!';
+
+  @override
+  String get hostPromptAnchorOnly =>
+      'Host attempted to start recording. Please set anchor calibration to get ready!';
 }

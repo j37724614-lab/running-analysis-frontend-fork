@@ -745,6 +745,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
                       warningMsg = masterNotReadyMsg;
                     }
 
+                    controller.notifyNotReady();
+
                     toastification.show(
                       context: context,
                       title: const Text('Warning', style: TextStyle(fontWeight: FontWeight.bold)),

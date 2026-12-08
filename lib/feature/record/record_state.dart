@@ -45,6 +45,10 @@ class RecordState {
   final int queuedStopCount; // bumped when a slow-mode stop should go straight to the queue
   final List<PendingVideoUpload> uploadQueue;
 
+  // This device's member id in the room (sent by the server in roomStatus)
+  final String? myMemberId;
+  final int notReadyAlertTick; // bumped when the host tried to start while this device is not ready
+
   RecordState({
     this.role = RecordRole.none,
     this.status = RecordStatus.idle,
@@ -75,6 +79,8 @@ class RecordState {
     this.stoppedRecording,
     this.queuedStopCount = 0,
     this.uploadQueue = const [],
+    this.myMemberId,
+    this.notReadyAlertTick = 0,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -120,6 +126,8 @@ class RecordState {
     bool clearRoomId = false,
     bool clearMembers = false,
     bool clearMyCameraIndex = false,
+    String? myMemberId,
+    int? notReadyAlertTick,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -155,6 +163,8 @@ class RecordState {
       stoppedRecording: stoppedRecording ?? this.stoppedRecording,
       queuedStopCount: queuedStopCount ?? this.queuedStopCount,
       uploadQueue: uploadQueue ?? this.uploadQueue,
+      myMemberId: myMemberId ?? this.myMemberId,
+      notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,
     );
   }
 }

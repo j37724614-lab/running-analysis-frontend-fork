@@ -197,4 +197,112 @@ void main() {
     expect(completed.sharedRunSessionId, 'session-local');
     expect(completed.isAllUploaded, isTrue);
   });
+
+  test('the room tells this device its own member id', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+
+    controller.receive(
+      jsonEncode({
+        'type': 'roomStatus',
+        'data': {'roomId': 'R', 'expectedCameraCount': 1, 'members': [], 'myMemberId': 'me01'},
+      }),
+    );
+
+    expect(container.read(recordControllerProvider).myMemberId, 'me01');
+  });
+
+  test('being removed by the host leaves the room with the kickedByHost error', () {
+    final container = ProviderContainer(
+      overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(recordControllerProvider.notifier);
+    controller.receive(
+      jsonEncode({
+        'type': 'roomStatus',
+        'data': {
+          'roomId': 'R',
+          'expectedCameraCount': 1,
+          'members': [
+            {'id': 'me01', 'cameraIndex': 0},
+          ],
+          'myMemberId': 'me01',
+        },
+      }),
+    );
+
+    controller.receive(
+      jsonEncode({
+        'type': 'kicked',
+        'data': {'message': 'kickedByHost'},
+      }),
+    );
+
+    final state = container.read(recordControllerProvider);
+    expect(state.status, RecordStatus.idle);
+    expect(state.roomId, isNull);
+    expect(state.members, isEmpty);
+    expect(state.myMemberId, isNull);
+    expect(state.error, 'kickedByHost');
+  });
+
+  group('the host\'s not-ready notice', () {
+    const anchor = AnchorResult(
+      points: [
+        AnchorPoint(0.1, 0.2),
+        AnchorPoint(0.9, 0.2),
+        AnchorPoint(0.9, 0.8),
+        AnchorPoint(0.1, 0.8),
+      ],
+      leftToMidDistanceM: 10,
+      midToRightDistanceM: 10,
+      runwayWidthM: 1.22,
+    );
+    final notice = jsonEncode({'type': 'notifyNotReady', 'data': {}});
+    final revoked = jsonEncode({'type': 'controlRevoked', 'data': {}});
+
+    int ticksAfterNotice({
+      required bool camera,
+      required bool landscape,
+      required bool anchored,
+      bool host = false,
+    }) {
+      final container = ProviderContainer(
+        overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(recordControllerProvider.notifier);
+      if (camera) controller.toggleMasterRecording(true, 0); // gives this device a camera position
+      if (!host) controller.receive(revoked); // makes this device a non-host member
+      controller.updatePhysicallyReady(landscape);
+      if (anchored) controller.setAnchor(anchor);
+
+      controller.receive(notice);
+      return container.read(recordControllerProvider).notReadyAlertTick;
+    }
+
+    test('prompts a camera that is not landscape', () {
+      expect(ticksAfterNotice(camera: true, landscape: false, anchored: true), 1);
+    });
+
+    test('prompts a camera without an anchor', () {
+      expect(ticksAfterNotice(camera: true, landscape: true, anchored: false), 1);
+    });
+
+    test('leaves a ready camera alone', () {
+      expect(ticksAfterNotice(camera: true, landscape: true, anchored: true), 0);
+    });
+
+    test('leaves a device without a camera position alone', () {
+      expect(ticksAfterNotice(camera: false, landscape: false, anchored: false), 0);
+    });
+
+    test('leaves the host alone, which sent it', () {
+      expect(ticksAfterNotice(camera: true, landscape: false, anchored: false, host: true), 0);
+    });
+  });
 }
