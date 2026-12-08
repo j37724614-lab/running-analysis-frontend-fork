@@ -410,6 +410,7 @@
 | 斷線自動接回第二段：連回來補上錯過的停止、房主斷線時按的停止會補送、補送「全部上傳完成」（3 分鐘內）、中途加入的手機這一趟不錄（藍灰橫條）、少相機的那一趟提醒房主不會自動分析且大家直接回到可錄狀態、伺服器重開後房主用原房號重建、App 閃退後房主 1 小時內回原房間（只限 App）（12/8 上線） | `record/record_controller.dart`、`record/last_host_room_store.dart`、`record/widget/sitting_out_banner.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 | 房主看各相機畫面（每 10 秒截預覽、附水平儀角度）、相機被撞歪或移動 5° 以上通知房主（12/8 上線，取自 fitness 12/8 版） | `record/widget/camera_preview_grid.dart`、`record/camera_snapshot/`、`record/level/level_shift_monitor.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 | 手機剩餘空間提醒（錄影手機每分鐘回報剩餘空間，低於 2 GB 橘字、低於 500 MB 紅字並提醒房主和那台手機；只有 App 會回報，網頁版不回報；12/8 上線，取自 fitness 12/8 版） | `record/storage/`、`record/record_controller.dart`、`record/record_page.dart`、`ios/Runner/AppDelegate.swift`、`android/.../MainActivity.kt`、後端 `routes/record.py` |
+| 房主離開 10 分鐘自動停錄（錄影中房主不在滿 10 分鐘，伺服器每 15 秒檢查並代為送出同步停止，附原因 masterLost；相機和回來的房主會看到提醒；舊版 App 也會停，只是沒有提醒文字；12/8 上線，取自 fitness 12/8 版） | `record/record_controller.dart`、`record/record_page.dart`、後端 `routes/record.py`、`main.py` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
