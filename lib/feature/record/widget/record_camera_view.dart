@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +21,8 @@ import 'package:toastification/toastification.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:frontend/feature/record/camera_snapshot/camera_snapshot.dart';
 import 'package:frontend/feature/record/camera_specs/camera_track.dart';
+import 'package:frontend/feature/record/lens/back_lens_ids.dart';
+import 'package:frontend/feature/record/lens/lens_zoom.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_model.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
@@ -57,8 +58,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   bool _isReconfiguringCamera = false;
 
   List<CameraDescription> _allBackCameras = [];
-  int _currentBackCameraIndex = 0;
+  BackLenses _lenses = const BackLenses(main: 0);
+  bool _onUltraWide = false;
 
+  // the zoom as the built-in Camera numbers it (see LensZoom); kept in the room's state
   double _minZoom = 1.0;
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
@@ -134,22 +137,19 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           .where((camera) => camera.lensDirection == CameraLensDirection.back)
           .toList();
 
-      // 優先選擇邏輯鏡頭 (通常包含 Triple 或 Dual 字樣)，這種鏡頭支援更多縮放範圍 (0.5x - 10x)
-      // 若是第一次初始化，才執行自動選擇邏輯
-      if (_allBackCameras.isNotEmpty && _controller == null) {
-        int bestIndex = 0;
-        for (var i = 0; i < _allBackCameras.length; i++) {
-          final name = _allBackCameras[i].name.toLowerCase();
-          if (name.contains('triple') || name.contains('dual')) {
-            bestIndex = i;
-            break;
-          }
-        }
-        _currentBackCameraIndex = bestIndex;
-      }
+      // 主鏡頭（1x）和超廣角（0.5x）：iOS 直接告訴我們，其他平台看鏡頭名稱
+      final ids = await readBackLensIds();
+      _lenses = BackLenses.pick(
+        [for (final camera in _allBackCameras) camera.name],
+        mainId: ids.main,
+        ultraWideId: ids.ultraWide,
+      );
+      // 房間裡記住的倍率決定開哪顆鏡頭：換 FPS、重開相機後仍是設定錨點時的鏡頭和倍率
+      _currentZoom = ref.read(recordControllerProvider).cameraZoom;
+      _onUltraWide = LensZoom.usesUltraWide(_currentZoom, hasUltraWide: _lenses.ultraWide != null);
 
       final selectedCamera = _allBackCameras.isNotEmpty
-          ? _allBackCameras[_currentBackCameraIndex]
+          ? _allBackCameras[_onUltraWide ? _lenses.ultraWide! : _lenses.main]
           : cameras.first;
 
       _controller = CameraController(
@@ -162,27 +162,28 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
       await _controller!.initialize();
 
-      // 取得縮放範圍並更新狀態
+      // 縮放範圍：有超廣角時 0.5x–2x，沒有時 1x–2x（照內建相機的倍率）
+      var canZoom = false;
       try {
-        _minZoom = await _controller!.getMinZoomLevel();
-        _maxZoom = min(await _controller!.getMaxZoomLevel(), 10.0);
-
-        // 嘗試設定目標倍率，如果是第一次切換，盡量接近 0.5 或之前的值
-        if (_currentZoom < _minZoom) _currentZoom = _minZoom;
-        if (_currentZoom > _maxZoom) _currentZoom = _maxZoom;
-
-        if (_maxZoom > _minZoom) {
-          await _applyZoom(_currentZoom);
-        }
+        final hardwareMax = await _controller!.getMaxZoomLevel();
+        canZoom = hardwareMax > await _controller!.getMinZoomLevel();
+        final range = LensZoom.range(
+          hasUltraWide: _lenses.ultraWide != null,
+          // on the ultra-wide the main lens's reach is not known here; every main lens does 2x
+          mainMax: _onUltraWide ? LensZoom.maxZoom : hardwareMax,
+        );
+        _minZoom = range.min;
+        _maxZoom = range.max;
+        _currentZoom = _currentZoom.clamp(_minZoom, _maxZoom).toDouble();
+        if (canZoom) await _applyZoom(_currentZoom);
       } catch (e) {
         if (kDebugMode) print('此裝置不支援縮放功能: $e');
-        // 發生錯誤時保留預設值 (1.0)，並確保不中斷初始化程序
-        _minZoom = 1.0;
-        _maxZoom = 1.0;
-        _currentZoom = 1.0;
+        // 縮放失敗不中斷初始化：維持目前鏡頭，不能再調整
+        _minZoom = _currentZoom;
+        _maxZoom = _currentZoom;
       }
 
-      if (kIsWeb && _maxZoom <= _minZoom) {
+      if (kIsWeb && !canZoom) {
         // No zoom to apply, so ask the browser for the frame rate on its own.
         try {
           await applyCameraConstraints(fps: _captureFps);
@@ -218,12 +219,39 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   int get _captureFps => recordingCaptureFps(ref.read(recordControllerProvider));
 
-  /// On the web the zoom is sent together with the frame rate (see applyCameraConstraints).
+  /// Sets [zoom] (the built-in Camera's numbers) on the open lens. On the web the zoom is sent
+  /// together with the frame rate (see applyCameraConstraints).
   Future<void> _applyZoom(double zoom) async {
+    final camera = _controller!;
+    final hardwareZoom = LensZoom.hardwareZoom(
+      zoom,
+      onUltraWide: _onUltraWide,
+    ).clamp(await camera.getMinZoomLevel(), await camera.getMaxZoomLevel()).toDouble();
     if (kIsWeb) {
-      await applyCameraConstraints(fps: _captureFps, zoom: zoom);
+      await applyCameraConstraints(fps: _captureFps, zoom: hardwareZoom);
     } else {
-      await _controller!.setZoomLevel(zoom);
+      await camera.setZoomLevel(hardwareZoom);
+    }
+  }
+
+  /// Moves to [zoom] (a preset, or where the slider was let go), opening the other lens when the
+  /// zoom crosses 1x. The anchor does not fit the new frame any more.
+  Future<void> _setZoom(double zoom) async {
+    if (_controller == null || _isReconfiguringCamera) return;
+    final target = zoom.clamp(_minZoom, _maxZoom).toDouble();
+    final record = ref.read(recordControllerProvider.notifier);
+    record.invalidateCameraCalibration();
+    record.setCameraZoom(target);
+    setState(() => _currentZoom = target);
+    notifyListeners();
+    if (LensZoom.usesUltraWide(target, hasUltraWide: _lenses.ultraWide != null) != _onUltraWide) {
+      await _reopenCamera();
+      return;
+    }
+    try {
+      await _applyZoom(target);
+    } catch (e) {
+      if (kDebugMode) print('無法設定縮放倍率: $e');
     }
   }
 
@@ -239,22 +267,31 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     }
   }
 
-  Future<void> _switchLens() async {
-    if (_allBackCameras.length <= 1) return;
-
-    ref.read(recordControllerProvider.notifier).invalidateCameraCalibration();
-
-    setState(() {
-      _isInitialized = false;
-    });
-
-    _currentBackCameraIndex = (_currentBackCameraIndex + 1) % _allBackCameras.length;
-    await _controller?.dispose();
-    await _initializeCamera();
-    notifyListeners();
+  Widget _buildZoomPresetButton(double zoom) {
+    final isSelected = LensZoom.isPreset(_currentZoom, zoom);
+    return GestureDetector(
+      onTap: isSelected ? null : () => _setZoom(zoom),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          '${zoom.toStringAsFixed(1)}x',
+          style: TextStyle(
+            color: isSelected ? Colors.black : Colors.white,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
   }
 
-  Future<void> _reinitializeCameraForFps() async {
+  /// Opens the camera again (a new FPS, or the other lens), never while recording or uploading.
+  Future<void> _reopenCamera() async {
     if (_isReconfiguringCamera || !mounted) return;
     final status = ref.read(recordControllerProvider).status;
     if (status == RecordStatus.recording || status == RecordStatus.uploading) return;
@@ -266,12 +303,13 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     } finally {
       _isReconfiguringCamera = false;
     }
+    notifyListeners();
   }
 
   void _listenToRecordingFps() {
     ref.listen<int>(recordControllerProvider.select((state) => state.fps), (previous, next) {
       if (previous != null && previous != next) {
-        unawaited(_reinitializeCameraForFps());
+        unawaited(_reopenCamera());
       }
     });
   }
@@ -706,12 +744,20 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
                               _currentZoom = value;
                             });
                             notifyListeners();
+                            // live on the open lens; across 1x the other lens opens on letting go
+                            final sameLens =
+                                LensZoom.usesUltraWide(
+                                  value,
+                                  hasUltraWide: _lenses.ultraWide != null,
+                                ) ==
+                                _onUltraWide;
                             try {
-                              if (_controller != null) await _applyZoom(value);
+                              if (_controller != null && sameLens) await _applyZoom(value);
                             } catch (e) {
                               if (kDebugMode) print('無法設定縮放倍率: $e');
                             }
                           },
+                          onChangeEnd: _setZoom,
                         ),
                       ),
                     ),
@@ -731,35 +777,31 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
               ],
             ),
           ),
-        // 底部更換鏡頭按鈕（錨點模式時隱藏）
+        // 底部倍率按鈕（照內建相機：0.5x 超廣角、1.0x 主鏡頭、2.0x 主鏡頭放大；錨點模式時隱藏）
         if (!isAnchorMode &&
             state.status != RecordStatus.recording &&
             state.status != RecordStatus.uploading &&
-            _allBackCameras.length > 1)
+            _maxZoom > _minZoom)
           Positioned(
             bottom: 24,
             left: 0,
             right: 0,
             child: Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: Colors.black54,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                child: GestureDetector(
-                  onTap: _switchLens,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        context.l10n.switchLens,
-                        style: const TextStyle(color: Colors.white, fontSize: 16),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.flip_camera_ios, color: Colors.white, size: 16),
-                    ],
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final preset in LensZoom.presets(
+                      hasUltraWide: _lenses.ultraWide != null,
+                      maxZoom: _maxZoom,
+                    ))
+                      _buildZoomPresetButton(preset),
+                  ],
                 ),
               ),
             ),

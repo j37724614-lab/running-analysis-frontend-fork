@@ -25,6 +25,9 @@ class RecordState {
   final String? runnerId;
   final String? runnerName; // For "Add New Runner" case
   final int fps;
+  // this camera's zoom as the built-in Camera numbers it (0.5 = ultra-wide); kept while in the
+  // room so the lens and zoom stay those the anchor was set on
+  final double cameraZoom;
   final String note;
   final bool isLongJump;
   final AnalysisMode analysisMode;
@@ -82,6 +85,7 @@ class RecordState {
     this.runnerId,
     this.runnerName,
     this.fps = 60,
+    this.cameraZoom = 1.0,
     this.note = '',
     this.isLongJump = false,
     this.analysisMode = AnalysisMode.server,
@@ -132,6 +136,7 @@ class RecordState {
     String? runnerId,
     String? runnerName,
     int? fps,
+    double? cameraZoom,
     String? note,
     bool? isLongJump,
     AnalysisMode? analysisMode,
@@ -182,6 +187,7 @@ class RecordState {
       runnerId: runnerId ?? this.runnerId,
       runnerName: runnerName ?? this.runnerName,
       fps: fps ?? this.fps,
+      cameraZoom: cameraZoom ?? this.cameraZoom,
       note: note ?? this.note,
       isLongJump: isLongJump ?? this.isLongJump,
       analysisMode: analysisMode ?? this.analysisMode,

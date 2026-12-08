@@ -823,6 +823,11 @@ class RecordController extends StateNotifier<RecordState> {
     state = state.copyWith(isLongJump: isLongJump);
   }
 
+  /// Remembers this camera's zoom (see [RecordState.cameraZoom]).
+  void setCameraZoom(double zoom) {
+    state = state.copyWith(cameraZoom: zoom);
+  }
+
   void invalidateCameraCalibration() {
     if (state.anchorResult == null) return;
     setAnchor(null);

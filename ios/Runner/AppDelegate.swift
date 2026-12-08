@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -13,6 +14,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: self)
     registerStorageSpaceChannel()
     registerScreenAwakeChannel()
+    registerCameraLensesChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -20,6 +22,32 @@ import UIKit
   override func applicationDidBecomeActive(_ application: UIApplication) {
     super.applicationDidBecomeActive(application)
     application.isIdleTimerDisabled = keepScreenOn
+  }
+
+  /// Which back camera is the main lens (1x) and which the ultra-wide (0.5x), by the same ids the
+  /// camera plugin names them with (lib/feature/record/lens/back_lens_ids.dart).
+  private func registerCameraLensesChannel() {
+    guard let registrar = registrar(forPlugin: "CameraLensesChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: "running_analysis/camera_lenses",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "backLensIds" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      var ids: [String: Any] = [
+        "main": AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)?
+          .uniqueID ?? NSNull()
+      ]
+      if #available(iOS 13.0, *) {
+        ids["ultraWide"] =
+          AVCaptureDevice.default(.builtInUltraWideCamera, for: .video, position: .back)?.uniqueID
+          ?? NSNull()
+      }
+      result(ids)
+    }
   }
 
   /// Keeps the screen from locking while the record page is open: a locked phone turns its camera
