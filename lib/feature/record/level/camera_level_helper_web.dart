@@ -1,8 +1,10 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:async';
-import 'dart:html' as html;
-import 'dart:js_util' as js_util;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math';
+
+import 'package:web/web.dart' as web;
+
 import 'camera_level_model.dart';
 
 class CameraLevelHelper {
@@ -26,26 +28,18 @@ class CameraLevelHelper {
     return _controller!.stream;
   }
 
+  /// iOS Safari 13+ 要使用者手勢觸發 requestPermission() 才會送出方向／動作事件；
+  /// 其他瀏覽器沒有這個方法，直接視為已允許。
   Future<bool> requestPermission() async {
     try {
-      final dynamic deviceOrientationEvent =
-          js_util.getProperty(html.window, 'DeviceOrientationEvent');
-      if (deviceOrientationEvent != null &&
-          js_util.hasProperty(deviceOrientationEvent, 'requestPermission')) {
-        final result = await js_util.promiseToFuture<dynamic>(
-          js_util.callMethod(deviceOrientationEvent, 'requestPermission', []),
-        );
-        return result == 'granted';
-      }
-
-      final dynamic deviceMotionEvent =
-          js_util.getProperty(html.window, 'DeviceMotionEvent');
-      if (deviceMotionEvent != null &&
-          js_util.hasProperty(deviceMotionEvent, 'requestPermission')) {
-        final result = await js_util.promiseToFuture<dynamic>(
-          js_util.callMethod(deviceMotionEvent, 'requestPermission', []),
-        );
-        return result == 'granted';
+      for (final name in const ['DeviceOrientationEvent', 'DeviceMotionEvent']) {
+        final ctor = web.window.getProperty<JSObject?>(name.toJS);
+        if (ctor != null && ctor.has('requestPermission')) {
+          final result = await ctor
+              .callMethod<JSPromise<JSString>>('requestPermission'.toJS)
+              .toDart;
+          return result.toDart == 'granted';
+        }
       }
     } catch (_) {}
     return true;
@@ -54,12 +48,9 @@ class CameraLevelHelper {
   void _startListening() {
     // 優先監聽加速度計（包含重力向量）
     try {
-      _motionSub = html.window.onDeviceMotion.listen((event) {
+      _motionSub = web.EventStreamProviders.deviceMotionEvent.forTarget(web.window).listen((event) {
         final accel = event.accelerationIncludingGravity;
-        if (accel != null &&
-            accel.x != null &&
-            accel.y != null &&
-            accel.z != null) {
+        if (accel != null && accel.x != null && accel.y != null && accel.z != null) {
           final ax = accel.x!.toDouble();
           final ay = accel.y!.toDouble();
           final az = accel.z!.toDouble();
@@ -76,13 +67,15 @@ class CameraLevelHelper {
 
     // 備援監聽方向角 (Euler angles)
     try {
-      _orientationSub = html.window.onDeviceOrientation.listen((event) {
-        if (_hasReceivedEvent) return;
-        if (event.beta != null && event.gamma != null) {
-          _hasReceivedEvent = true;
-          _processOrientation(event.beta!.toDouble(), event.gamma!.toDouble());
-        }
-      });
+      _orientationSub = web.EventStreamProviders.deviceOrientationEvent
+          .forTarget(web.window)
+          .listen((event) {
+            if (_hasReceivedEvent) return;
+            if (event.beta != null && event.gamma != null) {
+              _hasReceivedEvent = true;
+              _processOrientation(event.beta!.toDouble(), event.gamma!.toDouble());
+            }
+          });
     } catch (_) {}
 
     // 延遲檢測是否有讀取到硬體感測器
@@ -146,12 +139,9 @@ class CameraLevelHelper {
 
     final isLevel = _smoothRoll.abs() <= 0.8;
 
-    _controller?.add(CameraLevelData(
-      roll: _smoothRoll,
-      pitch: _smoothPitch,
-      isLevel: isLevel,
-      isAvailable: true,
-    ));
+    _controller?.add(
+      CameraLevelData(roll: _smoothRoll, pitch: _smoothPitch, isLevel: isLevel, isAvailable: true),
+    );
   }
 
   void _stopListening() {

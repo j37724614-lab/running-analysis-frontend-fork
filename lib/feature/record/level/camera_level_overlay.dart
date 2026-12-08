@@ -86,16 +86,14 @@ class CameraLevelOverlay extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Container(
-                          width: 1,
-                          height: 10,
-                          color: Colors.white30,
-                        ),
+                        Container(width: 1, height: 10, color: Colors.white30),
                         const SizedBox(width: 6),
                         Text(
                           '${context.l10n.levelPitch} ${data.pitch > 0 ? "+" : ""}${data.pitch.toStringAsFixed(1)}°',
                           style: TextStyle(
-                            color: data.pitch.abs() <= 2.0 ? const Color(0xFF00E676) : Colors.white70,
+                            color: data.pitch.abs() <= 2.0
+                                ? const Color(0xFF00E676)
+                                : Colors.white70,
                             fontSize: 11,
                           ),
                         ),
@@ -180,10 +178,26 @@ class _CameraLevelPainter extends CustomPainter {
 
     canvas.drawCircle(center, 12, reticlePaint);
     // 十字刻度
-    canvas.drawLine(Offset(center.dx, center.dy - 6), Offset(center.dx, center.dy - 2), reticlePaint);
-    canvas.drawLine(Offset(center.dx, center.dy + 2), Offset(center.dx, center.dy + 6), reticlePaint);
-    canvas.drawLine(Offset(center.dx - 6, center.dy), Offset(center.dx - 2, center.dy), reticlePaint);
-    canvas.drawLine(Offset(center.dx + 2, center.dy), Offset(center.dx + 6, center.dy), reticlePaint);
+    canvas.drawLine(
+      Offset(center.dx, center.dy - 6),
+      Offset(center.dx, center.dy - 2),
+      reticlePaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy + 2),
+      Offset(center.dx, center.dy + 6),
+      reticlePaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx - 6, center.dy),
+      Offset(center.dx - 2, center.dy),
+      reticlePaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx + 2, center.dy),
+      Offset(center.dx + 6, center.dy),
+      reticlePaint,
+    );
 
     // 3. 繪製旋轉動態水平儀橫線 (依據 roll 角度旋轉)
     canvas.save();
