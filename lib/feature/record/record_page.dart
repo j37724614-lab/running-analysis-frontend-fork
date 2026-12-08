@@ -15,6 +15,7 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/storage/storage_level.dart';
 import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
@@ -201,6 +202,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
     });
 
+    // A camera is running short of space: a take may not fit any more.
+    ref.listen(recordControllerProvider.select((s) => s.storageAlert), (prev, next) {
+      if (next == null || identical(next, prev)) return;
+      _showStorageWarning('相機 ${next.cameraIndex + 1} 空間不足', next.freeBytes);
+    });
+    ref.listen(recordControllerProvider.select((s) => s.myFreeStorageBytes), (prev, next) {
+      if (next == null || StorageLevel.of(next) == StorageLevel.enough) return;
+      if (prev != null && StorageLevel.of(prev) == StorageLevel.of(next)) return;
+      _showStorageWarning('這台手機空間不足', next);
+    });
+
     // A camera was knocked or moved: its framing and anchors may no longer fit.
     ref.listen(recordControllerProvider.select((s) => s.levelAlert), (prev, next) {
       if (next == null || identical(next, prev)) return;
@@ -305,6 +317,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         const SittingOutBanner(),
         Expanded(child: body),
       ],
+    );
+  }
+
+  void _showStorageWarning(String title, int freeBytes) {
+    final critical = StorageLevel.of(freeBytes) == StorageLevel.critical;
+    toastification.show(
+      context: context,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      description: Text(
+        '只剩 ${formatStorage(freeBytes)}，'
+        '${critical ? '下一趟可能錄不完' : '錄久了可能會不夠'}，請刪掉不需要的照片或影片。',
+      ),
+      type: critical ? ToastificationType.error : ToastificationType.warning,
+      style: ToastificationStyle.minimal,
+      alignment: Alignment.bottomCenter,
+      autoCloseDuration: const Duration(seconds: 8),
     );
   }
 
@@ -943,6 +971,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                                 ? state.fps
                                                 : null,
                                           ),
+                                        if (hasCamera && member.freeStorageBytes != null)
+                                          FreeStorageLine(freeBytes: member.freeStorageBytes!),
                                         if (member.pendingUploadCount > 0)
                                           _buildPendingUploadBadge(
                                             member.pendingUploadCount,

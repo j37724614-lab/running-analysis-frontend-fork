@@ -22,6 +22,7 @@ class RecordMember {
   final int pendingUploadCount;
   final bool isUploading;
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
+  final int? freeStorageBytes; // space left on this device; null when unknown
 
   RecordMember({
     required this.id,
@@ -31,6 +32,7 @@ class RecordMember {
     this.pendingUploadCount = 0,
     this.isUploading = false,
     this.cameraSpecs,
+    this.freeStorageBytes,
   });
 
   factory RecordMember.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@ class RecordMember {
       cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
           ? CameraSpecs.fromJson(json['cameraSpecs'])
           : null,
+      freeStorageBytes: json['freeStorageBytes'] as int?,
     );
   }
 }
@@ -77,6 +80,7 @@ enum RecordMessageType {
   ping,
   pong,
   levelAlert,
+  updateStorage,
 }
 
 class RecordMessage {

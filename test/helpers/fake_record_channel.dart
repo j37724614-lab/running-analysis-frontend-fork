@@ -82,6 +82,8 @@ class RecordHarness {
   final List<FakeRecordChannel> channels = [];
   // When set, every new connection is dropped right away (the server cannot be reached).
   bool refuseConnections = false;
+  // What this phone reads as its free storage (null: unknown).
+  int? freeStorageBytes;
   late final ProviderContainer container;
 
   RecordHarness() {
@@ -91,6 +93,7 @@ class RecordHarness {
         recordControllerProvider.overrideWith(
           (ref) => RecordController(
             ref,
+            readFreeStorage: () async => freeStorageBytes,
             connectChannel: (_) {
               final channel = FakeRecordChannel();
               channels.add(channel);

@@ -61,6 +61,10 @@ class RecordState {
   final Map<int, CameraPreviewFrame> cameraPreviews;
   final Map<int, double> cameraLevelShifts;
   final CameraLevelAlert? levelAlert;
+  // Camera: the space left on this phone (null when unknown). Host: the latest camera that ran
+  // short of space.
+  final int? myFreeStorageBytes;
+  final CameraStorageAlert? storageAlert;
 
   RecordState({
     this.role = RecordRole.none,
@@ -101,6 +105,8 @@ class RecordState {
     this.cameraPreviews = const {},
     this.cameraLevelShifts = const {},
     this.levelAlert,
+    this.myFreeStorageBytes,
+    this.storageAlert,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -155,6 +161,8 @@ class RecordState {
     Map<int, CameraPreviewFrame>? cameraPreviews,
     Map<int, double>? cameraLevelShifts,
     CameraLevelAlert? levelAlert,
+    int? myFreeStorageBytes,
+    CameraStorageAlert? storageAlert,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -199,6 +207,8 @@ class RecordState {
       cameraPreviews: cameraPreviews ?? this.cameraPreviews,
       cameraLevelShifts: cameraLevelShifts ?? this.cameraLevelShifts,
       levelAlert: levelAlert ?? this.levelAlert,
+      myFreeStorageBytes: myFreeStorageBytes ?? this.myFreeStorageBytes,
+      storageAlert: storageAlert ?? this.storageAlert,
     );
   }
 }
@@ -225,4 +235,12 @@ class CameraLevelAlert {
   final int? cameraIndex;
   final double? driftDegrees;
   final bool isRecording;
+}
+
+/// A camera ran short of space ([freeBytes] left).
+class CameraStorageAlert {
+  const CameraStorageAlert({required this.cameraIndex, required this.freeBytes});
+
+  final int cameraIndex;
+  final int freeBytes;
 }
