@@ -52,6 +52,8 @@ class RecordState {
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
   final int fpsChangedNoticeTick; // bumped when the host changed the FPS this camera follows
   final bool isReconnecting; // the connection dropped; rejoining the room automatically
+  // Joined or came back during a take: follows the room's recording but records nothing.
+  final bool sittingOutTake;
 
   RecordState({
     this.role = RecordRole.none,
@@ -88,6 +90,7 @@ class RecordState {
     this.cameraSpecs,
     this.fpsChangedNoticeTick = 0,
     this.isReconnecting = false,
+    this.sittingOutTake = false,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -138,6 +141,7 @@ class RecordState {
     CameraSpecs? cameraSpecs,
     int? fpsChangedNoticeTick,
     bool? isReconnecting,
+    bool? sittingOutTake,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -178,6 +182,7 @@ class RecordState {
       cameraSpecs: cameraSpecs ?? this.cameraSpecs,
       fpsChangedNoticeTick: fpsChangedNoticeTick ?? this.fpsChangedNoticeTick,
       isReconnecting: isReconnecting ?? this.isReconnecting,
+      sittingOutTake: sittingOutTake ?? this.sittingOutTake,
     );
   }
 }

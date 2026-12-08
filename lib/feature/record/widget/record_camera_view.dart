@@ -25,6 +25,7 @@ import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
+import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
 import 'package:frontend/feature/record/widget/upload_queue_badge.dart';
 
 class RecordCameraView extends ConsumerStatefulWidget {
@@ -273,6 +274,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   void _listenToRecordingStatus() {
     ref.listen(recordControllerProvider.select((s) => s.status), (prev, next) async {
       if (next == RecordStatus.recording) {
+        // joined during the take: this camera has no part in it
+        if (ref.read(recordControllerProvider).sittingOutTake) return;
         if (mounted) {
           setState(() {
             _recordedFile = null;
@@ -606,7 +609,16 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             ],
           ),
         ),
-        if (isFullscreen) const Positioned(top: 0, left: 0, right: 0, child: ReconnectingBanner()),
+        if (isFullscreen)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [ReconnectingBanner(), SittingOutBanner()],
+            ),
+          ),
         // 縮放控制拉桿（錨點模式時隱藏）
         if (!isAnchorMode &&
             state.status != RecordStatus.recording &&

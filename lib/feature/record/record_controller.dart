@@ -11,6 +11,7 @@ import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/analysis/uuid_v4.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
+import 'package:frontend/feature/record/last_host_room_store.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -52,8 +53,9 @@ class RecordController extends StateNotifier<RecordState> {
 
   // A dropped connection does not throw the phone out of the room: it rejoins by itself.
   // Random per app launch: the server recognises a phone that comes back on a new connection and
-  // replaces its old entry. Per launch rather than stored, so two browser tabs are two phones.
-  static final String _deviceId = _newDeviceId();
+  // replaces its old entry. Per launch rather than stored, so two browser tabs are two phones; a
+  // host going back to its room after the App closed takes the one it had there.
+  String _deviceId = _newDeviceId();
   static const Duration _heartbeatInterval = Duration(seconds: 2);
   // Nothing heard for ~6 s: e.g. walked out of Wi-Fi, which the socket itself does not report.
   static const int _silentHeartbeatsBeforeDrop = 3;
@@ -64,6 +66,10 @@ class RecordController extends StateNotifier<RecordState> {
   Timer? _rejoinTimer;
   int _rejoinAttempts = 0;
   Duration _rejoinWaited = Duration.zero;
+  // The take this host last pressed stop for: sent again after a rejoin if it is still running.
+  String? _stopPendingFor;
+  // This host's room settings while it opens its room again (the new room has the defaults).
+  ({bool slowNetworkMode, bool pauseAutoUpload})? _recreatedRoomSettings;
 
   static String _newDeviceId() {
     final random = Random.secure();
@@ -127,6 +133,7 @@ class RecordController extends StateNotifier<RecordState> {
 
     switch (msg.type) {
       case RecordMessageType.roomStatus:
+        final wasReconnecting = state.isReconnecting;
         final roomId = msg.data['roomId'];
         final membersJson = msg.data['members'] as List;
         final members = membersJson.map((e) => RecordMember.fromJson(e)).toList();
@@ -153,6 +160,7 @@ class RecordController extends StateNotifier<RecordState> {
           myMemberId: msg.data['myMemberId'],
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
+        _followRoomRecording(msg.data, joined: justConnected || wasReconnecting);
         if (state.isReconnecting) _onRejoined();
         if (justConnected) _sendCameraSpecs();
         if (justConnected) {
@@ -170,6 +178,7 @@ class RecordController extends StateNotifier<RecordState> {
           }
         }
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
+        if (state.role == RecordRole.master) _rememberHostRoom();
         break;
       case RecordMessageType.startRecording:
         _scheduledStartTime = parseServerTime(msg.data['scheduledStartTime']);
@@ -192,24 +201,7 @@ class RecordController extends StateNotifier<RecordState> {
         );
         break;
       case RecordMessageType.stopRecording:
-        _scheduledStopTime = parseServerTime(msg.data['scheduledStopTime']);
-        _startClockSync(); // fresh estimate for the next recording
-        final slowNetworkMode = msg.data['slowNetworkMode'] ?? state.slowNetworkMode;
-        state = state.copyWith(
-          slowNetworkMode: slowNetworkMode,
-          pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
-          stoppedRecording: _snapshotOfRecording(),
-        );
-        if (slowNetworkMode && state.analysisMode == AnalysisMode.server) {
-          // The camera view stops recording and queues the video; the room is free right away.
-          state = state.copyWith(
-            status: RecordStatus.ready,
-            isAllUploaded: false,
-            queuedStopCount: state.queuedStopCount + 1,
-          );
-        } else {
-          state = state.copyWith(status: RecordStatus.uploading, isAllUploaded: false);
-        }
+        _applyStop(msg.data);
         break;
       case RecordMessageType.triggerQueueUpload:
         state = state.copyWith(pauseAutoUpload: false);
@@ -231,6 +223,7 @@ class RecordController extends StateNotifier<RecordState> {
         state = state.copyWith(role: RecordRole.master, isWaitingForControlApproval: false);
         break;
       case RecordMessageType.controlRevoked:
+        unawaited(LastHostRoomStore.clear());
         state = state.copyWith(role: RecordRole.slave, isRecordingEnabled: false);
         break;
       case RecordMessageType.controlRejected:
@@ -254,6 +247,10 @@ class RecordController extends StateNotifier<RecordState> {
         state = state.copyWith(error: msg.data['message'] ?? 'kickedByHost');
         break;
       case RecordMessageType.error:
+        if (state.isReconnecting && msg.data['code'] == 'roomNotFound') {
+          _onRoomGone();
+          break;
+        }
         state = state.copyWith(
           status: RecordStatus.idle,
           isReconnecting: false,
@@ -265,6 +262,109 @@ class RecordController extends StateNotifier<RecordState> {
       default:
         break;
     }
+  }
+
+  /// Ends this phone's part of a take with the room's stop: when to stop, how to upload, and which
+  /// cameras have no video in it.
+  void _applyStop(Map<String, dynamic> data) {
+    final missing = [
+      for (final index in data['missingCameraIndexes'] as List? ?? const []) (index as int) + 1,
+    ];
+    final missingNotice = state.role == RecordRole.master && missing.isNotEmpty
+        ? 'missingCameras:${missing.join(',')}'
+        : null;
+    if (state.sittingOutTake) {
+      state = state.copyWith(
+        status: RecordStatus.ready,
+        sittingOutTake: false,
+        error: missingNotice,
+      );
+      return;
+    }
+    _scheduledStopTime = parseServerTime(data['scheduledStopTime']);
+    _startClockSync(); // fresh estimate for the next recording
+    final slowNetworkMode = data['slowNetworkMode'] ?? state.slowNetworkMode;
+    // Without every camera's video the server does not analyse the take, so nobody waits for that
+    // either: the videos are kept and queued as in slow-network mode. Queued, the camera view stops
+    // recording and queues the video, and the room is free right away.
+    final queued =
+        (slowNetworkMode || missing.isNotEmpty) && state.analysisMode == AnalysisMode.server;
+    state = state.copyWith(
+      slowNetworkMode: slowNetworkMode,
+      pauseAutoUpload: data['pauseAutoUpload'] ?? state.pauseAutoUpload,
+      stoppedRecording: _snapshotOfRecording(),
+      status: queued ? RecordStatus.ready : RecordStatus.uploading,
+      isAllUploaded: false,
+      queuedStopCount: queued ? state.queuedStopCount + 1 : state.queuedStopCount,
+      error: missingNotice,
+    );
+  }
+
+  /// Catches up with the room on (re)joining it: a take that ended meanwhile is stopped (right
+  /// away when the server restarted and has no stop), a running take is sat out, and a stop this
+  /// host pressed while away is sent again.
+  void _followRoomRecording(Map<String, dynamic> data, {required bool joined}) {
+    if (!joined) return;
+    final roomRecording = data['recordingStatus'];
+    if (roomRecording == 'idle' && state.status == RecordStatus.recording) {
+      _applyStop(Map<String, dynamic>.from(data['lastStop'] as Map? ?? const {}));
+    } else if (roomRecording == 'recording') {
+      final session = (data['recording'] as Map?)?['recordingSessionId'];
+      if (state.status != RecordStatus.recording) {
+        state = state.copyWith(
+          status: RecordStatus.recording,
+          sittingOutTake: true,
+          recordingSessionId: session,
+        );
+      } else if (_stopPendingFor != null && _stopPendingFor == session) {
+        stopRecording();
+      }
+    }
+  }
+
+  /// The room is gone while rejoining it (the server restarted): the host opens it again under the
+  /// same number, and the cameras keep rejoining until it is back.
+  void _onRoomGone() {
+    if (state.role != RecordRole.master) {
+      _channel?.sink.close();
+      _rejoinAfterDrop();
+      return;
+    }
+    _recreatedRoomSettings = (
+      slowNetworkMode: state.slowNetworkMode,
+      pauseAutoUpload: state.pauseAutoUpload,
+    );
+    _send(_createRoomMessage(roomId: state.roomId));
+  }
+
+  void _rememberHostRoom() {
+    final roomId = state.roomId;
+    if (roomId == null) return;
+    unawaited(
+      LastHostRoomStore.save(
+        LastHostRoom(
+          roomId: roomId,
+          expectedCameraCount: state.expectedCameraCount,
+          deviceId: _deviceId,
+        ),
+      ),
+    );
+  }
+
+  /// The record page opened outside a room: a host whose App closed or crashed within the last
+  /// hour goes back to the room it was hosting. Not in a browser, where tabs share what is stored.
+  Future<void> resumeLastHostRoom() async {
+    if (kIsWeb || state.status != RecordStatus.idle) return;
+    final room = await LastHostRoomStore.load();
+    if (room == null || !mounted || state.status != RecordStatus.idle) return;
+    _deviceId = room.deviceId;
+    state = state.copyWith(
+      status: RecordStatus.ready,
+      role: RecordRole.master,
+      roomId: room.roomId,
+      expectedCameraCount: room.expectedCameraCount,
+    );
+    _rejoinAfterDrop();
   }
 
   void _onError(Object error, {WebSocketChannel? channel}) {
@@ -442,6 +542,7 @@ class RecordController extends StateNotifier<RecordState> {
           'cameraIndex': state.myCameraIndex,
           'isMaster': state.role == RecordRole.master,
           'deviceId': _deviceId,
+          'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
         },
       ),
     );
@@ -456,6 +557,22 @@ class RecordController extends StateNotifier<RecordState> {
       // a host gets its role back unless another phone took control meanwhile
       role: me == null ? state.role : (me.isMaster ? RecordRole.master : RecordRole.slave),
     );
+    // a room opened again starts with the server's defaults: give it this host's settings back
+    final recreated = _recreatedRoomSettings;
+    if (recreated != null) {
+      _recreatedRoomSettings = null;
+      if (recreated.slowNetworkMode) {
+        setSlowNetworkMode(slowNetworkMode: true, pauseAutoUpload: recreated.pauseAutoUpload);
+      }
+      if (state.myCameraIndex != null) {
+        _send(
+          RecordMessage(
+            type: RecordMessageType.joinRoom,
+            data: {'roomId': state.roomId, 'cameraIndex': state.myCameraIndex, 'isMaster': true},
+          ),
+        );
+      }
+    }
     _clock.reset();
     _startClockSync();
     _sendCameraSpecs();
@@ -467,6 +584,7 @@ class RecordController extends StateNotifier<RecordState> {
 
   void _giveUpRejoining() {
     _stopRejoining();
+    unawaited(LastHostRoomStore.clear());
     state = state.copyWith(
       status: RecordStatus.idle,
       isReconnecting: false,
@@ -492,18 +610,21 @@ class RecordController extends StateNotifier<RecordState> {
       clearMembers: true,
     );
     _connect();
-    final msg = RecordMessage(
-      type: RecordMessageType.createRoom,
-      data: {
-        'expectedCameraCount': expectedCameraCount,
-        'fps': state.fps,
-        // lets phones on the same account find this room in their list of open rooms
-        'token': _ref.read(authProvider).token,
-        'deviceId': _deviceId,
-      },
-    );
-    _send(msg);
+    _send(_createRoomMessage());
   }
+
+  /// [roomId]: the host's room number, when it opens its room again after a server restart.
+  RecordMessage _createRoomMessage({String? roomId}) => RecordMessage(
+    type: RecordMessageType.createRoom,
+    data: {
+      'expectedCameraCount': state.expectedCameraCount,
+      'fps': state.fps,
+      // lets phones on the same account find this room in their list of open rooms
+      'token': _ref.read(authProvider).token,
+      'deviceId': _deviceId,
+      if (roomId != null) 'roomId': roomId,
+    },
+  );
 
   void toggleMasterRecording(bool enabled, [int? index]) {
     state = state.copyWith(
@@ -646,6 +767,7 @@ class RecordController extends StateNotifier<RecordState> {
 
   void stopRecording() {
     if (state.role != RecordRole.master) return;
+    _stopPendingFor = state.recordingSessionId;
     final msg = RecordMessage(type: RecordMessageType.stopRecording, data: {});
     _send(msg);
   }
@@ -1010,6 +1132,7 @@ class RecordController extends StateNotifier<RecordState> {
     _stopRejoining();
     _heartbeatTimer?.cancel();
     _channel?.sink.close();
+    unawaited(LastHostRoomStore.clear());
     state = RecordState(uploadQueue: state.uploadQueue);
   }
 

@@ -70,6 +70,7 @@ void main() {
         'cameraIndex': 1,
         'isMaster': false,
         'deviceId': deviceId,
+        'isRecording': false,
       });
 
       h.roomStatus(myId: 'cam-again');

@@ -16,6 +16,7 @@ import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
+import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
 import 'package:frontend/feature/record/widget/camera_specs_line.dart';
 import 'package:frontend/feature/record/widget/my_rooms_section.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
@@ -68,6 +69,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           final cameraIdx = widget.initialCameraIndex ?? _selectedCameraIndex;
           ref.read(recordControllerProvider.notifier).joinRoom(widget.initialRoomId!, cameraIdx);
         }
+      });
+    } else {
+      // a host whose App closed while it hosted a room goes back to it
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(ref.read(recordControllerProvider.notifier).resumeLastHostRoom());
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -163,11 +169,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       if (next != null && next != prev) {
         final isInvalidCamPos = next.startsWith('invalidCameraPosition:');
         final isKicked = next == 'kickedByHost';
+        final isMissingCameras = next.startsWith('missingCameras:');
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
         } else if (isKicked) {
           errorMsg = l10n.kickedByHost;
+        } else if (isMissingCameras) {
+          errorMsg = '這一趟相機 ${next.split(':').last} 沒有影片，不會自動分析';
         } else if (isInvalidCamPos) {
           final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
           errorMsg = l10n.invalidCameraPosition(count);
@@ -177,11 +186,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         toastification.show(
           context: context,
           title: Text(
-            isKicked ? 'Warning' : 'Error',
+            isKicked || isMissingCameras ? 'Warning' : 'Error',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           description: Text(errorMsg),
-          type: isKicked ? ToastificationType.warning : ToastificationType.error,
+          type: isKicked || isMissingCameras
+              ? ToastificationType.warning
+              : ToastificationType.error,
           style: ToastificationStyle.minimal,
           alignment: Alignment.bottomCenter,
           autoCloseDuration: const Duration(seconds: 4),
@@ -271,6 +282,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     return Column(
       children: [
         const ReconnectingBanner(),
+        const SittingOutBanner(),
         Expanded(child: body),
       ],
     );

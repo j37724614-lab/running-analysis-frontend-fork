@@ -108,7 +108,11 @@ class RecordHarness {
   RecordState get state => container.read(recordControllerProvider);
   FakeRecordChannel get channel => channels.last;
 
-  void roomStatus({String myId = 'cam', bool iAmMaster = false}) {
+  void roomStatus({
+    String myId = 'cam',
+    bool iAmMaster = false,
+    Map<String, dynamic> extra = const {},
+  }) {
     channel.fromServer('roomStatus', {
       'roomId': '123',
       'expectedCameraCount': 2,
@@ -117,7 +121,16 @@ class RecordHarness {
         {'id': 'host', 'cameraIndex': null, 'isMaster': !iAmMaster, 'isReady': true},
         {'id': myId, 'cameraIndex': 1, 'isMaster': iAmMaster, 'isReady': false},
       ],
+      ...extra,
     });
+  }
+
+  /// Opens room 123 as its host and lets the server confirm it.
+  void hostRoom(FakeAsync async) {
+    controller.createRoom(2);
+    async.flushMicrotasks();
+    roomStatus(myId: 'host-1', iAmMaster: true);
+    async.flushMicrotasks();
   }
 
   /// Joins room 123 as camera 2 and lets the server confirm it.
