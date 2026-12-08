@@ -12,3 +12,6 @@ Future<CameraSpecs?> readCameraSpecs(CameraController controller) async {
     fps: controller.mediaSettings.fps,
   );
 }
+
+/// Only the web needs this: the app's camera plugin applies the frame rate and zoom itself.
+Future<bool> applyCameraConstraints({required int fps, double? zoom}) async => false;

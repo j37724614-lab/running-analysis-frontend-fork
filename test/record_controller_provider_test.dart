@@ -319,4 +319,52 @@ void main() {
 
     expect(container.read(recordControllerProvider).cameraSpecs!.fps, 30);
   });
+
+  group('the room FPS', () {
+    String roomStatus(int fps) => jsonEncode({
+      'type': 'roomStatus',
+      'data': {'roomId': 'R', 'expectedCameraCount': 1, 'members': [], 'fps': fps},
+    });
+
+    test('a camera follows the host FPS and redoes its anchor', () {
+      final container = ProviderContainer(
+        overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(recordControllerProvider.notifier);
+      controller.receive(jsonEncode({'type': 'controlRevoked', 'data': {}}));
+      controller.setAnchor(
+        const AnchorResult(
+          points: [
+            AnchorPoint(0.1, 0.2),
+            AnchorPoint(0.9, 0.2),
+            AnchorPoint(0.9, 0.8),
+            AnchorPoint(0.1, 0.8),
+          ],
+          leftToMidDistanceM: 10,
+          midToRightDistanceM: 10,
+          runwayWidthM: 1.22,
+        ),
+      );
+
+      controller.receive(roomStatus(30));
+
+      final state = container.read(recordControllerProvider);
+      expect(state.fps, 30);
+      expect(state.anchorResult, isNull);
+    });
+
+    test('the host keeps its own FPS', () {
+      final container = ProviderContainer(
+        overrides: [authProvider.overrideWith(_TestAuthNotifier.new)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(recordControllerProvider.notifier);
+      controller.receive(jsonEncode({'type': 'controlGranted', 'data': {}}));
+
+      controller.receive(roomStatus(30));
+
+      expect(container.read(recordControllerProvider).fps, 60);
+    });
+  });
 }

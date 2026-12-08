@@ -19,7 +19,7 @@ import 'package:frontend/utils/locale_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:frontend/feature/record/camera_specs/camera_specs_reader.dart';
+import 'package:frontend/feature/record/camera_specs/camera_track.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
@@ -111,7 +111,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         if (_currentZoom > _maxZoom) _currentZoom = _maxZoom;
 
         if (_maxZoom > _minZoom) {
-          await _controller!.setZoomLevel(_currentZoom);
+          await _applyZoom(_currentZoom);
         }
       } catch (e) {
         if (kDebugMode) print('此裝置不支援縮放功能: $e');
@@ -119,6 +119,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         _minZoom = 1.0;
         _maxZoom = 1.0;
         _currentZoom = 1.0;
+      }
+
+      if (kIsWeb && _maxZoom <= _minZoom) {
+        // No zoom to apply, so ask the browser for the frame rate on its own.
+        try {
+          await applyCameraConstraints(fps: _captureFps);
+        } catch (e) {
+          if (kDebugMode) print('無法設定 FPS: $e');
+        }
       }
 
       await _reportCameraSpecs(_controller!);
@@ -143,6 +152,17 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           autoCloseDuration: const Duration(seconds: 4),
         );
       }
+    }
+  }
+
+  int get _captureFps => recordingCaptureFps(ref.read(recordControllerProvider));
+
+  /// On the web the zoom is sent together with the frame rate (see applyCameraConstraints).
+  Future<void> _applyZoom(double zoom) async {
+    if (kIsWeb) {
+      await applyCameraConstraints(fps: _captureFps, zoom: zoom);
+    } else {
+      await _controller!.setZoomLevel(zoom);
     }
   }
 
@@ -561,7 +581,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
                             });
                             notifyListeners();
                             try {
-                              await _controller?.setZoomLevel(value);
+                              if (_controller != null) await _applyZoom(value);
                             } catch (e) {
                               if (kDebugMode) print('無法設定縮放倍率: $e');
                             }

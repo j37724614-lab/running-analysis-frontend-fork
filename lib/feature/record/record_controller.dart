@@ -119,6 +119,9 @@ class RecordController extends StateNotifier<RecordState> {
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
         if (justConnected) _sendCameraSpecs();
+        // The host's FPS: cameras follow it before recording, so they open at the chosen rate.
+        final roomFps = msg.data['fps'];
+        if (roomFps is int && state.role != RecordRole.master) setFps(roomFps);
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         break;
       case RecordMessageType.startRecording:
@@ -247,7 +250,7 @@ class RecordController extends StateNotifier<RecordState> {
     _connect();
     final msg = RecordMessage(
       type: RecordMessageType.createRoom,
-      data: {'expectedCameraCount': expectedCameraCount},
+      data: {'expectedCameraCount': expectedCameraCount, 'fps': state.fps},
     );
     _send(msg);
   }
@@ -334,6 +337,9 @@ class RecordController extends StateNotifier<RecordState> {
     final hadAnchor = state.anchorResult != null;
     state = state.copyWith(fps: fps);
     if (hadAnchor) setAnchor(null);
+    if (state.role == RecordRole.master && state.roomId != null) {
+      _send(RecordMessage(type: RecordMessageType.setFps, data: {'fps': fps}));
+    }
   }
 
   void setNote(String note) {
