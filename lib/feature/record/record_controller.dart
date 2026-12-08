@@ -13,6 +13,7 @@ import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/sync/clock_sync.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
@@ -37,6 +38,13 @@ class RecordController extends StateNotifier<RecordState> {
   bool _isQueueWorkerRunning = false;
 
   String? _activeLocalRequestId;
+
+  // Every phone starts and stops at the same moment on the server clock (see waitForScheduledStart).
+  final ClockSync _clock = ClockSync();
+  static const int _clockProbesPerRound = 5;
+  int _clockProbesLeft = 0;
+  DateTime? _scheduledStartTime;
+  DateTime? _scheduledStopTime;
 
   String get _wsUrl {
     if (kIsWeb) {
@@ -119,6 +127,10 @@ class RecordController extends StateNotifier<RecordState> {
         );
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
         if (justConnected) _sendCameraSpecs();
+        if (justConnected) {
+          _clock.reset();
+          _startClockSync();
+        }
         // The host's FPS: cameras follow it before recording, so they open at the chosen rate.
         // The camera switches by itself and keeps its anchor; only a change after joining is
         // announced.
@@ -132,6 +144,8 @@ class RecordController extends StateNotifier<RecordState> {
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         break;
       case RecordMessageType.startRecording:
+        _scheduledStartTime = parseServerTime(msg.data['scheduledStartTime']);
+        _scheduledStopTime = null;
         final requestedMode = AnalysisMode.values.where(
           (mode) => mode.name == msg.data['analysisMode'],
         );
@@ -150,6 +164,8 @@ class RecordController extends StateNotifier<RecordState> {
         );
         break;
       case RecordMessageType.stopRecording:
+        _scheduledStopTime = parseServerTime(msg.data['scheduledStopTime']);
+        _startClockSync(); // fresh estimate for the next recording
         final slowNetworkMode = msg.data['slowNetworkMode'] ?? state.slowNetworkMode;
         state = state.copyWith(
           slowNetworkMode: slowNetworkMode,
@@ -202,6 +218,9 @@ class RecordController extends StateNotifier<RecordState> {
           state = state.copyWith(notReadyAlertTick: state.notReadyAlertTick + 1);
         }
         break;
+      case RecordMessageType.sync:
+        _onClockProbeReply(msg.data);
+        break;
       case RecordMessageType.kicked:
         leaveRoom();
         state = state.copyWith(error: msg.data['message'] ?? 'kickedByHost');
@@ -242,6 +261,79 @@ class RecordController extends StateNotifier<RecordState> {
         clearMembers: true,
       );
     }
+  }
+
+  /// This phone's estimate of the server's current time.
+  DateTime serverNow() => _clock.serverNow(DateTime.now());
+
+  /// When the server scheduled the current recording to start / stop (server clock); null if it
+  /// sent none.
+  DateTime? get scheduledStartTime => _scheduledStartTime;
+  DateTime? get scheduledStopTime => _scheduledStopTime;
+
+  /// Waits for the start time the server gave every phone, so all cameras begin together.
+  Future<void> waitForScheduledStart({required bool Function() isCancelled}) => waitUntilServerTime(
+    target: _scheduledStartTime,
+    serverNow: serverNow,
+    isCancelled: isCancelled,
+  );
+
+  /// Waits for the stop time the server gave every phone, so all cameras end together.
+  Future<void> waitForScheduledStop({required bool Function() isCancelled}) => waitUntilServerTime(
+    target: _scheduledStopTime,
+    serverNow: serverNow,
+    isCancelled: isCancelled,
+  );
+
+  /// How many milliseconds the server clock is past [scheduled] (negative: early).
+  int? msLate(DateTime? scheduled) =>
+      scheduled == null ? null : serverNow().difference(scheduled).inMilliseconds;
+
+  /// Tells the server how late this camera actually started and stopped (it logs it).
+  void reportSyncTiming({int? startLateMs, int? startCallMs, int? stopLateMs}) {
+    _send(
+      RecordMessage(
+        type: RecordMessageType.syncReport,
+        data: {
+          'recordingSessionId': state.recordingSessionId,
+          'startLateMs': startLateMs,
+          'stopLateMs': stopLateMs,
+          'startCallMs': startCallMs,
+          'clockRttMs': _clock.rttMs,
+          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+        },
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
+  /// A round of clock probes; each reply sends the next one (see _onClockProbeReply).
+  void _startClockSync() {
+    _clock.beginRound();
+    _clockProbesLeft = _clockProbesPerRound;
+    _sendClockProbe();
+  }
+
+  void _sendClockProbe() {
+    _clockProbesLeft--;
+    _send(
+      RecordMessage(
+        type: RecordMessageType.sync,
+        data: {'clientSendTime': DateTime.now().toUtc().toIso8601String()},
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
+  void _onClockProbeReply(Map<String, dynamic> data) {
+    final receivedAt = DateTime.now().toUtc();
+    final sentAt = parseServerTime(data['clientSendTime']);
+    final serverTime = parseServerTime(data['serverTime']);
+    if (sentAt == null || serverTime == null) return;
+    _clock.addSample(clientSend: sentAt, serverTime: serverTime, clientReceive: receivedAt);
+    if (_clockProbesLeft > 0) _sendClockProbe();
   }
 
   void createRoom(int expectedCameraCount) {

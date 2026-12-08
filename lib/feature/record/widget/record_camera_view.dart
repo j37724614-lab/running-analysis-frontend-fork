@@ -40,6 +40,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   bool _isInitialized = false;
   XFile? _recordedFile;
   bool _isUploading = false;
+  // How late this camera started against the room's common start time, and how long the start
+  // call took; reported to the server with the stop timing.
+  int? _startLateMs;
+  int? _startCallMs;
   bool _isShowingFullscreen = false;
   bool _isReconfiguringCamera = false;
 
@@ -223,6 +227,23 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     }
   }
 
+  bool get _isStillStarting =>
+      mounted && ref.read(recordControllerProvider).status == RecordStatus.recording;
+
+  /// Waits for the room's common stop time; returns how late the stop call is (server clock).
+  Future<int?> _waitForScheduledStop(RecordController recordController) async {
+    await recordController.waitForScheduledStop(isCancelled: () => !mounted);
+    return recordController.msLate(recordController.scheduledStopTime);
+  }
+
+  void _reportSyncTiming(RecordController recordController, int? stopLateMs) {
+    recordController.reportSyncTiming(
+      startLateMs: _startLateMs,
+      startCallMs: _startCallMs,
+      stopLateMs: stopLateMs,
+    );
+  }
+
   void _listenToRecordingStatus() {
     ref.listen(recordControllerProvider.select((s) => s.status), (prev, next) async {
       if (next == RecordStatus.recording) {
@@ -239,8 +260,17 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
               .reportRecordingFailure('無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。');
           return;
         }
+        // Every phone waits for the same start time on the server clock, so the videos line up.
+        final recordController = ref.read(recordControllerProvider.notifier);
+        _startLateMs = null;
+        _startCallMs = null;
+        await recordController.waitForScheduledStart(isCancelled: () => !_isStillStarting);
+        if (!_isStillStarting) return;
         try {
+          final startCall = Stopwatch()..start();
           await camera.startVideoRecording().timeout(_recordingStartTimeout);
+          _startCallMs = startCall.elapsedMilliseconds;
+          _startLateMs = recordController.msLate(recordController.scheduledStartTime);
         } on TimeoutException {
           if (camera.value.isRecordingVideo) {
             unawaited(_stopRecordingAfterStartTimeout(camera));
@@ -260,8 +290,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
               .reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
           return;
         }
+        final recordController = ref.read(recordControllerProvider.notifier);
+        final stopLateMs = await _waitForScheduledStop(recordController);
         try {
           final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+          _reportSyncTiming(recordController, stopLateMs);
           if (mounted) {
             setState(() {
               _recordedFile = file;
@@ -314,8 +347,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
       return;
     }
+    final stopLateMs = await _waitForScheduledStop(controller);
     try {
       final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+      _reportSyncTiming(controller, stopLateMs);
       await controller.queueRecording(await _toUploadFile(file), snapshot);
       if (mounted) {
         toastification.show(
@@ -548,6 +583,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
               if (anchorOverlay != null) anchorOverlay,
               // 電子水平儀層（在相機畫面上即時繪製水平線與俯仰角）
               if (!isAnchorMode) const Positioned.fill(child: CameraLevelOverlay()),
+              if (!isAnchorMode && state.status == RecordStatus.recording)
+                const Positioned.fill(child: IgnorePointer(child: _StartCountdownOverlay())),
             ],
           ),
         ),
@@ -2000,6 +2037,58 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
       child: Row(
         spacing: 4,
         children: List.generate(6, (i) => Expanded(child: _buildAnchorPointButton(i))),
+      ),
+    );
+  }
+}
+
+/// Until the room's common start time comes (about 2 s after the host presses start), shows how
+/// many seconds are left, so nobody takes off before the cameras are filming.
+class _StartCountdownOverlay extends ConsumerStatefulWidget {
+  const _StartCountdownOverlay();
+
+  @override
+  ConsumerState<_StartCountdownOverlay> createState() => _StartCountdownOverlayState();
+}
+
+class _StartCountdownOverlayState extends ConsumerState<_StartCountdownOverlay> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recordController = ref.read(recordControllerProvider.notifier);
+    final start = recordController.scheduledStartTime;
+    final remaining = start?.difference(recordController.serverNow());
+    if (remaining == null || remaining <= Duration.zero) {
+      _ticker?.cancel();
+      return const SizedBox.shrink();
+    }
+    final seconds = (remaining.inMilliseconds / 1000).ceil();
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          '$seconds 秒後開始錄影',
+          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }

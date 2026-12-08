@@ -63,6 +63,8 @@ enum RecordMessageType {
   kicked,
   updateCameraInfo,
   setFps,
+  sync,
+  syncReport,
 }
 
 class RecordMessage {
