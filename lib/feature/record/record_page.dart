@@ -406,6 +406,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                             ),
                             TextField(
                               controller: _roomController,
+                              keyboardType: TextInputType.number, // room numbers are 6 digits
                               onChanged: (_) {
                                 if (_pickedRoom != null) setState(() => _pickedRoom = null);
                               },
