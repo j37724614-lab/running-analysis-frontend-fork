@@ -16,6 +16,7 @@ import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
+import 'package:frontend/feature/record/screen_awake/screen_awake.dart';
 import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
 import 'package:frontend/feature/record/widget/device_name_dialog.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
@@ -59,6 +60,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void initState() {
     super.initState();
+    // a locked phone turns its camera off and drops out of the room
+    unawaited(setScreenAwake(true));
     if (widget.initialCameraIndex != null) {
       _selectedCameraIndex = widget.initialCameraIndex!;
     }
@@ -113,6 +116,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   @override
   void dispose() {
+    unawaited(setScreenAwake(false));
     _tourTimer?.cancel();
     _roomController.dispose();
     super.dispose();

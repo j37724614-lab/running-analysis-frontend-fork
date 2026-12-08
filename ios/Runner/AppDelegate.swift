@@ -3,13 +3,44 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  // asked for by the record page (lib/feature/record/screen_awake/screen_awake_nonweb.dart)
+  private var keepScreenOn = false
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
     registerStorageSpaceChannel()
+    registerScreenAwakeChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // iOS may turn auto-lock back on while the App is in the background
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    super.applicationDidBecomeActive(application)
+    application.isIdleTimerDisabled = keepScreenOn
+  }
+
+  /// Keeps the screen from locking while the record page is open: a locked phone turns its camera
+  /// off and drops out of the room.
+  private func registerScreenAwakeChannel() {
+    guard let registrar = registrar(forPlugin: "ScreenAwakeChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: "running_analysis/screen_awake",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "setEnabled",
+            let args = call.arguments as? [String: Any],
+            let enabled = args["enabled"] as? Bool else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self?.keepScreenOn = enabled
+      UIApplication.shared.isIdleTimerDisabled = enabled
+      result(nil)
+    }
   }
 
   /// The space left on the phone, for the record room's low-storage warning
