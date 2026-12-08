@@ -302,20 +302,19 @@ class RecordController extends StateNotifier<RecordState> {
   }
 
   /// Ends this phone's part of a take with the room's stop: when to stop, how to upload, and which
-  /// cameras have no video in it.
+  /// cameras have no video in it. A take the server stopped because its host was gone too long
+  /// says so to everyone.
   void _applyStop(Map<String, dynamic> data) {
     final missing = [
       for (final index in data['missingCameraIndexes'] as List? ?? const []) (index as int) + 1,
     ];
-    final missingNotice = state.role == RecordRole.master && missing.isNotEmpty
+    final notice = data['reason'] == 'masterLost'
+        ? 'masterLost'
+        : state.role == RecordRole.master && missing.isNotEmpty
         ? 'missingCameras:${missing.join(',')}'
         : null;
     if (state.sittingOutTake) {
-      state = state.copyWith(
-        status: RecordStatus.ready,
-        sittingOutTake: false,
-        error: missingNotice,
-      );
+      state = state.copyWith(status: RecordStatus.ready, sittingOutTake: false, error: notice);
       return;
     }
     _scheduledStopTime = parseServerTime(data['scheduledStopTime']);
@@ -333,7 +332,7 @@ class RecordController extends StateNotifier<RecordState> {
       status: queued ? RecordStatus.ready : RecordStatus.uploading,
       isAllUploaded: false,
       queuedStopCount: queued ? state.queuedStopCount + 1 : state.queuedStopCount,
-      error: missingNotice,
+      error: notice,
     );
   }
 

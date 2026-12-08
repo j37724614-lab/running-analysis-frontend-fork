@@ -172,6 +172,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         final isInvalidCamPos = next.startsWith('invalidCameraPosition:');
         final isKicked = next == 'kickedByHost';
         final isMissingCameras = next.startsWith('missingCameras:');
+        final isMasterLost = next == 'masterLost';
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
@@ -179,6 +180,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           errorMsg = l10n.kickedByHost;
         } else if (isMissingCameras) {
           errorMsg = '這一趟相機 ${next.split(':').last} 沒有影片，不會自動分析';
+        } else if (isMasterLost) {
+          errorMsg = '房主離開超過 10 分鐘，伺服器已自動停止錄影';
         } else if (isInvalidCamPos) {
           final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
           errorMsg = l10n.invalidCameraPosition(count);
@@ -188,11 +191,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         toastification.show(
           context: context,
           title: Text(
-            isKicked || isMissingCameras ? 'Warning' : 'Error',
+            isKicked || isMissingCameras || isMasterLost ? 'Warning' : 'Error',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           description: Text(errorMsg),
-          type: isKicked || isMissingCameras
+          type: isKicked || isMissingCameras || isMasterLost
               ? ToastificationType.warning
               : ToastificationType.error,
           style: ToastificationStyle.minimal,
