@@ -15,6 +15,7 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
 import 'package:frontend/feature/record/widget/camera_specs_line.dart';
@@ -198,6 +199,25 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           autoCloseDuration: const Duration(seconds: 4),
         );
       }
+    });
+
+    // A camera was knocked or moved: its framing and anchors may no longer fit.
+    ref.listen(recordControllerProvider.select((s) => s.levelAlert), (prev, next) {
+      if (next == null || identical(next, prev)) return;
+      final camera = next.cameraIndex == null ? '' : ' ${next.cameraIndex! + 1}';
+      final drift = next.driftDegrees == null ? '' : ' ${next.driftDegrees!.toStringAsFixed(1)}°';
+      toastification.show(
+        context: context,
+        title: Text(
+          next.isRecording ? '錄影中相機$camera 被移動了' : '相機$camera 被移動了',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        description: Text('水平儀偏了$drift，請確認取景，必要時重新標定錨點。'),
+        type: ToastificationType.warning,
+        style: ToastificationStyle.minimal,
+        alignment: Alignment.bottomCenter,
+        autoCloseDuration: const Duration(seconds: 8),
+      );
     });
 
     // The host changed the FPS; this camera already switched (and kept its anchor).
@@ -819,6 +839,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       ],
                       if (state.slowNetworkMode && state.analysisMode == AnalysisMode.server)
                         _buildSlowNetworkBadge(),
+                      if (state.role == RecordRole.master) const CameraPreviewGrid(),
                       Text(
                         l10n.connectedDevices,
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),

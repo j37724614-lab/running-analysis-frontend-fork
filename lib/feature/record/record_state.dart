@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
@@ -54,6 +56,11 @@ class RecordState {
   final bool isReconnecting; // the connection dropped; rejoining the room automatically
   // Joined or came back during a take: follows the room's recording but records nothing.
   final bool sittingOutTake;
+  // Host: the latest preview of each camera (by camera index), the cameras that were moved since
+  // the take started (degrees), and the latest such alert.
+  final Map<int, CameraPreviewFrame> cameraPreviews;
+  final Map<int, double> cameraLevelShifts;
+  final CameraLevelAlert? levelAlert;
 
   RecordState({
     this.role = RecordRole.none,
@@ -91,6 +98,9 @@ class RecordState {
     this.fpsChangedNoticeTick = 0,
     this.isReconnecting = false,
     this.sittingOutTake = false,
+    this.cameraPreviews = const {},
+    this.cameraLevelShifts = const {},
+    this.levelAlert,
   });
 
   bool get anchorIsSet => anchorResult != null;
@@ -142,6 +152,9 @@ class RecordState {
     int? fpsChangedNoticeTick,
     bool? isReconnecting,
     bool? sittingOutTake,
+    Map<int, CameraPreviewFrame>? cameraPreviews,
+    Map<int, double>? cameraLevelShifts,
+    CameraLevelAlert? levelAlert,
   }) {
     return RecordState(
       role: role ?? this.role,
@@ -183,6 +196,33 @@ class RecordState {
       fpsChangedNoticeTick: fpsChangedNoticeTick ?? this.fpsChangedNoticeTick,
       isReconnecting: isReconnecting ?? this.isReconnecting,
       sittingOutTake: sittingOutTake ?? this.sittingOutTake,
+      cameraPreviews: cameraPreviews ?? this.cameraPreviews,
+      cameraLevelShifts: cameraLevelShifts ?? this.cameraLevelShifts,
+      levelAlert: levelAlert ?? this.levelAlert,
     );
   }
+}
+
+/// What a camera last showed, as the host received it.
+class CameraPreviewFrame {
+  const CameraPreviewFrame({required this.jpeg, required this.receivedAt, this.roll, this.pitch});
+
+  final Uint8List jpeg;
+  final DateTime receivedAt;
+  // the camera's level when it was taken; null without level sensors
+  final double? roll;
+  final double? pitch;
+}
+
+/// A camera was knocked or moved by [driftDegrees] (null when it did not say).
+class CameraLevelAlert {
+  const CameraLevelAlert({
+    required this.cameraIndex,
+    required this.driftDegrees,
+    required this.isRecording,
+  });
+
+  final int? cameraIndex;
+  final double? driftDegrees;
+  final bool isRecording;
 }

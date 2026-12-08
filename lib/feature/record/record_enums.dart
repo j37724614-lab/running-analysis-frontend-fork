@@ -76,6 +76,7 @@ enum RecordMessageType {
   syncReport,
   ping,
   pong,
+  levelAlert,
 }
 
 class RecordMessage {

@@ -12,6 +12,7 @@ import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/analysis/uuid_v4.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/last_host_room_store.dart';
+import 'package:frontend/feature/record/level/camera_level_model.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -198,6 +199,8 @@ class RecordController extends StateNotifier<RecordState> {
           recordedAt: DateTime.now(),
           clearSharedRunSessionId: true,
           isAllUploaded: false,
+          // each camera keeps the angle it starts at: earlier moves no longer matter
+          cameraLevelShifts: const {},
         );
         break;
       case RecordMessageType.stopRecording:
@@ -241,6 +244,23 @@ class RecordController extends StateNotifier<RecordState> {
         break;
       case RecordMessageType.sync:
         _onClockProbeReply(msg.data);
+        break;
+      case RecordMessageType.cameraPreview:
+        _onCameraPreview(msg.data);
+        break;
+      case RecordMessageType.levelAlert:
+        final cameraIndex = msg.data['cameraIndex'];
+        final drift = (msg.data['driftDegrees'] as num?)?.toDouble();
+        state = state.copyWith(
+          levelAlert: CameraLevelAlert(
+            cameraIndex: cameraIndex is int ? cameraIndex : null,
+            driftDegrees: drift,
+            isRecording: msg.data['isRecording'] == true,
+          ),
+          cameraLevelShifts: cameraIndex is int && drift != null
+              ? {...state.cameraLevelShifts, cameraIndex: drift}
+              : null,
+        );
         break;
       case RecordMessageType.kicked:
         leaveRoom();
@@ -1070,10 +1090,45 @@ class RecordController extends StateNotifier<RecordState> {
     _send(msg);
   }
 
-  void sendCameraPreview(String base64Image) {
+  /// A camera shows the host what it sees (with its [level] when it has level sensors).
+  void sendCameraPreview(String base64Image, {CameraLevelData? level}) {
     if (state.role != RecordRole.slave) return;
-    final msg = RecordMessage(type: RecordMessageType.cameraPreview, data: {'image': base64Image});
-    _send(msg);
+    final msg = RecordMessage(
+      type: RecordMessageType.cameraPreview,
+      data: {
+        'image': base64Image,
+        if (level != null && level.isAvailable) ...{'levelRoll': level.roll, 'levelPitch': level.pitch},
+      },
+    );
+    _send(msg, reportError: false, connectIfNeeded: false);
+  }
+
+  /// This camera was knocked or moved by [driftDegrees]: the host is told.
+  void sendLevelAlert(double driftDegrees) {
+    _send(
+      RecordMessage(
+        type: RecordMessageType.levelAlert,
+        data: {
+          'driftDegrees': double.parse(driftDegrees.toStringAsFixed(1)),
+          'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
+        },
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
+  }
+
+  void _onCameraPreview(Map<String, dynamic> data) {
+    final cameraIndex = data['cameraIndex'];
+    final image = data['image'];
+    if (cameraIndex is! int || image is! String || image.isEmpty) return;
+    final frame = CameraPreviewFrame(
+      jpeg: base64Decode(image),
+      receivedAt: DateTime.now(),
+      roll: (data['levelRoll'] as num?)?.toDouble(),
+      pitch: (data['levelPitch'] as num?)?.toDouble(),
+    );
+    state = state.copyWith(cameraPreviews: {...state.cameraPreviews, cameraIndex: frame});
   }
 
   void requestControl() {

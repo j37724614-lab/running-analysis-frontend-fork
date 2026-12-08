@@ -20,10 +20,13 @@ import 'package:frontend/utils/locale_provider.dart';
 import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:frontend/feature/record/camera_snapshot/camera_snapshot.dart';
 import 'package:frontend/feature/record/camera_specs/camera_track.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
+import 'package:frontend/feature/record/level/camera_level_model.dart';
 import 'package:frontend/feature/record/level/camera_level_overlay.dart';
 import 'package:frontend/feature/record/level/camera_level_provider.dart';
+import 'package:frontend/feature/record/level/level_shift_monitor.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
 import 'package:frontend/feature/record/widget/upload_queue_badge.dart';
@@ -63,10 +66,58 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   // Timer? _previewTimer;
   // bool _previewTimerStarted = false;
 
+  // The host sees what this camera shows (see _sendSnapshot) and is told when it was moved.
+  static const _snapshotInterval = Duration(seconds: 10);
+  final GlobalKey _pagePreviewKey = GlobalKey();
+  final GlobalKey _fullscreenPreviewKey = GlobalKey();
+  Timer? _snapshotTimer;
+  bool _isCapturingSnapshot = false;
+  final LevelShiftMonitor _levelShiftMonitor = LevelShiftMonitor();
+  StreamSubscription<CameraLevelData>? _levelSubscription;
+  CameraLevelData? _latestLevel;
+
   @override
   void initState() {
     super.initState();
     _initializeCamera();
+    _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
+    _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
+  }
+
+  /// Shows the host what this camera sees, from the preview on screen (the camera itself is not
+  /// touched, so a recording goes on undisturbed). Not while a video uploads, which needs the
+  /// bandwidth, nor on the host's own phone.
+  Future<void> _sendSnapshot() async {
+    if (!mounted || _isCapturingSnapshot || !_isInitialized || _isUploading) return;
+    final state = ref.read(recordControllerProvider);
+    if (state.role != RecordRole.slave || state.roomId == null) return;
+    if (state.status == RecordStatus.uploading) return;
+    _isCapturingSnapshot = true;
+    try {
+      final image = await captureCameraSnapshot(
+        _isShowingFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
+      );
+      if (image != null && mounted) {
+        ref.read(recordControllerProvider.notifier).sendCameraPreview(image, level: _latestLevel);
+      }
+    } catch (e) {
+      if (kDebugMode) print('相機畫面截圖失敗: $e');
+    } finally {
+      _isCapturingSnapshot = false;
+    }
+  }
+
+  /// A camera that was knocked or moved has a different framing, and its anchors no longer fit:
+  /// the host is told, with the new framing right away.
+  void _onLevel(CameraLevelData level) {
+    if (!level.isAvailable) return;
+    _latestLevel = level;
+    final moved = _levelShiftMonitor.update(level, DateTime.now());
+    if (moved == null || !mounted) return;
+    final state = ref.read(recordControllerProvider);
+    if (state.myCameraIndex == null || state.roomId == null) return;
+    ref.read(recordControllerProvider.notifier).sendLevelAlert(moved);
+    unawaited(_sendSnapshot());
   }
 
   Future<void> _initializeCamera() async {
@@ -241,6 +292,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   /// short take can be stopped before startVideoRecording() returned). Returns null without a video.
   Future<XFile?> _stopAtScheduledTime(RecordController recordController) async {
     await recordController.waitForScheduledStop(isCancelled: () => !mounted);
+    _levelShiftMonitor.stopRecording();
     await _startCall.waitForCompletion(_startCallWaitLimit);
     final stopLateMs = recordController.msLate(recordController.scheduledStopTime);
     final camera = _controller;
@@ -300,6 +352,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           await _startCall.run(() => camera.startVideoRecording().timeout(_recordingStartTimeout));
           _startCallMs = startCall.elapsedMilliseconds;
           _startLateMs = recordController.msLate(recordController.scheduledStartTime);
+          _levelShiftMonitor.startRecording(_latestLevel);
         } on TimeoutException {
           if (camera.value.isRecordingVideo) {
             unawaited(_stopRecordingAfterStartTimeout(camera));
@@ -462,6 +515,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   @override
   void dispose() {
     // _previewTimer?.cancel();
+    _snapshotTimer?.cancel();
+    unawaited(_levelSubscription?.cancel());
     _controller?.dispose();
     super.dispose();
   }
@@ -592,7 +647,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           child: Stack(
             fit: StackFit.expand,
             children: [
-              RotatedBox(quarterTurns: quarterTurns, child: CameraPreview(_controller!)),
+              RepaintBoundary(
+                key: isFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
+                child: RotatedBox(quarterTurns: quarterTurns, child: CameraPreview(_controller!)),
+              ),
               if (isAnchorMode && snapshotBytes != null)
                 Positioned.fill(
                   child: RotatedBox(
