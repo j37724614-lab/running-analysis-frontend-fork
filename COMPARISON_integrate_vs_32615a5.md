@@ -408,6 +408,7 @@
 | 所有相機在伺服器排定的同一刻開錄和停錄（對時、倒數、各台回報晚了幾毫秒；12/8 上線） | `record/sync/clock_sync.dart`、`record/record_controller.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 | 斷線自動接回（心跳、自動重連回原房間和相機位置、房間保留 5 分鐘）、停錄先等開錄完成、回報沒有影片的原因、房間事件紀錄加時間（12/8 上線） | `record/record_controller.dart`、`record/sync/in_flight_task.dart`、`record/widget/reconnecting_banner.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 | 斷線自動接回第二段：連回來補上錯過的停止、房主斷線時按的停止會補送、補送「全部上傳完成」（3 分鐘內）、中途加入的手機這一趟不錄（藍灰橫條）、少相機的那一趟提醒房主不會自動分析且大家直接回到可錄狀態、伺服器重開後房主用原房號重建、App 閃退後房主 1 小時內回原房間（只限 App）（12/8 上線） | `record/record_controller.dart`、`record/last_host_room_store.dart`、`record/widget/sitting_out_banner.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
+| 房主看各相機畫面（每 10 秒截預覽、附水平儀角度）、相機被撞歪或移動 5° 以上通知房主（12/8 上線，取自 fitness 12/8 版） | `record/widget/camera_preview_grid.dart`、`record/camera_snapshot/`、`record/level/level_shift_monitor.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
