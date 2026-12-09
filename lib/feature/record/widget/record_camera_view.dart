@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/camera_in_use.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
@@ -56,6 +57,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   final InFlightTask _startCall = InFlightTask();
   bool _isShowingFullscreen = false;
   bool _isReconfiguringCamera = false;
+  // the camera was to be opened again while it was in use: done once the take is over
+  bool _isReopenPending = false;
 
   List<CameraDescription> _allBackCameras = [];
   BackLenses _lenses = const BackLenses(main: 0);
@@ -290,11 +293,20 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     );
   }
 
-  /// Opens the camera again (a new FPS, or the other lens), never while recording or uploading.
+  bool get _isCameraInUse => isCameraInUse(
+    status: ref.read(recordControllerProvider).status,
+    isRecordingVideo: _controller?.value.isRecordingVideo ?? false,
+  );
+
+  /// Opens the camera again (a new FPS, the other lens, a fresh web preview). While the camera is in
+  /// use that would end the take, so it waits until the take is over (see _reopenIfPending).
   Future<void> _reopenCamera() async {
     if (_isReconfiguringCamera || !mounted) return;
-    final status = ref.read(recordControllerProvider).status;
-    if (status == RecordStatus.recording || status == RecordStatus.uploading) return;
+    if (_isCameraInUse) {
+      _isReopenPending = true;
+      return;
+    }
+    _isReopenPending = false;
     _isReconfiguringCamera = true;
     try {
       setState(() => _isInitialized = false);
@@ -304,6 +316,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       _isReconfiguringCamera = false;
     }
     notifyListeners();
+  }
+
+  void _reopenIfPending() {
+    if (_isReopenPending) unawaited(_reopenCamera());
   }
 
   void _listenToRecordingFps() {
@@ -329,6 +345,14 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   /// when it has no video. Waits first for that time, and for a start call still in progress (a
   /// short take can be stopped before startVideoRecording() returned). Returns null without a video.
   Future<XFile?> _stopAtScheduledTime(RecordController recordController) async {
+    try {
+      return await _stopWhenScheduled(recordController);
+    } finally {
+      _reopenIfPending();
+    }
+  }
+
+  Future<XFile?> _stopWhenScheduled(RecordController recordController) async {
     await recordController.waitForScheduledStop(isCancelled: () => !mounted);
     _levelShiftMonitor.stopRecording();
     await _startCall.waitForCompletion(_startCallWaitLimit);
@@ -363,6 +387,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   void _listenToRecordingStatus() {
     ref.listen(recordControllerProvider.select((s) => s.status), (prev, next) async {
+      if (next == RecordStatus.ready) _reopenIfPending();
       if (next == RecordStatus.recording) {
         // joined during the take: this camera has no part in it
         if (ref.read(recordControllerProvider).sittingOutTake) return;
@@ -599,18 +624,31 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   void _enterFullscreen() async {
     if (_controller == null) return;
+    // Flutter Web: CameraPreview is an HtmlElementView (<video> element). Detaching it from the
+    // widget tree breaks the stream connection, so the camera is opened again in each place, which
+    // would end a take. The App's preview moves without it.
+    if (kIsWeb && _isCameraInUse) {
+      toastification.show(
+        context: context,
+        title: const Text('錄影中無法切換全螢幕', style: TextStyle(fontWeight: FontWeight.bold)),
+        description: const Text('這一趟錄完、影片處理好之後再開。'),
+        type: ToastificationType.info,
+        style: ToastificationStyle.minimal,
+        alignment: Alignment.bottomCenter,
+        autoCloseDuration: const Duration(seconds: 3),
+      );
+      return;
+    }
     CameraLevelHelper.instance.requestPermission();
 
-    // Flutter Web: CameraPreview is an HtmlElementView (<video> element).
-    // Detaching it from the widget tree breaks the stream connection.
-    // Re-initializing the controller before showing fullscreen ensures the
-    // fullscreen dialog gets a fresh, properly attached video element.
     setState(() {
       _isShowingFullscreen = true;
-      _isInitialized = false; // show shimmer while re-initing
+      if (kIsWeb) _isInitialized = false; // show shimmer while re-initing
     });
-    await _controller?.dispose();
-    await _initializeCamera(); // sets _isInitialized = true when done
+    if (kIsWeb) {
+      await _controller?.dispose();
+      await _initializeCamera(); // sets _isInitialized = true when done
+    }
 
     if (!mounted) return;
 
@@ -620,15 +658,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       rootNavigator: true,
     ).push(MaterialPageRoute(builder: (context) => _FullScreenCameraDialog(cameraViewState: this)));
 
-    if (mounted) {
-      // Re-initialize again so the normal view also gets a fresh camera element.
-      setState(() {
-        _isShowingFullscreen = false;
-        _isInitialized = false;
-      });
-      await _controller?.dispose();
-      await _initializeCamera();
-    }
+    if (!mounted) return;
+    setState(() => _isShowingFullscreen = false);
+    // the normal web view also needs a fresh camera element (after the take, if one started)
+    if (kIsWeb) await _reopenCamera();
   }
 
   Widget _buildCameraPreviewStack({
