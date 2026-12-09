@@ -2151,12 +2151,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     style: buttonText,
                   ),
                 ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), shape: buttonShape),
-                onPressed: () => saveBytesToFile(item.bytes, item.backupFilename(runnerName)),
-                icon: const Icon(Icons.download_rounded, size: 14),
-                label: Text(l10n.saveVideoToLocal, style: buttonText),
-              ),
+              if (item.isPending)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 30),
+                    shape: buttonShape,
+                  ),
+                  onPressed: () async =>
+                      saveBytesToFile(await item.readBytes(), item.backupFilename(runnerName)),
+                  icon: const Icon(Icons.download_rounded, size: 14),
+                  label: Text(l10n.saveVideoToLocal, style: buttonText),
+                ),
               if (item.status != PendingUploadStatus.uploading)
                 TextButton.icon(
                   style: TextButton.styleFrom(

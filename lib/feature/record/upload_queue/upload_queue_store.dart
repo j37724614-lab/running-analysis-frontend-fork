@@ -8,7 +8,8 @@ import 'upload_queue_store_stub.dart'
 /// Keeps queued videos on the device so they survive a page reload or an app restart
 /// (IndexedDB on the web, the app's Documents folder on iOS / desktop).
 abstract interface class UploadQueueStore {
-  Future<void> save(PendingVideoUpload item);
+  /// Keeps [item]; returns it as kept (on the App its video is moved into the queue folder).
+  Future<PendingVideoUpload> save(PendingVideoUpload item);
   Future<void> delete(String id);
   Future<List<PendingVideoUpload>> loadAll();
 
@@ -23,7 +24,7 @@ class InMemoryUploadQueueStore implements UploadQueueStore {
   bool warnsBeforeLeaving = false;
 
   @override
-  Future<void> save(PendingVideoUpload item) async => items[item.id] = item;
+  Future<PendingVideoUpload> save(PendingVideoUpload item) async => items[item.id] = item;
 
   @override
   Future<void> delete(String id) async => items.remove(id);

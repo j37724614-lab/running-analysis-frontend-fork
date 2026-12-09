@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:frontend/entities/upload_video_file.dart';
+import 'package:frontend/feature/record/upload_queue/video_file/video_file.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:mime/mime.dart';
 
@@ -82,27 +84,46 @@ class RecordingSnapshot {
   }
 }
 
-/// One camera's recorded video waiting in this device's upload queue.
+/// One camera's recorded video waiting in this device's upload queue. The video is a file on the
+/// phone ([path], the App: read only while uploading) or in memory ([bytes], the web). Once it is
+/// uploaded the item no longer holds it: a day of takes must not pile up in memory.
 class PendingVideoUpload {
   final String id;
   final RecordingSnapshot snapshot;
-  final Uint8List bytes;
+  final Uint8List? bytes;
+  final String? path;
+  final int sizeInBytes;
   final String filename;
   final String mimeType;
   final PendingUploadStatus status;
   final String? error;
 
-  const PendingVideoUpload({
+  PendingVideoUpload({
     required this.id,
     required this.snapshot,
-    required this.bytes,
+    this.bytes,
+    this.path,
+    int? sizeInBytes,
     required this.filename,
     required this.mimeType,
     this.status = PendingUploadStatus.queued,
     this.error,
-  });
+  }) : sizeInBytes = sizeInBytes ?? bytes?.lengthInBytes ?? 0;
 
-  double get sizeInMb => bytes.lengthInBytes / (1024 * 1024);
+  double get sizeInMb => sizeInBytes / (1024 * 1024);
+
+  /// What the upload sends: the file is streamed from the phone, the bytes from memory.
+  UploadVideoFile get videoFile => bytes != null
+      ? UploadVideoFile(bytes: bytes!, filename: filename, mimeType: mimeType)
+      : UploadVideoFile.onDisk(
+          path: path!,
+          length: sizeInBytes,
+          filename: filename,
+          mimeType: mimeType,
+        );
+
+  /// The whole video, for a backup download.
+  Future<Uint8List> readBytes() async => bytes ?? await readVideoFile(path!);
 
   /// Still needs uploading (or a retry).
   bool get isPending => status != PendingUploadStatus.completed;
@@ -116,7 +137,8 @@ class PendingVideoUpload {
         .replaceAll(RegExp(r'^_+|_+$'), '');
     final t = snapshot.recordedAt;
     String two(int v) => v.toString().padLeft(2, '0');
-    final time = '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}${two(t.second)}';
+    final time =
+        '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}${two(t.second)}';
     final dot = filename.lastIndexOf('.');
     final ext = dot > 0
         ? filename.substring(dot + 1).toLowerCase()
@@ -128,10 +150,34 @@ class PendingVideoUpload {
     id: id,
     snapshot: snapshot,
     bytes: bytes,
+    path: path,
+    sizeInBytes: sizeInBytes,
     filename: filename,
     mimeType: mimeType,
     status: status ?? this.status,
     error: error,
+  );
+
+  /// The video is now the file at [path] (kept by the queue store), no longer in memory.
+  PendingVideoUpload storedAt(String path) => PendingVideoUpload(
+    id: id,
+    snapshot: snapshot,
+    path: path,
+    sizeInBytes: sizeInBytes,
+    filename: filename,
+    mimeType: mimeType,
+    status: status,
+    error: error,
+  );
+
+  /// Uploaded: listed as done, without its video (the server has it).
+  PendingVideoUpload uploaded() => PendingVideoUpload(
+    id: id,
+    snapshot: snapshot,
+    sizeInBytes: sizeInBytes,
+    filename: filename,
+    mimeType: mimeType,
+    status: PendingUploadStatus.completed,
   );
 
   /// Everything but the video bytes, which the stores keep separately.
@@ -145,12 +191,19 @@ class PendingVideoUpload {
   };
 
   /// An item stored while uploading was interrupted, so it goes back to the queue.
-  factory PendingVideoUpload.fromMetaJson(Map<String, dynamic> meta, Uint8List bytes) {
+  factory PendingVideoUpload.fromMetaJson(
+    Map<String, dynamic> meta, {
+    Uint8List? bytes,
+    String? path,
+    int? sizeInBytes,
+  }) {
     final status = PendingUploadStatus.values.byName(meta['status'] as String);
     return PendingVideoUpload(
       id: meta['id'] as String,
       snapshot: RecordingSnapshot.fromJson(meta['snapshot'] as Map<String, dynamic>),
       bytes: bytes,
+      path: path,
+      sizeInBytes: sizeInBytes,
       filename: meta['filename'] as String,
       mimeType: meta['mimeType'] as String,
       status: status == PendingUploadStatus.uploading ? PendingUploadStatus.queued : status,

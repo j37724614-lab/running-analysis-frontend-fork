@@ -468,7 +468,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     });
   }
 
-  /// 補上副檔名與 MIME 類型，讀出影片位元組。
+  /// 補上副檔名與 MIME 類型。App 的錄影留在檔案裡（上傳時才串流讀取，不整支讀進記憶體）；
+  /// 網頁沒有檔案路徑，讀出影片位元組。
   static Future<UploadVideoFile> _toUploadFile(XFile file) async {
     var filename = file.name;
     final mimeType = lookupMimeType(filename) ?? file.mimeType ?? 'video/webm';
@@ -476,7 +477,19 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       final ext = extensionFromMime(mimeType) ?? (mimeType.contains('mp4') ? 'mp4' : 'webm');
       filename = '$filename.$ext';
     }
-    return UploadVideoFile(bytes: await file.readAsBytes(), filename: filename, mimeType: mimeType);
+    if (kIsWeb) {
+      return UploadVideoFile(
+        bytes: await file.readAsBytes(),
+        filename: filename,
+        mimeType: mimeType,
+      );
+    }
+    return UploadVideoFile.onDisk(
+      path: file.path,
+      length: await file.length(),
+      filename: filename,
+      mimeType: mimeType,
+    );
   }
 
   /// 網路慢模式：停止錄影後影片直接進待上傳佇列，房間馬上可以錄下一趟。

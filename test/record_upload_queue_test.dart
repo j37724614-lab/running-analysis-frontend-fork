@@ -72,7 +72,7 @@ class _SlowSaveStore extends InMemoryUploadQueueStore {
   Completer<void>? holdSaves;
 
   @override
-  Future<void> save(PendingVideoUpload item) async {
+  Future<PendingVideoUpload> save(PendingVideoUpload item) async {
     await holdSaves?.future;
     return super.save(item);
   }
@@ -183,7 +183,12 @@ void main() {
       'runwayWidthM': 1.22,
       'date': DateTime(2026, 12, 7, 15, 30),
     });
-    expect(c.read(recordControllerProvider).uploadQueue.single.status, PendingUploadStatus.completed);
+    final done = c.read(recordControllerProvider).uploadQueue.single;
+    expect(done.status, PendingUploadStatus.completed);
+    // the server has the video: the phone no longer holds it, only how big it was
+    expect(done.bytes, isNull);
+    expect(done.path, isNull);
+    expect(done.sizeInBytes, 3);
     expect(store.items, isEmpty);
   });
 
@@ -241,7 +246,7 @@ void main() {
     );
     final restored = PendingVideoUpload.fromMetaJson(
       jsonDecode(jsonEncode(interrupted.toMetaJson())) as Map<String, dynamic>,
-      interrupted.bytes,
+      bytes: interrupted.bytes,
     );
     expect(restored.status, PendingUploadStatus.queued);
     expect(restored.snapshot.anchors?.points, hasLength(6));

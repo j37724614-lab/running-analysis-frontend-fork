@@ -1060,15 +1060,17 @@ class RecordController extends StateNotifier<RecordState> {
     RecordingSnapshot snapshot, {
     bool uploadNow = false,
   }) async {
-    final item = PendingVideoUpload(
+    var item = PendingVideoUpload(
       id: '${DateTime.now().microsecondsSinceEpoch}_cam${snapshot.cameraIndex + 1}',
       snapshot: snapshot,
       bytes: video.bytes,
+      path: video.path,
+      sizeInBytes: video.length,
       filename: video.filename,
       mimeType: video.mimeType,
     );
     try {
-      await _queueStore.save(item);
+      item = await _queueStore.save(item);
     } catch (e) {
       if (kDebugMode) print('無法把影片存到本機佇列: $e');
     }
@@ -1147,10 +1149,7 @@ class RecordController extends StateNotifier<RecordState> {
       final runnerId = snap.runnerId;
       if (runnerId == null) throw StateError('這支影片沒有選手資料，無法上傳');
       final backend = _ref.read(backendProvider);
-      final tempVideoId = await backend.uploadVideo(
-        snap.cameraIndex,
-        UploadVideoFile(bytes: item.bytes, filename: item.filename, mimeType: item.mimeType),
-      );
+      final tempVideoId = await backend.uploadVideo(snap.cameraIndex, item.videoFile);
       final status = await backend.uploadSeperatelyNew(
         runnerId,
         snap.recordedAt,
@@ -1164,7 +1163,7 @@ class RecordController extends StateNotifier<RecordState> {
         runSessionId: snap.runSessionId,
       );
       if (!mounted) return true;
-      _replaceQueueItem(item.copyWith(status: PendingUploadStatus.completed));
+      _replaceQueueItem(item.uploaded());
       await _deleteStored(id);
       if (status.isAllUploaded) {
         _send(

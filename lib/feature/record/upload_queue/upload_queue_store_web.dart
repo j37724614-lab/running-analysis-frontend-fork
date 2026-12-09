@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
@@ -39,11 +40,13 @@ class _IndexedDbUploadQueueStore implements UploadQueueStore {
       (await _open()).transaction(_storeName.toJS, mode).objectStore(_storeName);
 
   @override
-  Future<void> save(PendingVideoUpload item) async {
+  Future<PendingVideoUpload> save(PendingVideoUpload item) async {
     final store = await _store('readwrite');
+    final bytes = item.bytes ?? Uint8List(0);
     await _result<JSAny?>(
-      store.put(_Entry(id: item.id, meta: jsonEncode(item.toMetaJson()), bytes: item.bytes.toJS)),
+      store.put(_Entry(id: item.id, meta: jsonEncode(item.toMetaJson()), bytes: bytes.toJS)),
     );
+    return item;
   }
 
   @override
@@ -60,7 +63,7 @@ class _IndexedDbUploadQueueStore implements UploadQueueStore {
       for (final entry in entries.toDart)
         PendingVideoUpload.fromMetaJson(
           jsonDecode(entry.meta) as Map<String, dynamic>,
-          entry.bytes.toDart,
+          bytes: entry.bytes.toDart,
         ),
     ];
     items.sort((a, b) => a.snapshot.recordedAt.compareTo(b.snapshot.recordedAt));
@@ -86,6 +89,8 @@ class _IndexedDbUploadQueueStore implements UploadQueueStore {
 Future<T> _result<T extends JSAny?>(web.IDBRequest request) {
   final completer = Completer<T>();
   request.onsuccess = ((web.Event _) => completer.complete(request.result as T)).toJS;
-  request.onerror = ((web.Event _) => completer.completeError(request.error?.message ?? 'IndexedDB error')).toJS;
+  request.onerror = ((web.Event _) => completer.completeError(
+    request.error?.message ?? 'IndexedDB error',
+  )).toJS;
   return completer.future;
 }

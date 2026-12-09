@@ -132,12 +132,13 @@ class RestBackendRepo implements BackendInterface {
 
   @override
   Future<String> uploadVideo(int index, UploadVideoFile file) async {
+    final contentType = MediaType.parse(file.mimeType);
+    final path = file.path;
     final formData = FormData.fromMap({
-      'file': MultipartFile.fromBytes(
-        file.bytes,
-        filename: file.filename,
-        contentType: MediaType.parse(file.mimeType),
-      ),
+      // a recording on the phone is streamed from its file, not read into memory first
+      'file': path != null
+          ? await MultipartFile.fromFile(path, filename: file.filename, contentType: contentType)
+          : MultipartFile.fromBytes(file.bytes!, filename: file.filename, contentType: contentType),
     });
 
     final response = await NetUtils().reqeustData(
