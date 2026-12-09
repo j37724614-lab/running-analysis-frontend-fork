@@ -12,6 +12,7 @@ import 'package:frontend/feature/guide/guide_tour_service.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
 import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/leave_room_warning.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
@@ -333,6 +334,35 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         Expanded(child: body),
       ],
     );
+  }
+
+  /// One tap on a phone on a tripod must not end its take or wipe its anchors.
+  Future<void> _confirmLeaveRoom(RecordController controller) async {
+    final warnings = leaveRoomWarnings(ref.read(recordControllerProvider));
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('確定離開房間？'),
+        content: warnings.isEmpty ? null : Text(warnings.join('\n\n')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(context.l10n.cancel),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(context.l10n.leaveRoom),
+          ),
+        ],
+      ),
+    );
+    if (leave != true || !mounted) return;
+    _roomController.clear();
+    controller.leaveRoom();
   }
 
   /// `cameraFailed:camera:reason` (see RecordController._onCameraFailed) in words.
@@ -1352,10 +1382,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       TextButton.icon(
                         key: GuideKeys.recordLeaveRoomKey,
                         icon: const Icon(Icons.exit_to_app),
-                        onPressed: () {
-                          _roomController.clear();
-                          controller.leaveRoom();
-                        },
+                        onPressed: () => _confirmLeaveRoom(controller),
                         label: Text(l10n.leaveRoom),
                       ),
                     ],
