@@ -1357,4 +1357,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraOccupied => 'In use';
+
+  @override
+  String get analyzeUploadedCameras => 'Analyse with the uploaded cameras';
+
+  @override
+  String get analyzeUploadedCamerasTitle => 'Analyse with the uploaded cameras?';
+
+  @override
+  String analyzeUploadedCamerasMessage(String cameras) {
+    return 'Camera $cameras has no video. The missing stretch of runway gets no step lengths or speed, and the averages cover only the filmed stretch; a long jump needs the pit camera. The note records which cameras were missing.';
+  }
+
+  @override
+  String analyzeUploadedCamerasFailed(String reason) {
+    return 'Could not start the analysis: $reason';
+  }
 }

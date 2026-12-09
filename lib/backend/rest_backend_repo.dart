@@ -257,6 +257,15 @@ class RestBackendRepo implements BackendInterface {
   }
 
   @override
+  Future<List<int>> analyzeUploadedCameras(String runSessionId) async {
+    final response = await NetUtils().reqeustData(
+      API.analyzeUploadedCameras(runSessionId)[1],
+      method: API.analyzeUploadedCameras(runSessionId)[0],
+    );
+    return List<int>.from(response['missingCameraIndexes'] as List);
+  }
+
+  @override
   Future<String> addRunner(String name) async {
     final response = await NetUtils().reqeustData(
       API.addRunner[1],

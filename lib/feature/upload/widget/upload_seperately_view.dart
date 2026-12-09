@@ -474,49 +474,12 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                         );
                   }
                   if (context.mounted && status != null) {
-                    final runners = ref.read(uploadRunnerListProvider).value;
-                    final isOwner =
-                        runners != null && runners.any((r) => r.id == effectiveRunnerId);
-
                     if (runnerId != null) {
                       ref.invalidate(runnerUnanalyzedHistoryProvider(runnerId));
                     }
 
                     if (status.isAllUploaded == true) {
-                      if (isOwner && effectiveRunnerId != null) {
-                        ref.invalidate(runnerHistoryProvider(effectiveRunnerId));
-                        if (context.mounted) {
-                          context.goNamed(
-                            AppRoute.playback.name,
-                            queryParameters: {
-                              'runnerId': effectiveRunnerId,
-                              'videoId': status.runSessionId,
-                            },
-                          );
-                        }
-                      } else {
-                        // External session completed
-                        ref.read(uploadExternalSessionInfoProvider.notifier).state = null;
-                        ref.read(uploadSelectedRunSessionIdProvider.notifier).state = null;
-                        ref.read(uploadSeperatelyControllerProvider.notifier).resetState();
-                        if (context.mounted) {
-                          showDialog(
-                            context: context,
-                            builder: (context) {
-                              return AlertDialog(
-                                title: Text(l10n.uploadSuccessNotice),
-                                content: Text(l10n.allCamerasUploadedExternalNotice),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(context).pop(),
-                                    child: Text(l10n.confirm),
-                                  ),
-                                ],
-                              );
-                            },
-                          );
-                        }
-                      }
+                      _showCompletedSession(effectiveRunnerId, status.runSessionId);
                     } else {
                       setState(() {
                         unuploadedCameraIndexes = status!.unuploadedCameraIndexes;
@@ -557,8 +520,92 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                 },
           child: Text(l10n.upload),
         ),
+        if (selectedRunnerSource == SperatedType.selectOne &&
+            selectedVideoId != null &&
+            unuploadedCameraIndexes.isNotEmpty)
+          TextButton(
+            onPressed: () =>
+                _analyzeUploadedCameras(runnerId ?? externalSession?.runnerId, selectedVideoId),
+            child: Text(l10n.analyzeUploadedCameras),
+          ),
       ],
     );
+  }
+
+  /// A phone has no video of this take: after a confirmation, analyse it with the cameras that
+  /// uploaded. The server says why when it cannot (for example, a long jump without its pit camera).
+  Future<void> _analyzeUploadedCameras(String? effectiveRunnerId, String runSessionId) async {
+    if (effectiveRunnerId == null) return;
+    final l10n = context.l10n;
+    final cameras = unuploadedCameraIndexes.map((index) => '${index + 1}').join('、');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.analyzeUploadedCamerasTitle),
+        content: Text(l10n.analyzeUploadedCamerasMessage(cameras)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancel)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.confirm)),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final refusal = await ref
+        .read(uploadControllerProvider.notifier)
+        .analyzeUploadedCameras(effectiveRunnerId, runSessionId);
+    if (!mounted) return;
+    final runnerId = ref.read(uploadSelectedRunnerIdProvider);
+    if (runnerId != null) ref.invalidate(runnerUnanalyzedHistoryProvider(runnerId));
+    if (refusal == null) {
+      _showCompletedSession(effectiveRunnerId, runSessionId);
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Notice'),
+        content: Text(l10n.analyzeUploadedCamerasFailed(refusal)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.confirm)),
+        ],
+      ),
+    );
+  }
+
+  /// Every camera of the session is in and its analysis has started: the owner of the runner goes
+  /// to its playback; someone completing another member's session is told it is done.
+  void _showCompletedSession(String? effectiveRunnerId, String runSessionId) {
+    final l10n = context.l10n;
+    final runners = ref.read(uploadRunnerListProvider).value;
+    final isOwner = runners != null && runners.any((r) => r.id == effectiveRunnerId);
+    if (isOwner && effectiveRunnerId != null) {
+      ref.invalidate(runnerHistoryProvider(effectiveRunnerId));
+      if (mounted) {
+        context.goNamed(
+          AppRoute.playback.name,
+          queryParameters: {'runnerId': effectiveRunnerId, 'videoId': runSessionId},
+        );
+      }
+    } else {
+      // External session completed
+      ref.read(uploadExternalSessionInfoProvider.notifier).state = null;
+      ref.read(uploadSelectedRunSessionIdProvider.notifier).state = null;
+      ref.read(uploadSeperatelyControllerProvider.notifier).resetState();
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: Text(l10n.uploadSuccessNotice),
+              content: Text(l10n.allCamerasUploadedExternalNotice),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.confirm)),
+              ],
+            );
+          },
+        );
+      }
+    }
   }
 }
 

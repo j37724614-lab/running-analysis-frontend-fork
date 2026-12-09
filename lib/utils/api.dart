@@ -61,6 +61,11 @@ class API {
 
   static List uploadSeperatelySelect = [DioMethod.post, "$baseUrl/upload_seperately_select"];
 
+  static List analyzeUploadedCameras(String runSessionId) => [
+    DioMethod.post,
+    "$baseUrl/run_session/$runSessionId/analyze_uploaded",
+  ];
+
   static List deleteRunSession(String runSessionId) => [DioMethod.delete, "$baseUrl/run_session/$runSessionId"];
 
   static List getMyRooms = [DioMethod.get, "$baseUrl/rooms/mine"];

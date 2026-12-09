@@ -474,5 +474,11 @@
   "noActiveRoomsFound": "No active rooms found under your account",
   "roomCamerasProgress": "Cameras assigned: {assigned}/{total}",
   "@roomCamerasProgress": {"placeholders": {"assigned": {"type": "int"}, "total": {"type": "int"}}},
-  "cameraOccupied": "In use"
+  "cameraOccupied": "In use",
+  "analyzeUploadedCameras": "Analyse with the uploaded cameras",
+  "analyzeUploadedCamerasTitle": "Analyse with the uploaded cameras?",
+  "analyzeUploadedCamerasMessage": "Camera {cameras} has no video. The missing stretch of runway gets no step lengths or speed, and the averages cover only the filmed stretch; a long jump needs the pit camera. The note records which cameras were missing.",
+  "@analyzeUploadedCamerasMessage": {"placeholders": {"cameras": {"type": "String"}}},
+  "analyzeUploadedCamerasFailed": "Could not start the analysis: {reason}",
+  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}}
 }

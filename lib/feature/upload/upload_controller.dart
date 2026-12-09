@@ -80,6 +80,21 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
+  /// Analyses a pending session with the cameras that uploaded. Returns null on success, otherwise
+  /// why the server refused.
+  Future<String?> analyzeUploadedCameras(String runnerId, String runSessionId) async {
+    try {
+      state = const AsyncLoading();
+      await backend.analyzeUploadedCameras(runSessionId);
+      state = const AsyncValue.data(null);
+      onUploadCompleted(runnerId, runSessionId);
+      return null;
+    } catch (e) {
+      state = AsyncValue.error(e, StackTrace.current);
+      return e.toString();
+    }
+  }
+
   Future<String?> uploadAllInfo(
     String runnerId,
     DateTime date,

@@ -512,5 +512,11 @@
   "noActiveRoomsFound": "目前沒有您建立的活動中房間",
   "roomCamerasProgress": "已分配相機: {assigned}/{total}",
   "@roomCamerasProgress": {"placeholders": {"assigned": {"type": "int"}, "total": {"type": "int"}}},
-  "cameraOccupied": "已使用"
+  "cameraOccupied": "已使用",
+  "analyzeUploadedCameras": "用已上傳的相機分析",
+  "analyzeUploadedCamerasTitle": "用已上傳的相機分析？",
+  "analyzeUploadedCamerasMessage": "相機 {cameras} 沒有影片。缺的那一段跑道不會有步幅和速度，平均值只算有影片的路段；跳遠一定要有沙坑相機。備註會記下缺哪幾台。",
+  "@analyzeUploadedCamerasMessage": {"placeholders": {"cameras": {"type": "String"}}},
+  "analyzeUploadedCamerasFailed": "無法開始分析：{reason}",
+  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}}
 }

@@ -1297,4 +1297,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraOccupied => '已使用';
+
+  @override
+  String get analyzeUploadedCameras => '用已上傳的相機分析';
+
+  @override
+  String get analyzeUploadedCamerasTitle => '用已上傳的相機分析？';
+
+  @override
+  String analyzeUploadedCamerasMessage(String cameras) {
+    return '相機 $cameras 沒有影片。缺的那一段跑道不會有步幅和速度，平均值只算有影片的路段；跳遠一定要有沙坑相機。備註會記下缺哪幾台。';
+  }
+
+  @override
+  String analyzeUploadedCamerasFailed(String reason) {
+    return '無法開始分析：$reason';
+  }
 }

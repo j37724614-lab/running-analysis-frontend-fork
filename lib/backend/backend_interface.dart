@@ -51,6 +51,10 @@ abstract class BackendInterface {
     String tempVideoId,
     AnchorResult? anchors,
   );
+
+  /// Starts the analysis of a pending session with the cameras that uploaded (a phone has no video
+  /// of it); returns the indexes of the missing cameras.
+  Future<List<int>> analyzeUploadedCameras(String runSessionId);
   Future<String> uploadVideo(int index, UploadVideoFile file);
   Future<LocalAnalysisRunRef> createLocalAnalysisRun({
     required String requestId,

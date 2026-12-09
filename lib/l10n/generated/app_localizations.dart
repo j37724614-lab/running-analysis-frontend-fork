@@ -2582,6 +2582,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已使用'**
   String get cameraOccupied;
+
+  /// No description provided for @analyzeUploadedCameras.
+  ///
+  /// In zh, this message translates to:
+  /// **'用已上傳的相機分析'**
+  String get analyzeUploadedCameras;
+
+  /// No description provided for @analyzeUploadedCamerasTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'用已上傳的相機分析？'**
+  String get analyzeUploadedCamerasTitle;
+
+  /// No description provided for @analyzeUploadedCamerasMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'相機 {cameras} 沒有影片。缺的那一段跑道不會有步幅和速度，平均值只算有影片的路段；跳遠一定要有沙坑相機。備註會記下缺哪幾台。'**
+  String analyzeUploadedCamerasMessage(String cameras);
+
+  /// No description provided for @analyzeUploadedCamerasFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'無法開始分析：{reason}'**
+  String analyzeUploadedCamerasFailed(String reason);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

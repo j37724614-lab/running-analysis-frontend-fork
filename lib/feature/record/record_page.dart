@@ -189,7 +189,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         } else if (isKicked) {
           errorMsg = l10n.kickedByHost;
         } else if (isMissingCameras) {
-          errorMsg = '這一趟相機 ${next.split(':').last} 沒有影片，不會自動分析';
+          errorMsg =
+              '這一趟相機 ${next.split(':').last} 沒有影片，不會自動分析。請重錄；'
+              '之後也可以在「上傳 → 選擇紀錄」用已上傳的相機分析';
         } else if (isMasterLost) {
           errorMsg = '房主離開超過 10 分鐘，伺服器已自動停止錄影';
         } else if (isRoomClosed) {
@@ -371,8 +373,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final camera = parts[1];
     return switch (parts.length > 2 ? parts[2] : '') {
       'uploadFailed' => '相機 $camera 上傳失敗：影片還在那台手機的待上傳佇列，網路恢復後按「通知所有裝置上傳」再傳',
-      'startFailed' || 'missedTake' => '相機 $camera 沒有開始錄影，這一趟不會分析，請停止後重錄',
-      _ => '相機 $camera 這一趟沒有影片，不會分析，請重錄',
+      'startFailed' || 'missedTake' => '相機 $camera 沒有開始錄影，這一趟不會自動分析，請停止後重錄',
+      _ => '相機 $camera 這一趟沒有影片，不會自動分析，請重錄',
     };
   }
 
