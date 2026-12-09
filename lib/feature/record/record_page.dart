@@ -179,6 +179,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         final isMissingCameras = next.startsWith('missingCameras:');
         final isMasterLost = next == 'masterLost';
         final isRoomClosed = next == 'roomClosed';
+        final isCameraFailed = next.startsWith('cameraFailed:');
+        final isWarning =
+            isKicked || isMissingCameras || isMasterLost || isRoomClosed || isCameraFailed;
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
@@ -190,6 +193,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           errorMsg = '房主離開超過 10 分鐘，伺服器已自動停止錄影';
         } else if (isRoomClosed) {
           errorMsg = '房間閒置超過 1 小時，已自動關閉';
+        } else if (isCameraFailed) {
+          errorMsg = _cameraFailedMessage(next);
         } else if (isInvalidCamPos) {
           final count = int.tryParse(next.split(':').last) ?? state.expectedCameraCount;
           errorMsg = l10n.invalidCameraPosition(count);
@@ -199,16 +204,15 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         toastification.show(
           context: context,
           title: Text(
-            isKicked || isMissingCameras || isMasterLost || isRoomClosed ? 'Warning' : 'Error',
+            isWarning ? 'Warning' : 'Error',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           description: Text(errorMsg),
-          type: isKicked || isMissingCameras || isMasterLost || isRoomClosed
-              ? ToastificationType.warning
-              : ToastificationType.error,
+          type: isWarning ? ToastificationType.warning : ToastificationType.error,
           style: ToastificationStyle.minimal,
           alignment: Alignment.bottomCenter,
-          autoCloseDuration: const Duration(seconds: 4),
+          // a take to record again: long enough to be seen from the field
+          autoCloseDuration: Duration(seconds: isCameraFailed ? 10 : 4),
         );
       }
     });
@@ -329,6 +333,17 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         Expanded(child: body),
       ],
     );
+  }
+
+  /// `cameraFailed:camera:reason` (see RecordController._onCameraFailed) in words.
+  static String _cameraFailedMessage(String notice) {
+    final parts = notice.split(':');
+    final camera = parts[1];
+    return switch (parts.length > 2 ? parts[2] : '') {
+      'uploadFailed' => '相機 $camera 上傳失敗：影片還在那台手機的待上傳佇列，網路恢復後按「通知所有裝置上傳」再傳',
+      'startFailed' || 'missedTake' => '相機 $camera 沒有開始錄影，這一趟不會分析，請停止後重錄',
+      _ => '相機 $camera 這一趟沒有影片，不會分析，請重錄',
+    };
   }
 
   void _showStorageWarning(String title, int freeBytes) {
@@ -1162,6 +1177,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                               ],
                             ),
                           ),
+                          // a camera that dropped out mid-upload would keep the room waiting
+                          if (state.role == RecordRole.master &&
+                              state.analysisMode == AnalysisMode.server)
+                            TextButton(
+                              onPressed: controller.stopWaitingForUploads,
+                              child: const Text('不等上傳，回到可錄影（影片會繼續在背景上傳）'),
+                            ),
                         ] else ...[
                           ElevatedButton(
                             key: GuideKeys.recordButtonKey,

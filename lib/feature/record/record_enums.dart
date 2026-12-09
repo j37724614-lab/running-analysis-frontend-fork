@@ -4,13 +4,23 @@ enum RecordRole { master, slave, none }
 
 enum RecordStatus { idle, connecting, ready, recording, uploading, finished }
 
-/// Why this camera ended a recording without a video (sent with its sync report).
+/// Why this camera has no video of a take, or could not upload it (sent with its sync report; the
+/// server tells the room, see [RecordMessageType.cameraFailed]).
 enum RecordingFailure {
+  /// starting the camera failed or timed out
+  startFailed,
+
   /// the camera was not recording when the stop came (the start failed or never happened)
   notRecording,
 
   /// stopping the camera failed
   stopFailed,
+
+  /// the video could not be read or kept for upload
+  notSaved,
+
+  /// the video is kept on this phone, but uploading it failed
+  uploadFailed,
 }
 
 class RecordMember {
@@ -87,6 +97,9 @@ enum RecordMessageType {
   pong,
   levelAlert,
   updateStorage,
+
+  /// from the server: a camera has no video of a take, or could not upload it
+  cameraFailed,
 }
 
 class RecordMessage {

@@ -149,6 +149,8 @@ class RecordController extends StateNotifier<RecordState> {
   void _listen(dynamic message) {
     _silentHeartbeats = 0;
     final json = jsonDecode(message);
+    // a message a newer server sends that this App does not know
+    if (!RecordMessageType.values.asNameMap().containsKey(json['type'])) return;
     final msg = RecordMessage.fromJson(json);
 
     switch (msg.type) {
@@ -233,6 +235,8 @@ class RecordController extends StateNotifier<RecordState> {
         uploadAllQueued();
         break;
       case RecordMessageType.uploadComplete:
+        // another take's videos (an earlier take finishing during this one): nothing to do here
+        if (msg.data['runSessionId'] != state.recordingSessionId) break;
         final isAllUploaded = msg.data['isAllUploaded'] == true;
         state = state.copyWith(
           sharedRunSessionId: msg.data['runSessionId'],
@@ -240,6 +244,9 @@ class RecordController extends StateNotifier<RecordState> {
           isAllUploaded: isAllUploaded,
           status: isAllUploaded ? RecordStatus.ready : state.status,
         );
+        break;
+      case RecordMessageType.cameraFailed:
+        _onCameraFailed(msg.data);
         break;
       case RecordMessageType.controlRequest:
         state = state.copyWith(pendingControlRequestFrom: msg.data['requesterId']);
@@ -344,6 +351,20 @@ class RecordController extends StateNotifier<RecordState> {
       queuedStopCount: queued ? state.queuedStopCount + 1 : state.queuedStopCount,
       error: notice,
     );
+  }
+
+  /// A camera has no video of a take, or could not upload it: the host is told (to record the take
+  /// again), and phones waiting for that take to finish uploading stop waiting. Their own videos
+  /// keep uploading.
+  void _onCameraFailed(Map<String, dynamic> data) {
+    final session = data['recordingSessionId'];
+    final cameraIndex = data['cameraIndex'];
+    final waiting =
+        state.status == RecordStatus.uploading && state.stoppedRecording?.runSessionId == session;
+    final notice = state.role == RecordRole.master && cameraIndex is int
+        ? 'cameraFailed:${cameraIndex + 1}:${data['reason']}'
+        : null;
+    state = state.copyWith(status: waiting ? RecordStatus.ready : null, error: notice);
   }
 
   /// Catches up with the room on (re)joining it: a take that ended meanwhile is stopped (right
@@ -640,9 +661,14 @@ class RecordController extends StateNotifier<RecordState> {
           'deviceId': _deviceId,
           'deviceName': _deviceName,
           'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
+          'recordingSessionId': state.recordingSessionId,
         },
       ),
     );
+    final failure = _unsentFailure;
+    if (failure != null && failure.session == state.recordingSessionId) {
+      _reportFailureToRoom(failure.reason);
+    }
   }
 
   /// Back in the room: the server has a fresh entry for this phone, so tell it again what it knew.
@@ -833,9 +859,30 @@ class RecordController extends StateNotifier<RecordState> {
     setAnchor(null);
   }
 
-  void reportRecordingFailure(String message) {
+  /// This camera's part of the take failed ([message] for its user). With a [failure] the room is
+  /// told too, so the host is not left waiting for a video that will not come.
+  void reportRecordingFailure(String message, {RecordingFailure? failure}) {
     _activeLocalRequestId = null;
     state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false, error: message);
+    if (failure != null && state.analysisMode == AnalysisMode.server) {
+      _reportFailureToRoom(failure);
+    }
+  }
+
+  /// The last failure sent while the connection may be gone: sent again on rejoining (the server
+  /// ignores a repeat).
+  ({String? session, RecordingFailure reason})? _unsentFailure;
+
+  void _reportFailureToRoom(RecordingFailure failure) {
+    _unsentFailure = (session: state.recordingSessionId, reason: failure);
+    reportSyncTiming(failure: failure);
+  }
+
+  /// The host stops waiting for this take's uploads (a camera dropped out mid-upload): the room can
+  /// record again while the videos keep uploading in the background.
+  void stopWaitingForUploads() {
+    if (state.status != RecordStatus.uploading || state.analysisMode != AnalysisMode.server) return;
+    state = state.copyWith(status: RecordStatus.ready);
   }
 
   void setAnalysisMode(AnalysisMode mode) {

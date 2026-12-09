@@ -376,7 +376,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         if (camera == null || !camera.value.isInitialized || camera.value.isRecordingVideo) {
           ref
               .read(recordControllerProvider.notifier)
-              .reportRecordingFailure('無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。');
+              .reportRecordingFailure(
+                '無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。',
+                failure: RecordingFailure.startFailed,
+              );
           return;
         }
         // Every phone waits for the same start time on the server clock, so the videos line up.
@@ -397,10 +400,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
           }
           ref
               .read(recordControllerProvider.notifier)
-              .reportRecordingFailure('開始錄影超過 15 秒沒有回應，已停止等待，請重新錄影。');
+              .reportRecordingFailure(
+                '開始錄影超過 15 秒沒有回應，已停止等待，請重新錄影。',
+                failure: RecordingFailure.startFailed,
+              );
         } catch (e) {
           if (kDebugMode) print('錄影啟動失敗: $e');
-          ref.read(recordControllerProvider.notifier).reportRecordingFailure('無法開始錄影：$e');
+          ref
+              .read(recordControllerProvider.notifier)
+              .reportRecordingFailure('無法開始錄影：$e', failure: RecordingFailure.startFailed);
         }
       } else if (next == RecordStatus.uploading) {
         final recordController = ref.read(recordControllerProvider.notifier);
@@ -479,7 +487,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       controller.reportRecordingFailure('停止錄影超過 30 秒沒有回應，影片沒有存進佇列，請重新錄影。');
     } catch (e) {
       if (kDebugMode) print('停止錄影或加入佇列失敗: $e');
-      controller.reportRecordingFailure('無法把影片加入待上傳佇列：$e');
+      controller.reportRecordingFailure('無法把影片加入待上傳佇列：$e', failure: RecordingFailure.notSaved);
     }
   }
 
@@ -487,6 +495,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     if (_recordedFile == null || _isUploading) return;
 
     final controller = ref.read(recordControllerProvider.notifier);
+    // until the video is in the upload queue, a failure leaves the room without it
+    var failure = RecordingFailure.notSaved;
 
     if (mounted) {
       setState(() {
@@ -516,6 +526,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       final uploadFile = await _toUploadFile(_recordedFile!);
       // 先存進待上傳佇列再上傳：上傳失敗時影片留在佇列裡，可以重試或下載備份。
       final uploaded = await controller.queueRecording(uploadFile, snapshot, uploadNow: true);
+      failure = RecordingFailure.uploadFailed;
       if (!uploaded) throw Exception('上傳失敗，影片已保留在待上傳佇列');
 
       if (kDebugMode) print('自動上傳完成: 相機 ${snapshot.cameraIndex + 1}');
@@ -531,7 +542,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       }
     } catch (e) {
       if (kDebugMode) print('上傳過程發生錯誤: $e');
-      controller.reportRecordingFailure('錄影分析無法開始：$e');
+      controller.reportRecordingFailure('錄影分析無法開始：$e', failure: failure);
       if (mounted) {
         setState(() {
           _isUploading = false;

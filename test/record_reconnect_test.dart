@@ -72,6 +72,7 @@ void main() {
         'deviceId': deviceId,
         'deviceName': '',
         'isRecording': false,
+        'recordingSessionId': null,
       });
 
       h.roomStatus(myId: 'cam-again');
