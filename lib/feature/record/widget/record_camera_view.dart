@@ -10,6 +10,7 @@ import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/camera_in_use.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
@@ -88,6 +89,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     _initializeCamera();
     _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
     _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
+    if (!kIsWeb) unawaited(photosBackup.retryPending()); // videos Photos refused last time
   }
 
   /// Shows the host what this camera sees, from the preview on screen (the camera itself is not
@@ -496,12 +498,17 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   void _listenToQueuedStops() {
     ref.listen<int>(recordControllerProvider.select((s) => s.queuedStopCount), (prev, next) {
       if (prev == null || next <= prev) return;
-      final snapshot = ref.read(recordControllerProvider).stoppedRecording;
-      if (snapshot != null) unawaited(_stopAndQueue(snapshot));
+      final state = ref.read(recordControllerProvider);
+      final snapshot = state.stoppedRecording;
+      if (snapshot != null) {
+        unawaited(_stopAndQueue(snapshot, backUpToPhotos: state.stoppedTakeIncomplete));
+      }
     });
   }
 
-  Future<void> _stopAndQueue(RecordingSnapshot snapshot) async {
+  /// A take that misses a camera, or that this phone recorded past, may never be analysed: its video
+  /// also goes to Photos, before the queue takes the file.
+  Future<void> _stopAndQueue(RecordingSnapshot snapshot, {bool backUpToPhotos = false}) async {
     final controller = ref.read(recordControllerProvider.notifier);
     try {
       final file = await _stopAtScheduledTime(controller);
@@ -509,12 +516,20 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
         return;
       }
+      final backup = backUpToPhotos && !kIsWeb ? await photosBackup.save(file.path) : null;
       await controller.queueRecording(await _toUploadFile(file), snapshot);
       if (mounted) {
         toastification.show(
           context: context,
           title: const Text('已加入待上傳佇列', style: TextStyle(fontWeight: FontWeight.bold)),
-          description: Text('相機 ${snapshot.cameraIndex + 1} 的影片已存在這台裝置，會在背景上傳。'),
+          description: Text(
+            '相機 ${snapshot.cameraIndex + 1} 的影片已存在這台裝置，會在背景上傳。'
+            '${switch (backup) {
+              PhotosBackupResult.inPhotos => '這一趟不完整，也另存了一份到相簿。',
+              PhotosBackupResult.pending => '存進相簿失敗，先留在 App 內，之後會自動再存。',
+              _ => '',
+            }}',
+          ),
           type: ToastificationType.info,
           style: ToastificationStyle.minimal,
           alignment: Alignment.bottomCenter,
@@ -604,8 +619,27 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     // _previewTimer?.cancel();
     _snapshotTimer?.cancel();
     unawaited(_levelSubscription?.cancel());
-    _controller?.dispose();
+    final camera = _controller;
+    if (!kIsWeb && camera != null && camera.value.isRecordingVideo) {
+      unawaited(_rescueRecording(camera));
+    } else {
+      camera?.dispose();
+    }
     super.dispose();
+  }
+
+  /// The page closed mid-take (for example, the phone left the room): the video would be lost with
+  /// the camera, so it ends here and goes to Photos, from where it can be uploaded into its take by
+  /// hand (上傳 → 選擇紀錄). The camera is released after that.
+  static Future<void> _rescueRecording(CameraController camera) async {
+    try {
+      final file = await camera.stopVideoRecording().timeout(const Duration(seconds: 10));
+      await photosBackup.save(file.path);
+    } catch (e) {
+      if (kDebugMode) print('錄影中關閉頁面，影片沒能存進相簿: $e');
+    } finally {
+      await camera.dispose();
+    }
   }
 
   @override

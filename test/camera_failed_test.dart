@@ -263,6 +263,7 @@ void main() {
         async.flushMicrotasks();
 
         expect(h.state.queuedStopCount, 1);
+        expect(h.state.stoppedTakeIncomplete, isTrue); // it runs into the next take
         expect(h.state.stoppedRecording?.runSessionId, 's1');
         expect(h.state.stoppedRecording?.runnerId, 'athlete-a');
         expect(h.state.status, RecordStatus.recording);

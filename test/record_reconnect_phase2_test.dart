@@ -190,7 +190,26 @@ void main() {
         expect(h.state.status, RecordStatus.ready);
         expect(h.state.queuedStopCount, 1);
         expect(h.state.stoppedRecording?.runSessionId, 's1');
+        expect(h.state.stoppedTakeIncomplete, isTrue);
         expect(h.state.error, isNull);
+        h.container.dispose();
+      });
+    });
+
+    test('only that take is incomplete: the next one with every camera is not', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.joinAsCamera(async);
+        _start(h, async);
+        h.channel.fromServer('stopRecording', _stop(missing: [0]));
+        async.flushMicrotasks();
+
+        _start(h, async, session: 's2');
+        h.channel.fromServer('stopRecording', _stop());
+        async.flushMicrotasks();
+
+        expect(h.state.stoppedRecording?.runSessionId, 's2');
+        expect(h.state.stoppedTakeIncomplete, isFalse);
         h.container.dispose();
       });
     });

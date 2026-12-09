@@ -350,6 +350,7 @@ class RecordController extends StateNotifier<RecordState> {
       status: queued ? RecordStatus.ready : RecordStatus.uploading,
       isAllUploaded: false,
       queuedStopCount: queued ? state.queuedStopCount + 1 : state.queuedStopCount,
+      stoppedTakeIncomplete: missing.isNotEmpty || keepForLater,
       error: notice,
     );
   }

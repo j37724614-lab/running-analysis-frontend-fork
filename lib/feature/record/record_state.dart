@@ -49,6 +49,8 @@ class RecordState {
   final DateTime? recordedAt;
   final RecordingSnapshot? stoppedRecording; // this device's last recording, as it stopped
   final int queuedStopCount; // bumped when a slow-mode stop should go straight to the queue
+  // the last stopped take misses a camera, or this phone's video runs past it: a copy goes to Photos
+  final bool stoppedTakeIncomplete;
   final List<PendingVideoUpload> uploadQueue;
 
   // This device's member id in the room (sent by the server in roomStatus)
@@ -99,6 +101,7 @@ class RecordState {
     this.recordedAt,
     this.stoppedRecording,
     this.queuedStopCount = 0,
+    this.stoppedTakeIncomplete = false,
     this.uploadQueue = const [],
     this.myMemberId,
     this.notReadyAlertTick = 0,
@@ -153,6 +156,7 @@ class RecordState {
     DateTime? recordedAt,
     RecordingSnapshot? stoppedRecording,
     int? queuedStopCount,
+    bool? stoppedTakeIncomplete,
     List<PendingVideoUpload>? uploadQueue,
     bool clearRoomId = false,
     bool clearMembers = false,
@@ -203,6 +207,7 @@ class RecordState {
       recordedAt: recordedAt ?? this.recordedAt,
       stoppedRecording: stoppedRecording ?? this.stoppedRecording,
       queuedStopCount: queuedStopCount ?? this.queuedStopCount,
+      stoppedTakeIncomplete: stoppedTakeIncomplete ?? this.stoppedTakeIncomplete,
       uploadQueue: uploadQueue ?? this.uploadQueue,
       myMemberId: myMemberId ?? this.myMemberId,
       notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,

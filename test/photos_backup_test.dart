@@ -1,0 +1,137 @@
+@TestOn('vm')
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup_io.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup_result.dart';
+
+/// Photos as a list of saved paths; refuses while [refusing].
+class _FakePhotos {
+  final List<String> saved = [];
+  bool refusing = false;
+  int refusals = 0;
+
+  Future<void> put(String path) async {
+    if (refusing) {
+      refusals++;
+      throw Exception('no permission');
+    }
+    saved.add(File(path).readAsStringSync());
+  }
+}
+
+void main() {
+  late Directory documents;
+  late _FakePhotos photos;
+  late PhotosBackup backup;
+
+  setUp(() async {
+    documents = await Directory.systemTemp.createTemp('photos_backup');
+    photos = _FakePhotos();
+    backup = PhotosBackup(() async => documents, photos.put);
+  });
+  tearDown(() => documents.delete(recursive: true));
+
+  String recording(String content) {
+    final file = File('${documents.path}/REC_$content.mp4')..writeAsStringSync(content);
+    return file.path;
+  }
+
+  List<String> pending() {
+    final dir = Directory('${documents.path}/pending_photos');
+    if (!dir.existsSync()) return [];
+    return [
+      for (final file in dir.listSync()..sort((a, b) => a.path.compareTo(b.path)))
+        File(file.path).readAsStringSync(),
+    ];
+  }
+
+  test('a recording goes to Photos and stays where it is for the upload queue', () async {
+    final path = recording('take1');
+
+    expect(await backup.save(path), PhotosBackupResult.inPhotos);
+
+    expect(photos.saved, ['take1']);
+    expect(File(path).existsSync(), isTrue);
+    expect(pending(), isEmpty);
+  });
+
+  test('when Photos refuses, a copy waits in the App and the recording stays', () async {
+    photos.refusing = true;
+    final path = recording('take1');
+
+    expect(await backup.save(path), PhotosBackupResult.pending);
+
+    expect(pending(), ['take1']);
+    expect(File(path).existsSync(), isTrue);
+  });
+
+  test('the waiting copies go to Photos in recording order once it takes videos again', () async {
+    photos.refusing = true;
+    await backup.save(recording('take1'));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    await backup.save(recording('take2'));
+    photos.refusing = false;
+
+    expect(await backup.retryPending(), 2);
+
+    expect(photos.saved, ['take1', 'take2']);
+    expect(pending(), isEmpty);
+  });
+
+  test('a later recording that reaches Photos brings the waiting ones along', () async {
+    photos.refusing = true;
+    await backup.save(recording('take1'));
+    photos.refusing = false;
+
+    await backup.save(recording('take2'));
+    for (var i = 0; i < 100 && pending().isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    expect(photos.saved, ['take2', 'take1']);
+    expect(pending(), isEmpty);
+  });
+
+  test('a retry stops at the first refusal and keeps the rest', () async {
+    photos.refusing = true;
+    await backup.save(recording('take1'));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    await backup.save(recording('take2'));
+
+    photos.refusals = 0;
+
+    expect(await backup.retryPending(), 0);
+
+    expect(photos.refusals, 1); // one permission prompt or timeout, not one per video
+    expect(pending(), ['take1', 'take2']);
+  });
+
+  test('a recording that cannot be read is reported as not copied', () async {
+    photos.refusing = true;
+
+    expect(await backup.save('${documents.path}/gone.mp4'), PhotosBackupResult.failed);
+  });
+
+  test('two retries at once share one round', () async {
+    photos.refusing = true;
+    await backup.save(recording('take1'));
+    photos.refusing = false;
+    final gate = Completer<void>();
+    final slow = PhotosBackup(() async => documents, (path) async {
+      await gate.future;
+      await photos.put(path);
+    });
+
+    final first = slow.retryPending();
+    final second = slow.retryPending();
+    gate.complete();
+
+    expect(await first, 1);
+    expect(await second, 1);
+    expect(photos.saved, ['take1']);
+  });
+}

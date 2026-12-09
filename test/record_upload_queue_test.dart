@@ -152,6 +152,7 @@ void main() {
     final state = c.read(recordControllerProvider);
     expect(state.status, RecordStatus.ready);
     expect(state.queuedStopCount, 1);
+    expect(state.stoppedTakeIncomplete, isFalse); // every camera has it: no copy in Photos
     final snap = state.stoppedRecording!;
     expect((snap.runSessionId, snap.runnerId, snap.cameraIndex, snap.cameraCount), ('S1', 'runner-1', 1, 2));
     expect((snap.isLongJump, snap.note, snap.anchors?.runwayWidthM), (true, 'trial 1', 1.22));

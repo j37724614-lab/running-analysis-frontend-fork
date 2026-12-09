@@ -66,6 +66,7 @@ dependencies:
     path: ../../runner-pose-ondevice/flutter/runner_pose
   sensors_plus: ^7.1.1
   image: ^4.13.1
+  gal: ^2.3.3
 
 dev_dependencies:
   flutter_test:
