@@ -243,6 +243,60 @@ void main() {
     });
   });
 
+  group('a camera back during the next take, still recording the one before', () {
+    test('ends that video, keeps it for upload under its take, and sits this take out', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.joinAsCamera(async);
+        _start(h, async, runner: 'athlete-a');
+        h.channel.dropFromServer();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+        expect(h.channel.sentData('joinRoom').single['recordingSessionId'], 's1');
+
+        h.roomStatus(
+          extra: {
+            'recordingStatus': 'recording',
+            'recording': {'recordingSessionId': 's2', 'runnerId': 'athlete-b'},
+          },
+        );
+        async.flushMicrotasks();
+
+        expect(h.state.queuedStopCount, 1);
+        expect(h.state.stoppedRecording?.runSessionId, 's1');
+        expect(h.state.stoppedRecording?.runnerId, 'athlete-a');
+        expect(h.state.status, RecordStatus.recording);
+        expect(h.state.sittingOutTake, isTrue);
+        expect(h.state.recordingSessionId, 's2');
+        h.container.dispose();
+      });
+    });
+
+    test('a camera back during the same take keeps recording it', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.joinAsCamera(async);
+        _start(h, async);
+        h.channel.dropFromServer();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+
+        h.roomStatus(
+          extra: {
+            'recordingStatus': 'recording',
+            'recording': {'recordingSessionId': 's1'},
+          },
+        );
+        async.flushMicrotasks();
+
+        expect(h.state.queuedStopCount, 0);
+        expect(h.state.sittingOutTake, isFalse);
+        expect(h.state.recordingSessionId, 's1');
+        h.container.dispose();
+      });
+    });
+  });
+
   test('the host can stop waiting for the uploads, and only while waiting', () {
     fakeAsync((async) {
       final h = RecordHarness();

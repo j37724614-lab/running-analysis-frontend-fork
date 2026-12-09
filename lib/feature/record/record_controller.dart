@@ -321,7 +321,7 @@ class RecordController extends StateNotifier<RecordState> {
   /// Ends this phone's part of a take with the room's stop: when to stop, how to upload, and which
   /// cameras have no video in it. A take the server stopped because its host was gone too long
   /// says so to everyone.
-  void _applyStop(Map<String, dynamic> data) {
+  void _applyStop(Map<String, dynamic> data, {bool keepForLater = false}) {
     final missing = [
       for (final index in data['missingCameraIndexes'] as List? ?? const []) (index as int) + 1,
     ];
@@ -341,7 +341,8 @@ class RecordController extends StateNotifier<RecordState> {
     // either: the videos are kept and queued as in slow-network mode. Queued, the camera view stops
     // recording and queues the video, and the room is free right away.
     final queued =
-        (slowNetworkMode || missing.isNotEmpty) && state.analysisMode == AnalysisMode.server;
+        (slowNetworkMode || missing.isNotEmpty || keepForLater) &&
+        state.analysisMode == AnalysisMode.server;
     state = state.copyWith(
       slowNetworkMode: slowNetworkMode,
       pauseAutoUpload: data['pauseAutoUpload'] ?? state.pauseAutoUpload,
@@ -377,6 +378,13 @@ class RecordController extends StateNotifier<RecordState> {
       _applyStop(Map<String, dynamic>.from(data['lastStop'] as Map? ?? const {}));
     } else if (roomRecording == 'recording') {
       final session = (data['recording'] as Map?)?['recordingSessionId'];
+      final recordsAnotherTake =
+          state.status == RecordStatus.recording &&
+          !state.sittingOutTake &&
+          state.recordingSessionId != session;
+      // still recording a take the room stopped while this phone was away (and has started the
+      // next one since): that take's video ends now and is kept for upload; this take is sat out
+      if (recordsAnotherTake) _applyStop(const {}, keepForLater: true);
       if (state.status != RecordStatus.recording) {
         state = state.copyWith(
           status: RecordStatus.recording,
