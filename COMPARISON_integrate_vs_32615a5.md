@@ -1,7 +1,7 @@
 # 目前分支 vs 上游 `32615a5`：逐項對齊評估
 
 產生日期：2026-12-07（Asia/Taipei）
-最後更新：2026-12-10（12/10 的現場修正與分析時間上限已上線，見「目前分支獨有」最後幾列）；2026-12-08，U2、U3、U5、U7、U10–U15 已對齊並上線，U4 只帶規格同步（另加 FPS 同步）、U6 也已上線；U16 決定不對齊；還沒對齊的是 U1、U8、U9
+最後更新：2026-12-10（12/10 的現場修正、分析時間上限、分析恢復與結果檢查已上線，見「目前分支獨有」最後幾列）；2026-12-08，U2、U3、U5、U7、U10–U15 已對齊並上線，U4 只帶規格同步（另加 FPS 同步）、U6 也已上線；U16 決定不對齊；還沒對齊的是 U1、U8、U9
 
 ## 比較目標
 
@@ -421,6 +421,7 @@
 | 缺相機的那一趟可以用已上傳的相機分析（「上傳 → 選擇紀錄」；跳遠一定要有沙坑相機；備註記下缺哪幾台），伺服器 `POST /run_session/{id}/analyze_uploaded`；12/10 上線 | `upload/widget/upload_seperately_view.dart`、`upload/upload_controller.dart`、後端 `routes/upload.py` |
 | 不完整的那一趟（缺相機、或錄過頭）和錄影中頁面被關掉時，影片另存一份到手機相簿；存不進去先放 App 的 `pending_photos`，之後自動補存；只有 App（套件 `gal`）；12/10 上線（App 要重建） | `record/photos_backup/`、`record/widget/record_camera_view.dart`、`ios/Runner/Info.plist` |
 | 每一趟分析在獨立的子程式跑，超過 5 分鐘就停掉、那一趟標成失敗，後面排隊的繼續（以前卡住會擋住後面全部）；伺服器開機不再預先載入模型；只改後端，12/10 下午上線 | 後端 `utils/analysis_worker.py`、`routes/upload.py` |
+| 後端重開時中斷的分析自動重新排隊（最多 3 次）、後端當掉時分析子程式跟著停、失敗原因存起來並在 App 和網頁顯示、失敗的那一趟可以「重新分析」（12/10 13:22 上線）；分析完成但平均速度低於 1 m/s 改成失敗並寫明要檢查錨點或拍法、cron 讓 18000／18001 開機和當掉後自動回來（只改後端，12/10 13:56 上線） | `playback/widget/reanalyze_session_dialog.dart`、`session_actions_view.dart`、`video_player_view.dart`、`runner_history_view.dart`；後端 `utils/analysis_queue.py`、`utils/analysis_worker.py`、`routes/upload.py`、`keep_services_up.sh` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）、12/10 加的 `gal`（存相簿）。
