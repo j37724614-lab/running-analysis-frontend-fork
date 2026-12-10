@@ -411,9 +411,18 @@
 | 房主看各相機畫面（每 10 秒截預覽、附水平儀角度）、相機被撞歪或移動 5° 以上通知房主（12/8 上線，取自 fitness 12/8 版） | `record/widget/camera_preview_grid.dart`、`record/camera_snapshot/`、`record/level/level_shift_monitor.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
 | 手機剩餘空間提醒（錄影手機每分鐘回報剩餘空間，低於 2 GB 橘字、低於 500 MB 紅字並提醒房主和那台手機；只有 App 會回報，網頁版不回報；12/8 上線，取自 fitness 12/8 版） | `record/storage/`、`record/record_controller.dart`、`record/record_page.dart`、`ios/Runner/AppDelegate.swift`、`android/.../MainActivity.kt`、後端 `routes/record.py` |
 | 房主離開 10 分鐘自動停錄（錄影中房主不在滿 10 分鐘，伺服器每 15 秒檢查並代為送出同步停止，附原因 masterLost；相機和回來的房主會看到提醒；舊版 App 也會停，只是沒有提醒文字；12/8 上線，取自 fitness 12/8 版） | `record/record_controller.dart`、`record/record_page.dart`、後端 `routes/record.py`、`main.py` |
+| 房間閒置 1 小時自動關閉（加入、錄影、上傳、標錨點、調 FPS 等有人操作才算有在用；心跳、對時、剩餘空間、預覽畫面不算），每台手機收到通知後離開；12/10 上線 | `record/record_controller.dart`、`record/record_page.dart`、後端 `routes/record.py` |
+| 手機名字（房主在成員名單靠名字認手機；只帶相機編號的重新加入保留原名）、按「離開房間」先確認並列出會失去的東西、伺服器紀錄分得出主動離開和斷線；12/10 上線 | `record/record_controller.dart`、`record/leave_room_warning.dart`、`record/record_page.dart`、後端 `routes/record.py` |
+| 錄影頁螢幕不自動關、0.5x／1x／2x 鏡頭預設；12/10 上線 | `record/widget/record_camera_view.dart`、`record/lens/` |
+| 沒錄到的相機（開始失敗、停止失敗、沒存進佇列、上傳失敗、錯過整趟）回報房間，房主馬上收到通知，房間不再卡在上傳中，房主另有「不等上傳」按鈕；別趟的「全部上傳完成」不再影響這一趟；12/10 上線 | `record/record_controller.dart`、`record/record_page.dart`、`record/widget/record_camera_view.dart`、後端 `routes/record.py` |
+| 錄影中切全螢幕不再重開相機（網頁版錄影中不給切）；換 FPS、換鏡頭等錄完再重開；12/10 上線 | `record/camera_in_use.dart`、`record/widget/record_camera_view.dart` |
+| 待上傳佇列的影片放在檔案裡，不再整支留在記憶體；錄影檔移進佇列（不複製），上傳時直接從檔案讀，傳完就刪；寫檔先寫暫存再改名，壞一筆不影響其他筆；12/10 上線（App 要重建） | `record/upload_queue/`、`entities/upload_video_file.dart`、`backend/rest_backend_repo.dart` |
+| 斷線的相機跨過換人：連回來時立刻結束上一趟、照上一趟存，這一趟改旁觀；伺服器也把它列為這一趟缺相機；12/10 上線 | `record/record_controller.dart`、後端 `routes/record.py` |
+| 缺相機的那一趟可以用已上傳的相機分析（「上傳 → 選擇紀錄」；跳遠一定要有沙坑相機；備註記下缺哪幾台），伺服器 `POST /run_session/{id}/analyze_uploaded`；12/10 上線 | `upload/widget/upload_seperately_view.dart`、`upload/upload_controller.dart`、後端 `routes/upload.py` |
+| 不完整的那一趟（缺相機、或錄過頭）和錄影中頁面被關掉時，影片另存一份到手機相簿；存不進去先放 App 的 `pending_photos`，之後自動補存；只有 App（套件 `gal`）；12/10 上線（App 要重建） | `record/photos_backup/`、`record/widget/record_camera_view.dart`、`ios/Runner/Info.plist` |
 
 套件差異：
-- 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）。
+- 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）、12/10 加的 `gal`（存相簿）。
 - 上游多了 `image`、`date_field`、`tuple`、`expansion_tile_group`、`lottie`。`sensors_plus` 已隨 U3 加進來。
 - 目前分支在 `c627029` 刪掉了 4 個沒用到的套件，在 `ab4c504` 刪掉了 `lottie`（載入動畫改用自己畫的）。對齊時，只把實際用到的套件加回來。
 
