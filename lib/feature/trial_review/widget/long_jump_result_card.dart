@@ -56,9 +56,22 @@ const _warningText = {
   'board_partly_covered': '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。',
   'too_few_pose_frames': '骨架幀數太少，無法分析。',
   'run_direction_mismatch': '有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。',
+  'approach_board_step_not_seen_by_runway_camera':
+      '助跑機沒有拍到踩板那一步，最後三步的步幅與助跑速度無法量測（沙坑機沒有助跑道的標定，不用它推算）。請讓助跑機拍到起跳板和板後約 2 公尺。',
+  'approach_runway_partial': '助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。',
+  'approach_runway_no_homography': '助跑機沒有標定（錨點），最後三步無法量測。',
+  'approach_runway_no_pose': '助跑機沒有追蹤到選手，最後三步無法量測。',
+  'approach_from_board_step_not_line': '沒有偵測到起跳線，最後幾步的位置以踩板的腳尖為 0 點。',
 };
 
 String _cm(double m) => '${(m.abs() * 100).round()} cm';
+
+/// Approach-speed caption: how many of the last three strides were measured.
+String _approachNote(List<double> strides) {
+  final n = strides.where((v) => v > 0).length;
+  if (n == 0) return '無法量測';
+  return n >= 3 ? '最後三步平均' : '最後 $n 步平均';
+}
 String _s(double? v) => v == null ? '—' : v.toStringAsFixed(2);
 
 // ── Card ─────────────────────────────────────────────────────
@@ -341,7 +354,7 @@ class _JumpView extends StatelessWidget {
             ],
             _Kpi(label: '騰空時間', value: _s(r.flightTimeS), unit: 's', note: '離板 → 落沙'),
             _Kpi(label: '觸板時間', value: _s(r.contactTimeS), unit: 's', note: '踩板 → 離板'),
-            _Kpi(label: '助跑速度', value: _s(r.approach?.speedMps), unit: 'm/s', note: '最後三步平均'),
+            _Kpi(label: '助跑速度', value: _s(r.approach?.speedMps), unit: 'm/s', note: _approachNote(strides)),
             if (!r.isFoul) ...[
               if (behind != null && behind < 0)
                 _Kpi(label: '超線', value: '${(behind.abs() * 100).round()}', unit: 'cm', note: '疑似犯規', color: _warn)
@@ -351,6 +364,9 @@ class _JumpView extends StatelessWidget {
                   value: behind == null ? '—' : '${(behind * 100).round()}',
                   unit: 'cm',
                   note: '起跳點到起跳線',
+                  onTap: behind == null || r.officialM == null
+                      ? null
+                      : () => showBoardLossDetail(context, r, takeoffImageUrl: takeoffImageUrl),
                 ),
             ],
           ],
@@ -737,7 +753,17 @@ class _Kpi {
   final String note;
   final Color color;
 
-  const _Kpi({required this.label, required this.value, required this.unit, required this.note, this.color = _ink});
+  /// Tapping the tile opens its detail (null: not tappable).
+  final VoidCallback? onTap;
+
+  const _Kpi({
+    required this.label,
+    required this.value,
+    required this.unit,
+    required this.note,
+    this.color = _ink,
+    this.onTap,
+  });
 }
 
 class _KpiGrid extends StatelessWidget {
@@ -775,7 +801,7 @@ class _KpiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final box = Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: _tile,
@@ -785,7 +811,12 @@ class _KpiTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tile.label, style: const TextStyle(fontSize: 12, color: _ink2)),
+          Row(
+            children: [
+              Expanded(child: Text(tile.label, style: const TextStyle(fontSize: 12, color: _ink2))),
+              if (tile.onTap != null) const Icon(Icons.chevron_right, size: 16, color: _muted),
+            ],
+          ),
           const SizedBox(height: 2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -802,6 +833,11 @@ class _KpiTile extends StatelessWidget {
           Text(tile.note, style: const TextStyle(fontSize: 11, color: _muted)),
         ],
       ),
+    );
+    if (tile.onTap == null) return box;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(borderRadius: BorderRadius.circular(12), onTap: tile.onTap, child: box),
     );
   }
 }
@@ -1477,4 +1513,219 @@ class LongJumpEventBar extends ConsumerWidget {
       ),
     );
   }
+}
+
+// ── Board loss detail ────────────────────────────────────────
+
+/// Opens the 踏板損失 detail: where the toe left the ground, the take-off line, and the official
+/// result against the distance actually jumped from the toe.
+Future<void> showBoardLossDetail(BuildContext context, LongJumpResult r, {String? takeoffImageUrl}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: BoardLossDetail(result: r, takeoffImageUrl: takeoffImageUrl),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The board loss in numbers and a schematic: toe → take-off line (the loss) → landing.
+class BoardLossDetail extends StatelessWidget {
+  final LongJumpResult result;
+  final String? takeoffImageUrl;
+
+  const BoardLossDetail({super.key, required this.result, this.takeoffImageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = result;
+    final loss = r.takeoffBehindLineM ?? 0;
+    final official = r.officialM ?? 0;
+    // actual_m = into the pit + board offset + toe-to-line = official + loss; fall back to that sum
+    final actual = r.actualM ?? official + loss;
+    final lossCm = (loss * 100).round();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('踏板損失', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _ink)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 20),
+              onPressed: () => Navigator.of(context).maybePop(),
+              tooltip: '關閉',
+            ),
+          ],
+        ),
+        Text(
+          '正式成績從起跳線量；你的腳尖在線後 $lossCm cm 起跳，這段不算進成績。',
+          style: const TextStyle(fontSize: 13, color: _ink2, height: 1.4),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 150,
+          child: CustomPaint(
+            painter: _BoardLossPainter(officialM: official, actualM: actual, lossM: loss),
+            size: Size.infinite,
+          ),
+        ),
+        const Text(
+          '示意圖：損失那一段放大畫，其他照比例',
+          style: TextStyle(fontSize: 11, color: _muted),
+        ),
+        const SizedBox(height: 12),
+        _lossRow('實際跳距（從起跳腳尖量）', '${actual.toStringAsFixed(2)} m', _ink2),
+        _lossRow('正式成績（從起跳線量）', '${official.toStringAsFixed(2)} m', _ink),
+        const Divider(height: 18, color: _line),
+        _lossRow('踏板損失（實際 − 正式）', '$lossCm cm', _warn, bold: true),
+        if (lossCm > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '同樣這一跳，如果腳尖剛好踩在起跳線上，成績約 ${actual.toStringAsFixed(2)} m（多 $lossCm cm）。',
+              style: const TextStyle(fontSize: 12, color: _ink2, height: 1.4),
+            ),
+          ),
+        if (takeoffImageUrl != null) ...[
+          const SizedBox(height: 16),
+          _Evidence(
+            title: '起跳檢查圖',
+            caption: r.takeoff?.partialBoard ?? false
+                ? '黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）'
+                : '線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）',
+            imageUrl: takeoffImageUrl!,
+          ),
+        ],
+      ],
+    );
+  }
+
+  static Widget _lossRow(String label, String value, Color color, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: _ink2))),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: bold ? 17 : 15,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+            color: color,
+            fontFeatures: _tabular,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Runway → board → sand, left to right: toe dot, take-off line, landing mark, and two brackets
+/// (actual from the toe above, official from the line below).  The loss segment is drawn wider than
+/// its scale so a 10–20 cm gap stays visible next to a 5 m jump.
+class _BoardLossPainter extends CustomPainter {
+  final double officialM;
+  final double actualM;
+  final double lossM;
+
+  _BoardLossPainter({required this.officialM, required this.actualM, required this.lossM});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 12.0, right = 12.0;
+    final w = size.width - left - right;
+    final groundY = size.height * 0.55;
+    // loss gets at least 14 % of the width; the jump fills the rest in proportion
+    final lossW = lossM <= 0 ? 0.0 : math.max(w * 0.14, w * lossM / math.max(actualM, 0.01));
+    final toeX = left + 6;
+    final lineX = toeX + lossW;
+    final landX = left + w - 10;
+
+    // runway, board (20 cm wide, drawn at the loss segment's scale when it is short), sand
+    final runway = Paint()..color = _runway;
+    final sand = Paint()..color = _sand;
+    final pitX = lineX + (landX - lineX) * 0.32;
+    canvas.drawRect(Rect.fromLTRB(left, groundY, pitX, groundY + 14), runway);
+    canvas.drawRect(Rect.fromLTRB(pitX, groundY, left + w, groundY + 14), sand);
+    final boardW = lossM > 0 ? math.min(lossW * 0.20 / lossM, lossW + 6) : 10.0;
+    canvas.drawRect(Rect.fromLTRB(lineX - boardW, groundY, lineX, groundY + 14), Paint()..color = Colors.white);
+
+    // loss segment
+    final lossPaint = Paint()
+      ..color = _warn.withValues(alpha: 0.25)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(Rect.fromLTRB(toeX, groundY - 3, lineX, groundY + 17), lossPaint);
+
+    // take-off line
+    canvas.drawLine(
+      Offset(lineX, groundY - 24),
+      Offset(lineX, groundY + 24),
+      Paint()
+        ..color = _bad
+        ..strokeWidth = 2,
+    );
+    // toe and landing
+    canvas.drawCircle(Offset(toeX, groundY), 5, Paint()..color = _warn);
+    canvas.drawCircle(Offset(landX, groundY + 7), 5, Paint()..color = _landing);
+
+    _label(canvas, '腳尖', Offset(toeX, groundY + 20), _warn, align: TextAlign.left);
+    _label(canvas, '起跳線', Offset(lineX, groundY + 26), _bad);
+    _label(canvas, '落點', Offset(landX, groundY + 20), _landing, align: TextAlign.right);
+    _label(canvas, '損失 ${(lossM * 100).round()} cm', Offset((toeX + lineX) / 2, groundY - 22), _warn, bold: true);
+
+    // brackets: actual (toe → landing) on top, official (line → landing) below the ground
+    _bracket(canvas, toeX, landX, 16, '實際跳距 ${actualM.toStringAsFixed(2)} m', _ink2);
+    _bracket(canvas, lineX, landX, groundY + 46, '正式成績 ${officialM.toStringAsFixed(2)} m', _ink);
+  }
+
+  void _bracket(Canvas canvas, double a, double b, double y, String text, Color color) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(a, y), Offset(b, y), paint);
+    canvas.drawLine(Offset(a, y - 5), Offset(a, y + 5), paint);
+    canvas.drawLine(Offset(b, y - 5), Offset(b, y + 5), paint);
+    _label(canvas, text, Offset((a + b) / 2, y + 6), color, bold: true);
+  }
+
+  void _label(
+    Canvas canvas,
+    String text,
+    Offset at,
+    Color color, {
+    TextAlign align = TextAlign.center,
+    bool bold = false,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 12,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+          fontFeatures: _tabular,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final dx = switch (align) {
+      TextAlign.left => at.dx - 4,
+      TextAlign.right => at.dx - painter.width + 4,
+      _ => at.dx - painter.width / 2,
+    };
+    painter.paint(canvas, Offset(dx, at.dy));
+  }
+
+  @override
+  bool shouldRepaint(_BoardLossPainter old) =>
+      old.officialM != officialM || old.actualM != actualM || old.lossM != lossM;
 }
