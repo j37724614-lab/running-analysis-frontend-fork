@@ -45,7 +45,7 @@ class SessionActionsView extends ConsumerWidget {
           l10n: l10n,
           isDownloadEnabled: isDone,
           isDeleteEnabled: isDone || isFailed,
-          failureReason: isFailed ? (video.errorMessage ?? l10n.analysisFailedDescription) : null,
+          failureReason: isFailed ? (video.errorMessage ?? l10n.analysisFailedNoReason) : null,
           onReanalyze: () => showReanalyzeRunSessionDialog(
             context: context,
             ref: ref,

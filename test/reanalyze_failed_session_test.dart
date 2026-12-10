@@ -92,7 +92,7 @@ void main() {
   testWidgets('without a reason from the server a general one is shown', (tester) async {
     await _pump(tester, _FailedTakeBackend());
 
-    expect(find.textContaining('此次影片分析失敗'), findsOneWidget);
+    expect(find.textContaining('伺服器還沒有記錄失敗原因'), findsOneWidget);
   });
 
   testWidgets('the server\'s refusal is shown', (tester) async {
@@ -113,5 +113,11 @@ void main() {
     await _pump(tester, backend, view: const VideoPlayerView());
 
     expect(find.textContaining('相機 1（82/312 格）'), findsOneWidget);
+  });
+
+  testWidgets('a take that failed before reasons were kept still says what to do', (tester) async {
+    await _pump(tester, _FailedTakeBackend(), view: const VideoPlayerView());
+
+    expect(find.textContaining('伺服器還沒有記錄失敗原因'), findsOneWidget);
   });
 }

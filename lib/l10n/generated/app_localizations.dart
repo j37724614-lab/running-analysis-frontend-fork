@@ -2636,6 +2636,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'無法重新分析：{reason}'**
   String reanalyzeSessionFailed(String reason);
+
+  /// No description provided for @analysisFailedNoReason.
+  ///
+  /// In zh, this message translates to:
+  /// **'這一趟失敗時，伺服器還沒有記錄失敗原因。可以按「重新分析」再試一次；如果又失敗，就會顯示原因。'**
+  String get analysisFailedNoReason;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

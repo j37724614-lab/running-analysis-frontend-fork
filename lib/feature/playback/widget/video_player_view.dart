@@ -61,7 +61,7 @@ class _VideoPlayerViewState extends ConsumerState<VideoPlayerView> {
                   ),
                 ),
                 Container(
-                  constraints: BoxConstraints(maxWidth: info.errorMessage == null ? 300 : 440),
+                  constraints: const BoxConstraints(maxWidth: 440),
                   margin: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -109,13 +109,11 @@ class _VideoPlayerViewState extends ConsumerState<VideoPlayerView> {
                           valueColor: AlwaysStoppedAnimation<Color>(Colors.redAccent),
                         ),
                       ),
-                      if (info.errorMessage != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          info.errorMessage!,
-                          style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5),
-                        ),
-                      ],
+                      const SizedBox(height: 16),
+                      Text(
+                        info.errorMessage ?? context.l10n.analysisFailedNoReason,
+                        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5),
+                      ),
                     ],
                   ),
                 ),

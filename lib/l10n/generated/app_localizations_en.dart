@@ -1391,4 +1391,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String reanalyzeSessionFailed(String reason) {
     return 'Could not analyse again: $reason';
   }
+
+  @override
+  String get analysisFailedNoReason =>
+      'No reason was recorded when this take failed. Analyse it again; if it fails again, the reason is shown.';
 }

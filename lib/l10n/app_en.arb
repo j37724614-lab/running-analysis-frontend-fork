@@ -486,5 +486,6 @@
   "reanalyzeSessionMessage": "The take is analysed again with the videos it has. A take that failed because the server restarted or hit a one-off error usually succeeds; one whose videos are broken fails again.",
   "reanalyzeSessionStarted": "Queued for analysis again",
   "reanalyzeSessionFailed": "Could not analyse again: {reason}",
-  "@reanalyzeSessionFailed": {"placeholders": {"reason": {"type": "String"}}}
+  "@reanalyzeSessionFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "analysisFailedNoReason": "No reason was recorded when this take failed. Analyse it again; if it fails again, the reason is shown."
 }
