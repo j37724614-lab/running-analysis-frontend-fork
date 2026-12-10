@@ -1,7 +1,7 @@
 # 目前分支 vs 上游 `32615a5`：逐項對齊評估
 
 產生日期：2026-12-07（Asia/Taipei）
-最後更新：2026-12-08，U2、U3、U5、U7、U10–U15 已對齊並上線，U4 只帶規格同步（另加 FPS 同步）、U6 也已上線；U16 決定不對齊；還沒對齊的是 U1、U8、U9
+最後更新：2026-12-10（12/10 的現場修正與分析時間上限已上線，見「目前分支獨有」最後幾列）；2026-12-08，U2、U3、U5、U7、U10–U15 已對齊並上線，U4 只帶規格同步（另加 FPS 同步）、U6 也已上線；U16 決定不對齊；還沒對齊的是 U1、U8、U9
 
 ## 比較目標
 
@@ -420,6 +420,7 @@
 | 斷線的相機跨過換人：連回來時立刻結束上一趟、照上一趟存，這一趟改旁觀；伺服器也把它列為這一趟缺相機；12/10 上線 | `record/record_controller.dart`、後端 `routes/record.py` |
 | 缺相機的那一趟可以用已上傳的相機分析（「上傳 → 選擇紀錄」；跳遠一定要有沙坑相機；備註記下缺哪幾台），伺服器 `POST /run_session/{id}/analyze_uploaded`；12/10 上線 | `upload/widget/upload_seperately_view.dart`、`upload/upload_controller.dart`、後端 `routes/upload.py` |
 | 不完整的那一趟（缺相機、或錄過頭）和錄影中頁面被關掉時，影片另存一份到手機相簿；存不進去先放 App 的 `pending_photos`，之後自動補存；只有 App（套件 `gal`）；12/10 上線（App 要重建） | `record/photos_backup/`、`record/widget/record_camera_view.dart`、`ios/Runner/Info.plist` |
+| 每一趟分析在獨立的子程式跑，超過 5 分鐘就停掉、那一趟標成失敗，後面排隊的繼續（以前卡住會擋住後面全部）；伺服器開機不再預先載入模型；只改後端，12/10 下午上線 | 後端 `utils/analysis_worker.py`、`routes/upload.py` |
 
 套件差異：
 - 目前分支依賴 `runner_pose`（`path: ../../runner-pose-ondevice/flutter/runner_pose`）、`path_provider`，以及 U2 加的 `web`（網頁版用 IndexedDB）、12/10 加的 `gal`（存相簿）。
