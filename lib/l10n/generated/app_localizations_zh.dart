@@ -666,7 +666,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get analysisFailedTitle => '分析失敗！';
 
   @override
-  String get analysisFailedDescription => '此次影片分析失敗，您可以在右側操作卡片中將其刪除';
+  String get analysisFailedDescription => '此次影片分析失敗，可以在操作卡片按「重新分析」，或刪除這一趟';
 
   @override
   String get metricDistance => '距離';
@@ -1312,5 +1312,22 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String analyzeUploadedCamerasFailed(String reason) {
     return '無法開始分析：$reason';
+  }
+
+  @override
+  String get reanalyzeSession => '重新分析';
+
+  @override
+  String get reanalyzeSessionTitle => '重新分析這一趟？';
+
+  @override
+  String get reanalyzeSessionMessage => '用這一趟已上傳的影片再分析一次。伺服器重開、一時出錯而失敗的，通常可以成功；影片本身有問題的，會再失敗一次。';
+
+  @override
+  String get reanalyzeSessionStarted => '已重新排入分析';
+
+  @override
+  String reanalyzeSessionFailed(String reason) {
+    return '無法重新分析：$reason';
   }
 }

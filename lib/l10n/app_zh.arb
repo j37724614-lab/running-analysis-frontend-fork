@@ -274,7 +274,7 @@
   "pleaseSetAnchorFullscreen": "請進入全螢幕設定錨點",
   "noVideoData": "無影片資料",
   "analysisFailedTitle": "分析失敗！",
-  "analysisFailedDescription": "此次影片分析失敗，您可以在右側操作卡片中將其刪除",
+  "analysisFailedDescription": "此次影片分析失敗，可以在操作卡片按「重新分析」，或刪除這一趟",
   "metricDistance": "距離",
   "metricVelocity": "速度",
   "metricAcceleration": "加速度",
@@ -518,5 +518,11 @@
   "analyzeUploadedCamerasMessage": "相機 {cameras} 沒有影片。缺的那一段跑道不會有步幅和速度，平均值只算有影片的路段；跳遠一定要有沙坑相機。備註會記下缺哪幾台。",
   "@analyzeUploadedCamerasMessage": {"placeholders": {"cameras": {"type": "String"}}},
   "analyzeUploadedCamerasFailed": "無法開始分析：{reason}",
-  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}}
+  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "reanalyzeSession": "重新分析",
+  "reanalyzeSessionTitle": "重新分析這一趟？",
+  "reanalyzeSessionMessage": "用這一趟已上傳的影片再分析一次。伺服器重開、一時出錯而失敗的，通常可以成功；影片本身有問題的，會再失敗一次。",
+  "reanalyzeSessionStarted": "已重新排入分析",
+  "reanalyzeSessionFailed": "無法重新分析：{reason}",
+  "@reanalyzeSessionFailed": {"placeholders": {"reason": {"type": "String"}}}
 }

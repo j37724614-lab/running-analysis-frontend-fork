@@ -66,6 +66,11 @@ class API {
     "$baseUrl/run_session/$runSessionId/analyze_uploaded",
   ];
 
+  static List reanalyzeRunSession(String runSessionId) => [
+    DioMethod.post,
+    "$baseUrl/run_session/$runSessionId/reanalyze",
+  ];
+
   static List deleteRunSession(String runSessionId) => [DioMethod.delete, "$baseUrl/run_session/$runSessionId"];
 
   static List getMyRooms = [DioMethod.get, "$baseUrl/rooms/mine"];

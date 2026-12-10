@@ -136,11 +136,11 @@ class TrialHistoryView extends ConsumerWidget {
                         toastification.show(
                           context: context,
                           title: Text(l10n.analysisFailedTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          description: Text(l10n.analysisFailedDescription),
+                          description: Text(session.errorMessage ?? l10n.analysisFailedDescription),
                           type: ToastificationType.error,
                           style: ToastificationStyle.minimal,
                           alignment: Alignment.bottomCenter,
-                          autoCloseDuration: const Duration(seconds: 4),
+                          autoCloseDuration: const Duration(seconds: 8),
                         );
                       }
                       ref.read(trialReviewSelectedRunSessionIdProvider.notifier).state = session.runSessionId;

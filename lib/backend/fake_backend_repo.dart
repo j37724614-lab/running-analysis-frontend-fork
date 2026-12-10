@@ -279,6 +279,11 @@ class FakeBackendRepo implements BackendInterface {
   }
 
   @override
+  Future<void> reanalyzeRunSession(String runSessionId) {
+    return Future.delayed(const Duration(seconds: 1));
+  }
+
+  @override
   Future<String> addRunner(String name) {
     final runnerId = 'runnerId${kRunners.length}';
     kRunners.add(RunnerInfo(id: runnerId, name: name, lastVideoId: ''));

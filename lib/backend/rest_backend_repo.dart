@@ -266,6 +266,14 @@ class RestBackendRepo implements BackendInterface {
   }
 
   @override
+  Future<void> reanalyzeRunSession(String runSessionId) async {
+    await NetUtils().reqeustData(
+      API.reanalyzeRunSession(runSessionId)[1],
+      method: API.reanalyzeRunSession(runSessionId)[0],
+    );
+  }
+
+  @override
   Future<String> addRunner(String name) async {
     final response = await NetUtils().reqeustData(
       API.addRunner[1],

@@ -11,6 +11,9 @@ class RunSessionInfo {
   double? totalTime;
   String note;
   String status;
+
+  /// Why the analysis failed, in words for the coach (status "failed" only).
+  String? errorMessage;
   int progress;
   List<String> computeLocations;
   String? comparisonGroupId;
@@ -32,6 +35,7 @@ class RunSessionInfo {
     this.totalTime,
     required this.note,
     required this.status,
+    this.errorMessage,
     required this.progress,
     this.computeLocations = const [],
     this.comparisonGroupId,
@@ -53,6 +57,7 @@ class RunSessionInfo {
       totalTime: json['totalTime'],
       note: json['note'],
       status: json['status'],
+      errorMessage: json['errorMessage'] as String?,
       progress: json['progress'] ?? 0,
       computeLocations: (json['computeLocations'] as List<dynamic>? ?? const [])
           .map((value) => value as String)

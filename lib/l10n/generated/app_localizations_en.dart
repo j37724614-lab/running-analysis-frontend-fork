@@ -675,7 +675,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get analysisFailedDescription =>
-      'This video analysis failed. You can delete it from the actions card on the right.';
+      'The analysis of this take failed. You can analyse it again or delete it in the actions card';
 
   @override
   String get metricDistance => 'Distance';
@@ -1372,5 +1372,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String analyzeUploadedCamerasFailed(String reason) {
     return 'Could not start the analysis: $reason';
+  }
+
+  @override
+  String get reanalyzeSession => 'Analyse again';
+
+  @override
+  String get reanalyzeSessionTitle => 'Analyse this take again?';
+
+  @override
+  String get reanalyzeSessionMessage =>
+      'The take is analysed again with the videos it has. A take that failed because the server restarted or hit a one-off error usually succeeds; one whose videos are broken fails again.';
+
+  @override
+  String get reanalyzeSessionStarted => 'Queued for analysis again';
+
+  @override
+  String reanalyzeSessionFailed(String reason) {
+    return 'Could not analyse again: $reason';
   }
 }

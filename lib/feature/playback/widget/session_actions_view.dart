@@ -4,6 +4,7 @@ import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/feature/playback/playback_provider.dart';
 import 'package:frontend/feature/playback/widget/delete_session_dialog.dart';
+import 'package:frontend/feature/playback/widget/reanalyze_session_dialog.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/widget/async_value_widget.dart';
 import 'package:frontend/utils/download_helper/download_helper.dart';
@@ -44,6 +45,13 @@ class SessionActionsView extends ConsumerWidget {
           l10n: l10n,
           isDownloadEnabled: isDone,
           isDeleteEnabled: isDone || isFailed,
+          failureReason: isFailed ? (video.errorMessage ?? l10n.analysisFailedDescription) : null,
+          onReanalyze: () => showReanalyzeRunSessionDialog(
+            context: context,
+            ref: ref,
+            runSessionId: video.runSessionId,
+            runnerId: video.runnerId,
+          ),
           onPdf: () async {
             final filename = "Runner_Analysis_Report_${video.runSessionId}.pdf";
             final backend = ref.read(backendProvider);
@@ -72,6 +80,8 @@ class SessionActionsView extends ConsumerWidget {
     required dynamic l10n,
     required bool isDownloadEnabled,
     required bool isDeleteEnabled,
+    String? failureReason,
+    VoidCallback? onReanalyze,
     VoidCallback? onPdf,
     VoidCallback? onCsv,
     VoidCallback? onDelete,
@@ -172,6 +182,31 @@ class SessionActionsView extends ConsumerWidget {
                         const SizedBox(width: 12),
                         Expanded(child: csvButton),
                       ],
+                    ),
+                  ],
+                  if (failureReason != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      failureReason,
+                      style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: onReanalyze,
+                      icon: const Icon(Icons.refresh, color: Colors.white, size: 18),
+                      label: Text(
+                        l10n.reanalyzeSession,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange[700],
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 12),

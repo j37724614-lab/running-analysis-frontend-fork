@@ -8,6 +8,7 @@ import 'package:frontend/widget/async_value_widget.dart';
 import 'package:frontend/feature/playback/shimmer/runner_history_shimmer.dart';
 import 'package:frontend/feature/playback/placeholder/runner_history_placeholder.dart';
 import 'package:frontend/feature/playback/widget/delete_session_dialog.dart';
+import 'package:frontend/feature/playback/widget/reanalyze_session_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:toastification/toastification.dart';
 
@@ -129,11 +130,11 @@ class RunnerHistoryView extends ConsumerWidget {
                             l10n.analysisFailedTitle,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          description: Text(l10n.analysisFailedDescription),
+                          description: Text(session.errorMessage ?? l10n.analysisFailedDescription),
                           type: ToastificationType.error,
                           style: ToastificationStyle.minimal,
                           alignment: Alignment.bottomCenter,
-                          autoCloseDuration: const Duration(seconds: 4),
+                          autoCloseDuration: const Duration(seconds: 8),
                         );
                       }
                       ref.read(playbackSelectedRunSessionIdProvider.notifier).state =
@@ -262,6 +263,22 @@ class RunnerHistoryView extends ConsumerWidget {
                           ),
                           if (session.status == 'failed') ...[
                             const SizedBox(width: 4),
+                            IconButton(
+                              icon: Icon(
+                                Icons.refresh,
+                                size: 18,
+                                color: isSelected ? Colors.white : Colors.orange[700],
+                              ),
+                              tooltip: l10n.reanalyzeSession,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                              onPressed: () => showReanalyzeRunSessionDialog(
+                                context: context,
+                                ref: ref,
+                                runSessionId: session.runSessionId,
+                                runnerId: session.runnerId,
+                              ),
+                            ),
                             IconButton(
                               icon: Icon(
                                 Icons.delete_outline,

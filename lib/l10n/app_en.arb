@@ -236,7 +236,7 @@
   "pleaseSetAnchorFullscreen": "Tap to set anchors in fullscreen",
   "noVideoData": "No Video Data",
   "analysisFailedTitle": "Analysis Failed!",
-  "analysisFailedDescription": "This video analysis failed. You can delete it from the actions card on the right.",
+  "analysisFailedDescription": "The analysis of this take failed. You can analyse it again or delete it in the actions card",
   "metricDistance": "Distance",
   "metricVelocity": "Velocity",
   "metricAcceleration": "Acceleration",
@@ -480,5 +480,11 @@
   "analyzeUploadedCamerasMessage": "Camera {cameras} has no video. The missing stretch of runway gets no step lengths or speed, and the averages cover only the filmed stretch; a long jump needs the pit camera. The note records which cameras were missing.",
   "@analyzeUploadedCamerasMessage": {"placeholders": {"cameras": {"type": "String"}}},
   "analyzeUploadedCamerasFailed": "Could not start the analysis: {reason}",
-  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}}
+  "@analyzeUploadedCamerasFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "reanalyzeSession": "Analyse again",
+  "reanalyzeSessionTitle": "Analyse this take again?",
+  "reanalyzeSessionMessage": "The take is analysed again with the videos it has. A take that failed because the server restarted or hit a one-off error usually succeeds; one whose videos are broken fails again.",
+  "reanalyzeSessionStarted": "Queued for analysis again",
+  "reanalyzeSessionFailed": "Could not analyse again: {reason}",
+  "@reanalyzeSessionFailed": {"placeholders": {"reason": {"type": "String"}}}
 }

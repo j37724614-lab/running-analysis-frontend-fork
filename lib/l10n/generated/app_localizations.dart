@@ -1380,7 +1380,7 @@ abstract class AppLocalizations {
   /// No description provided for @analysisFailedDescription.
   ///
   /// In zh, this message translates to:
-  /// **'此次影片分析失敗，您可以在右側操作卡片中將其刪除'**
+  /// **'此次影片分析失敗，可以在操作卡片按「重新分析」，或刪除這一趟'**
   String get analysisFailedDescription;
 
   /// No description provided for @metricDistance.
@@ -2606,6 +2606,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'無法開始分析：{reason}'**
   String analyzeUploadedCamerasFailed(String reason);
+
+  /// No description provided for @reanalyzeSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新分析'**
+  String get reanalyzeSession;
+
+  /// No description provided for @reanalyzeSessionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新分析這一趟？'**
+  String get reanalyzeSessionTitle;
+
+  /// No description provided for @reanalyzeSessionMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'用這一趟已上傳的影片再分析一次。伺服器重開、一時出錯而失敗的，通常可以成功；影片本身有問題的，會再失敗一次。'**
+  String get reanalyzeSessionMessage;
+
+  /// No description provided for @reanalyzeSessionStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新排入分析'**
+  String get reanalyzeSessionStarted;
+
+  /// No description provided for @reanalyzeSessionFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'無法重新分析：{reason}'**
+  String reanalyzeSessionFailed(String reason);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
