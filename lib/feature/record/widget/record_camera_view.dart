@@ -9,6 +9,7 @@ import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/camera_in_use.dart';
+import 'package:frontend/feature/record/camera_lifecycle.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
@@ -41,7 +42,8 @@ class RecordCameraView extends ConsumerStatefulWidget {
   ConsumerState<RecordCameraView> createState() => _RecordCameraViewState();
 }
 
-class _RecordCameraViewState extends ConsumerState<RecordCameraView> with ChangeNotifier {
+class _RecordCameraViewState extends ConsumerState<RecordCameraView>
+    with ChangeNotifier, WidgetsBindingObserver {
   static const _recordingStartTimeout = Duration(seconds: 15);
   // How long a stop waits for a start call still in progress (see _stopAtScheduledTime).
   static const _startCallWaitLimit = Duration(seconds: 10);
@@ -60,6 +62,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   bool _isReconfiguringCamera = false;
   // the camera was to be opened again while it was in use: done once the take is over
   bool _isReopenPending = false;
+  // the App was in the background since the camera was opened: iOS may have interrupted it
+  bool _wasInterruptedByBackground = false;
+  // the camera being opened (see _initializeCamera); one opening at a time
+  Future<void>? _cameraOpening;
+  bool _isCaptureOrientationLocked = false;
 
   List<CameraDescription> _allBackCameras = [];
   BackLenses _lenses = const BackLenses(main: 0);
@@ -86,6 +93,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initializeCamera();
     _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
     _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
@@ -128,97 +136,133 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     unawaited(_sendSnapshot());
   }
 
-  Future<void> _initializeCamera() async {
-    try {
-      if (kDebugMode) print('正在獲取可用相機...');
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        if (kDebugMode) print('找不到任何相機');
-        return;
-      }
+  /// Opens the camera; an opening already under way is waited for instead of starting another.
+  Future<void> _initializeCamera() =>
+      _cameraOpening ??= _openCameraWithRetries().whenComplete(() => _cameraOpening = null);
 
-      // 找出所有後置鏡頭項目
-      _allBackCameras = cameras
-          .where((camera) => camera.lensDirection == CameraLensDirection.back)
-          .toList();
-
-      // 主鏡頭（1x）和超廣角（0.5x）：iOS 直接告訴我們，其他平台看鏡頭名稱
-      final ids = await readBackLensIds();
-      _lenses = BackLenses.pick(
-        [for (final camera in _allBackCameras) camera.name],
-        mainId: ids.main,
-        ultraWideId: ids.ultraWide,
-      );
-      // 房間裡記住的倍率決定開哪顆鏡頭：換 FPS、重開相機後仍是設定錨點時的鏡頭和倍率
-      _currentZoom = ref.read(recordControllerProvider).cameraZoom;
-      _onUltraWide = LensZoom.usesUltraWide(_currentZoom, hasUltraWide: _lenses.ultraWide != null);
-
-      final selectedCamera = _allBackCameras.isNotEmpty
-          ? _allBackCameras[_onUltraWide ? _lenses.ultraWide! : _lenses.main]
-          : cameras.first;
-
-      _controller = CameraController(
-        selectedCamera,
-        ResolutionPreset.veryHigh, // 1080p
-        fps: recordingCaptureFps(ref.read(recordControllerProvider)),
-        enableAudio: true,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-
-      await _controller!.initialize();
-
-      // 縮放範圍：有超廣角時 0.5x–2x，沒有時 1x–2x（照內建相機的倍率）
-      var canZoom = false;
+  /// Tries [cameraOpenRetries] more times after a failure (the camera can still be busy right after
+  /// another App let it go); a missing permission is reported at once.
+  Future<void> _openCameraWithRetries() async {
+    for (var failedAttempts = 0; ; failedAttempts++) {
       try {
-        final hardwareMax = await _controller!.getMaxZoomLevel();
-        canZoom = hardwareMax > await _controller!.getMinZoomLevel();
-        final range = LensZoom.range(
-          hasUltraWide: _lenses.ultraWide != null,
-          // on the ultra-wide the main lens's reach is not known here; every main lens does 2x
-          mainMax: _onUltraWide ? LensZoom.maxZoom : hardwareMax,
-        );
-        _minZoom = range.min;
-        _maxZoom = range.max;
-        _currentZoom = _currentZoom.clamp(_minZoom, _maxZoom).toDouble();
-        if (canZoom) await _applyZoom(_currentZoom);
+        await _openCamera();
+        return;
       } catch (e) {
-        if (kDebugMode) print('此裝置不支援縮放功能: $e');
-        // 縮放失敗不中斷初始化：維持目前鏡頭，不能再調整
-        _minZoom = _currentZoom;
-        _maxZoom = _currentZoom;
-      }
-
-      if (kIsWeb && !canZoom) {
-        // No zoom to apply, so ask the browser for the frame rate on its own.
-        try {
-          await applyCameraConstraints(fps: _captureFps);
-        } catch (e) {
-          if (kDebugMode) print('無法設定 FPS: $e');
+        if (kDebugMode) print('相機初始化失敗: $e');
+        await _discardUnopenedCamera();
+        if (!mounted) return;
+        if (!shouldRetryCameraOpen(e, failedAttempts: failedAttempts + 1)) {
+          _showCameraOpenError(e);
+          return;
         }
+        await Future<void>.delayed(cameraOpenRetryDelay);
+        if (!mounted) return;
       }
+    }
+  }
 
-      await _reportCameraSpecs(_controller!);
+  Future<void> _discardUnopenedCamera() async {
+    final camera = _controller;
+    _controller = null;
+    try {
+      await camera?.dispose();
+    } catch (_) {
+      // it never opened; nothing to release
+    }
+  }
 
-      if (mounted) {
-        setState(() {
-          _isInitialized = true;
-        });
-      }
+  void _showCameraOpenError(Object error) {
+    toastification.show(
+      context: context,
+      title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
+      description: Text(
+        isCameraPermissionError(error)
+            ? '沒有相機權限：請到「設定」開啟這個 App 的相機權限，回到 App 後會自動重新開啟相機。'
+            : '無法存取相機: $error',
+      ),
+      type: ToastificationType.error,
+      style: ToastificationStyle.minimal,
+      alignment: Alignment.bottomCenter,
+      autoCloseDuration: const Duration(seconds: 4),
+    );
+  }
+
+  Future<void> _openCamera() async {
+    if (kDebugMode) print('正在獲取可用相機...');
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) {
+      if (kDebugMode) print('找不到任何相機');
+      return;
+    }
+
+    // 找出所有後置鏡頭項目
+    _allBackCameras = cameras
+        .where((camera) => camera.lensDirection == CameraLensDirection.back)
+        .toList();
+
+    // 主鏡頭（1x）和超廣角（0.5x）：iOS 直接告訴我們，其他平台看鏡頭名稱
+    final ids = await readBackLensIds();
+    _lenses = BackLenses.pick(
+      [for (final camera in _allBackCameras) camera.name],
+      mainId: ids.main,
+      ultraWideId: ids.ultraWide,
+    );
+    // 房間裡記住的倍率決定開哪顆鏡頭：換 FPS、重開相機後仍是設定錨點時的鏡頭和倍率
+    _currentZoom = ref.read(recordControllerProvider).cameraZoom;
+    _onUltraWide = LensZoom.usesUltraWide(_currentZoom, hasUltraWide: _lenses.ultraWide != null);
+
+    final selectedCamera = _allBackCameras.isNotEmpty
+        ? _allBackCameras[_onUltraWide ? _lenses.ultraWide! : _lenses.main]
+        : cameras.first;
+
+    _controller = CameraController(
+      selectedCamera,
+      ResolutionPreset.veryHigh, // 1080p
+      fps: recordingCaptureFps(ref.read(recordControllerProvider)),
+      // the analysis uses no sound; without the microphone a refused microphone permission cannot
+      // keep the camera from opening
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.jpeg,
+    );
+
+    await _controller!.initialize();
+
+    // 縮放範圍：有超廣角時 0.5x–2x，沒有時 1x–2x（照內建相機的倍率）
+    var canZoom = false;
+    try {
+      final hardwareMax = await _controller!.getMaxZoomLevel();
+      canZoom = hardwareMax > await _controller!.getMinZoomLevel();
+      final range = LensZoom.range(
+        hasUltraWide: _lenses.ultraWide != null,
+        // on the ultra-wide the main lens's reach is not known here; every main lens does 2x
+        mainMax: _onUltraWide ? LensZoom.maxZoom : hardwareMax,
+      );
+      _minZoom = range.min;
+      _maxZoom = range.max;
+      _currentZoom = _currentZoom.clamp(_minZoom, _maxZoom).toDouble();
+      if (canZoom) await _applyZoom(_currentZoom);
     } catch (e) {
-      if (kDebugMode) {
-        print('相機初始化失敗: $e');
+      if (kDebugMode) print('此裝置不支援縮放功能: $e');
+      // 縮放失敗不中斷初始化：維持目前鏡頭，不能再調整
+      _minZoom = _currentZoom;
+      _maxZoom = _currentZoom;
+    }
+
+    if (kIsWeb && !canZoom) {
+      // No zoom to apply, so ask the browser for the frame rate on its own.
+      try {
+        await applyCameraConstraints(fps: _captureFps);
+      } catch (e) {
+        if (kDebugMode) print('無法設定 FPS: $e');
       }
-      if (mounted) {
-        toastification.show(
-          context: context,
-          title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-          description: Text('無法存取相機: $e'),
-          type: ToastificationType.error,
-          style: ToastificationStyle.minimal,
-          alignment: Alignment.bottomCenter,
-          autoCloseDuration: const Duration(seconds: 4),
-        );
-      }
+    }
+
+    await _reportCameraSpecs(_controller!);
+
+    if (mounted) {
+      setState(() {
+        _isInitialized = true;
+      });
     }
   }
 
@@ -309,10 +353,18 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
       return;
     }
     _isReopenPending = false;
+    await _replaceCamera();
+  }
+
+  /// Closes the camera and opens a new one, whatever the room is doing (callers check that).
+  Future<void> _replaceCamera() async {
     _isReconfiguringCamera = true;
     try {
-      setState(() => _isInitialized = false);
-      await _controller?.dispose();
+      if (mounted) setState(() => _isInitialized = false);
+      final oldCamera = _controller;
+      _controller = null;
+      await oldCamera?.dispose();
+      _wasInterruptedByBackground = false;
       await _initializeCamera();
     } finally {
       _isReconfiguringCamera = false;
@@ -322,6 +374,63 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   void _reopenIfPending() {
     if (_isReopenPending) unawaited(_reopenCamera());
+  }
+
+  bool get _isCameraOpen {
+    final camera = _controller;
+    return camera != null && camera.value.isInitialized && !camera.value.hasError;
+  }
+
+  bool get _isPreviewAvailable => _isInitialized && _isCameraOpen;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    // the browser handles a hidden tab's camera itself
+    if (kIsWeb || !mounted) return;
+    final action = cameraActionOnLifecycle(
+      lifecycle,
+      cameraInUse: _isCameraInUse,
+      cameraOpen: _isCameraOpen,
+      cameraOpening: _cameraOpening != null || _isReconfiguringCamera,
+      wasInterrupted: _wasInterruptedByBackground,
+    );
+    switch (action) {
+      case CameraLifecycleAction.none:
+        return;
+      case CameraLifecycleAction.release:
+        _wasInterruptedByBackground = true;
+        unawaited(_releaseCamera());
+      case CameraLifecycleAction.noteInterruption:
+        _wasInterruptedByBackground = true;
+      case CameraLifecycleAction.reopen:
+        unawaited(_reopenAfterBackground());
+    }
+  }
+
+  /// Lets the camera go while the App is in the background; the room sees this camera as not ready
+  /// until it is open again.
+  Future<void> _releaseCamera() async {
+    final camera = _controller;
+    if (camera == null) return;
+    _controller = null;
+    if (mounted) setState(() => _isInitialized = false);
+    notifyListeners();
+    _reportCameraReady(cameraOpen: false);
+    await camera.dispose();
+  }
+
+  /// Back in the App: a new camera now, or once the take that went on in the background is over.
+  Future<void> _reopenAfterBackground() async {
+    await _reopenCamera();
+    if (mounted && _isCameraOpen) _reportCameraReady(cameraOpen: true);
+  }
+
+  void _reportCameraReady({required bool cameraOpen}) {
+    final state = ref.read(recordControllerProvider);
+    if (state.myCameraIndex == null) return;
+    ref
+        .read(recordControllerProvider.notifier)
+        .updateReadyStatus(cameraOpen && state.isPhysicallyReady && state.anchorIsSet);
   }
 
   void _listenToRecordingFps() {
@@ -338,6 +447,59 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     } catch (_) {
       // The actionable error is the start timeout; cleanup is best effort.
     }
+    await _unlockCaptureOrientation();
+  }
+
+  /// The camera for the take about to start: opened again first when the App was in the
+  /// background, the camera failed or a reopen waited for the room, then set up for recording.
+  /// Null when no camera can record.
+  Future<CameraController?> _cameraReadyToRecord() async {
+    if (_needsNewCameraBeforeRecording) {
+      await _cameraOpening; // an opening already under way
+      if (_needsNewCameraBeforeRecording && !_isReconfiguringCamera) {
+        _isReopenPending = false;
+        await _replaceCamera();
+      }
+    }
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized || camera.value.isRecordingVideo) return null;
+    if (!kIsWeb) await _prepareToRecord(camera);
+    return camera;
+  }
+
+  bool get _needsNewCameraBeforeRecording =>
+      _wasInterruptedByBackground || _isReopenPending || !_isCameraOpen;
+
+  /// Locks the video to the side the phone is held on now, and has iOS set up the recording ahead
+  /// of the start time so the take starts sooner (other platforms do nothing for it).
+  Future<void> _prepareToRecord(CameraController camera) async {
+    final orientation = landscapeCaptureOrientation(camera.value.deviceOrientation);
+    if (orientation != null) {
+      try {
+        await camera.lockCaptureOrientation(orientation);
+        _isCaptureOrientationLocked = true;
+      } catch (e) {
+        if (kDebugMode) print('無法鎖定錄影方向: $e');
+      }
+    }
+    try {
+      await camera.prepareForVideoRecording();
+    } catch (e) {
+      if (kDebugMode) print('無法預先準備錄影: $e');
+    }
+  }
+
+  /// After the take the preview follows the phone again.
+  Future<void> _unlockCaptureOrientation() async {
+    if (!_isCaptureOrientationLocked) return;
+    _isCaptureOrientationLocked = false;
+    final camera = _controller;
+    if (camera == null || !camera.value.isInitialized) return;
+    try {
+      await camera.unlockCaptureOrientation();
+    } catch (e) {
+      if (kDebugMode) print('無法解除錄影方向鎖定: $e');
+    }
   }
 
   bool get _isStillStarting =>
@@ -350,6 +512,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
     try {
       return await _stopWhenScheduled(recordController);
     } finally {
+      await _unlockCaptureOrientation();
       _reopenIfPending();
     }
   }
@@ -399,8 +562,12 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
             _isUploading = false;
           });
         }
-        final camera = _controller;
-        if (camera == null || !camera.value.isInitialized || camera.value.isRecordingVideo) {
+        final camera = await _cameraReadyToRecord();
+        if (!_isStillStarting) {
+          unawaited(_unlockCaptureOrientation());
+          return;
+        }
+        if (camera == null) {
           ref
               .read(recordControllerProvider.notifier)
               .reportRecordingFailure(
@@ -414,7 +581,10 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         _startLateMs = null;
         _startCallMs = null;
         await recordController.waitForScheduledStart(isCancelled: () => !_isStillStarting);
-        if (!_isStillStarting) return;
+        if (!_isStillStarting) {
+          unawaited(_unlockCaptureOrientation());
+          return;
+        }
         try {
           final startCall = Stopwatch()..start();
           await _startCall.run(() => camera.startVideoRecording().timeout(_recordingStartTimeout));
@@ -424,6 +594,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
         } on TimeoutException {
           if (camera.value.isRecordingVideo) {
             unawaited(_stopRecordingAfterStartTimeout(camera));
+          } else {
+            unawaited(_unlockCaptureOrientation());
           }
           ref
               .read(recordControllerProvider.notifier)
@@ -433,6 +605,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
               );
         } catch (e) {
           if (kDebugMode) print('錄影啟動失敗: $e');
+          unawaited(_unlockCaptureOrientation());
           ref
               .read(recordControllerProvider.notifier)
               .reportRecordingFailure('無法開始錄影：$e', failure: RecordingFailure.startFailed);
@@ -616,6 +789,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Change
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     // _previewTimer?.cancel();
     _snapshotTimer?.cancel();
     unawaited(_levelSubscription?.cancel());
@@ -1777,12 +1951,15 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
           // 影像本體
           Center(
             child: RepaintBoundary(
-              child: widget.cameraViewState._buildCameraPreviewStack(
-                isFullscreen: true,
-                isAnchorMode: _anchorMode,
-                anchorOverlay: _anchorMode ? _buildAnchorOverlay() : null,
-                snapshotBytes: _snapshotBytes,
-              ),
+              // the camera is let go while the App is in the background (see didChangeAppLifecycleState)
+              child: widget.cameraViewState._isPreviewAvailable
+                  ? widget.cameraViewState._buildCameraPreviewStack(
+                      isFullscreen: true,
+                      isAnchorMode: _anchorMode,
+                      anchorOverlay: _anchorMode ? _buildAnchorOverlay() : null,
+                      snapshotBytes: _snapshotBytes,
+                    )
+                  : const _CameraLoadingShimmer(),
             ),
           ),
 
