@@ -14,6 +14,7 @@ import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/device_name_store.dart';
 import 'package:frontend/feature/record/last_host_room_store.dart';
 import 'package:frontend/feature/record/level/camera_level_model.dart';
+import 'package:frontend/feature/record/level/level_shift_monitor.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -546,25 +547,30 @@ class RecordController extends StateNotifier<RecordState> {
   int? msLate(DateTime? scheduled) =>
       scheduled == null ? null : serverNow().difference(scheduled).inMilliseconds;
 
-  /// Tells the server how late this camera actually started and stopped, and why it has no video
-  /// when [failure] is set (the server logs it).
+  /// Tells the server how late this camera actually started and stopped against the room's
+  /// scheduled times, why it has no video when [failure] is set, and how level the camera stood
+  /// during the take ([takeLevel]). The server logs it and keeps it in its record_sync_report table.
   void reportSyncTiming({
     int? startLateMs,
     int? startCallMs,
     int? stopLateMs,
     RecordingFailure? failure,
+    TakeLevel? takeLevel,
   }) {
     _send(
       RecordMessage(
         type: RecordMessageType.syncReport,
         data: {
           'recordingSessionId': state.recordingSessionId,
+          'scheduledStartTime': _scheduledStartTime?.toIso8601String(),
+          'scheduledStopTime': _scheduledStopTime?.toIso8601String(),
           'startLateMs': startLateMs,
           'stopLateMs': stopLateMs,
           'startCallMs': startCallMs,
           'clockRttMs': _clock.rttMs,
           'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
           'failureReason': failure?.name,
+          ...syncReportLevelFields(takeLevel),
         },
       ),
       reportError: false,

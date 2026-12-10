@@ -10,6 +10,7 @@ import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/camera_in_use.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
+import 'package:frontend/feature/record/countdown_sound.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
@@ -519,20 +520,22 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
 
   Future<XFile?> _stopWhenScheduled(RecordController recordController) async {
     await recordController.waitForScheduledStop(isCancelled: () => !mounted);
-    _levelShiftMonitor.stopRecording();
+    final takeLevel = _levelShiftMonitor.stopRecording();
     await _startCall.waitForCompletion(_startCallWaitLimit);
     final stopLateMs = recordController.msLate(recordController.scheduledStopTime);
     final camera = _controller;
+    void report(RecordingFailure? failure) =>
+        _reportSyncTiming(recordController, stopLateMs, failure, takeLevel);
     if (camera == null || !camera.value.isInitialized || !camera.value.isRecordingVideo) {
-      _reportSyncTiming(recordController, stopLateMs, RecordingFailure.notRecording);
+      report(RecordingFailure.notRecording);
       return null;
     }
     try {
       final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
-      _reportSyncTiming(recordController, stopLateMs, null);
+      report(null);
       return file;
     } catch (_) {
-      _reportSyncTiming(recordController, stopLateMs, RecordingFailure.stopFailed);
+      report(RecordingFailure.stopFailed);
       rethrow;
     }
   }
@@ -541,12 +544,14 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     RecordController recordController,
     int? stopLateMs,
     RecordingFailure? failure,
+    TakeLevel? takeLevel,
   ) {
     recordController.reportSyncTiming(
       startLateMs: _startLateMs,
       startCallMs: _startCallMs,
       stopLateMs: stopLateMs,
       failure: failure,
+      takeLevel: takeLevel,
     );
   }
 
@@ -2442,7 +2447,8 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
 }
 
 /// Until the room's common start time comes (about 2 s after the host presses start), shows how
-/// many seconds are left, so nobody takes off before the cameras are filming.
+/// many seconds are left, so nobody takes off before the cameras are filming; beeps each second and
+/// plays a start tone with a vibration when filming starts (see CountdownCues).
 class _StartCountdownOverlay extends ConsumerStatefulWidget {
   const _StartCountdownOverlay();
 
@@ -2452,13 +2458,26 @@ class _StartCountdownOverlay extends ConsumerStatefulWidget {
 
 class _StartCountdownOverlayState extends ConsumerState<_StartCountdownOverlay> {
   Timer? _ticker;
+  final CountdownCues _cues = CountdownCues();
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (mounted) setState(() {});
-    });
+    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => _onTick());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onTick());
+  }
+
+  void _onTick() {
+    if (!mounted) return;
+    final remaining = _remaining();
+    if (remaining != null) unawaited(CountdownSound.play(_cues.next(remaining)));
+    if (remaining == null || remaining <= Duration.zero) _ticker?.cancel();
+    setState(() {});
+  }
+
+  Duration? _remaining() {
+    final recordController = ref.read(recordControllerProvider.notifier);
+    return recordController.scheduledStartTime?.difference(recordController.serverNow());
   }
 
   @override
@@ -2469,11 +2488,8 @@ class _StartCountdownOverlayState extends ConsumerState<_StartCountdownOverlay> 
 
   @override
   Widget build(BuildContext context) {
-    final recordController = ref.read(recordControllerProvider.notifier);
-    final start = recordController.scheduledStartTime;
-    final remaining = start?.difference(recordController.serverNow());
+    final remaining = _remaining();
     if (remaining == null || remaining <= Duration.zero) {
-      _ticker?.cancel();
       return const SizedBox.shrink();
     }
     final seconds = (remaining.inMilliseconds / 1000).ceil();

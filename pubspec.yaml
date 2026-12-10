@@ -67,6 +67,7 @@ dependencies:
   sensors_plus: ^7.1.1
   image: ^4.13.1
   gal: ^2.3.3
+  audioplayers: ">=6.7.1 <6.8.0"  # 6.8 needs Flutter 3.44
 
 dev_dependencies:
   flutter_test:
@@ -99,6 +100,7 @@ flutter:
   assets:
     - assets/icon.png
     - assets/mock_runner_frame.jpg
+    - assets/sounds/
 
 flutter_launcher_icons:
   android: true

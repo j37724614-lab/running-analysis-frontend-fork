@@ -21,20 +21,28 @@ class LevelShiftMonitor {
   DateTime? _settlingSince;
   bool _isRecording = false;
   bool _hasAlerted = false;
+  // the largest move from the take's starting angle so far
+  double _takeMaxDrift = 0;
 
   /// A take started: the angle now is the one to keep.
   void startRecording(CameraLevelData? angles) {
     _isRecording = true;
     _baseline = angles;
     _hasAlerted = false;
+    _takeMaxDrift = 0;
   }
 
-  /// The take ended: where the camera stands is learned again once it stands still.
-  void stopRecording() {
+  /// The take ended: where the camera stands is learned again once it stands still. Returns the
+  /// angle the take started at and how far the camera moved from it at most; null when the take
+  /// had no level to start from (no sensor, or no take).
+  TakeLevel? stopRecording() {
+    final start = _isRecording ? _baseline : null;
+    final take = start == null ? null : TakeLevel(start: start, maxDrift: _takeMaxDrift);
     _isRecording = false;
     _baseline = null;
     _hasAlerted = false;
     _settlingAngles = null;
+    return take;
   }
 
   /// The latest level; returns how many degrees the camera moved when that should be reported.
@@ -46,6 +54,7 @@ class LevelShiftMonitor {
       return null;
     }
     final drift = driftBetween(baseline, angles);
+    if (_isRecording) _takeMaxDrift = math.max(_takeMaxDrift, drift);
     if (drift < alertDegrees - rearmMarginDegrees) {
       _hasAlerted = false;
       return null;
@@ -73,3 +82,23 @@ class LevelShiftMonitor {
     return now.difference(_settlingSince!) >= stableDuration;
   }
 }
+
+/// How the camera stood during one take: its level when the take started, and the largest roll or
+/// pitch change from that during the take (degrees). Kept with the take's sync report.
+class TakeLevel {
+  const TakeLevel({required this.start, required this.maxDrift});
+
+  final CameraLevelData start;
+  final double maxDrift;
+}
+
+/// The sync report's level fields, in degrees to one decimal; none when the take had no level.
+Map<String, double> syncReportLevelFields(TakeLevel? take) => take == null
+    ? const {}
+    : {
+        'levelStartRoll': _oneDecimal(take.start.roll),
+        'levelStartPitch': _oneDecimal(take.start.pitch),
+        'levelMaxDrift': _oneDecimal(take.maxDrift),
+      };
+
+double _oneDecimal(double degrees) => (degrees * 10).roundToDouble() / 10;
