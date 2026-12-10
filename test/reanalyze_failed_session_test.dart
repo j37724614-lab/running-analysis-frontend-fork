@@ -6,6 +6,7 @@ import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/feature/playback/playback_provider.dart';
 import 'package:frontend/feature/playback/widget/session_actions_view.dart';
+import 'package:frontend/feature/playback/widget/video_player_view.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 
 /// A failed take: the server says why, and analyses it again on request.
@@ -36,7 +37,7 @@ class _FailedTakeBackend extends FakeBackendRepo {
   }
 }
 
-Future<void> _pump(WidgetTester tester, _FailedTakeBackend backend) async {
+Future<void> _pump(WidgetTester tester, _FailedTakeBackend backend, {Widget? view}) async {
   tester.view.physicalSize = const Size(1200, 2000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -47,11 +48,11 @@ Future<void> _pump(WidgetTester tester, _FailedTakeBackend backend) async {
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(
+      child: MaterialApp(
         locale: Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: SingleChildScrollView(child: SessionActionsView())),
+        home: Scaffold(body: SingleChildScrollView(child: view ?? const SessionActionsView())),
       ),
     ),
   );
@@ -105,5 +106,12 @@ void main() {
 
     expect(backend.reanalysed, isEmpty);
     expect(find.textContaining('無法重新分析：只有分析失敗的那一趟可以重新分析'), findsOneWidget);
+  });
+
+  testWidgets('the failed card where the video would be says why', (tester) async {
+    final backend = _FailedTakeBackend(errorMessage: '影片不完整，讀不到結尾：相機 1（82/312 格）。');
+    await _pump(tester, backend, view: const VideoPlayerView());
+
+    expect(find.textContaining('相機 1（82/312 格）'), findsOneWidget);
   });
 }

@@ -44,7 +44,7 @@ class _VideoPlayerViewState extends ConsumerState<VideoPlayerView> {
       data: (info) {
         if (info.status == 'failed') {
           return Container(
-            height: 250,
+            constraints: const BoxConstraints(minHeight: 250),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(25),
               color: Theme.of(context).primaryColor,
@@ -61,7 +61,8 @@ class _VideoPlayerViewState extends ConsumerState<VideoPlayerView> {
                   ),
                 ),
                 Container(
-                  width: 300,
+                  constraints: BoxConstraints(maxWidth: info.errorMessage == null ? 300 : 440),
+                  margin: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.2),
@@ -108,6 +109,13 @@ class _VideoPlayerViewState extends ConsumerState<VideoPlayerView> {
                           valueColor: AlwaysStoppedAnimation<Color>(Colors.redAccent),
                         ),
                       ),
+                      if (info.errorMessage != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          info.errorMessage!,
+                          style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.5),
+                        ),
+                      ],
                     ],
                   ),
                 ),
