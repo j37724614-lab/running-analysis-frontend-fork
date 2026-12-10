@@ -21,12 +21,15 @@ class TripleVideoPanel extends ConsumerWidget {
         padding: EdgeInsets.all(24),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, _) =>
-          TrialReviewErrorView(error: error, onRetry: () => ref.invalidate(trialVideoControllerProvider(runSessionId))),
+      error: (error, _) => TrialReviewErrorView(
+        error: error,
+        onRetry: () => ref.invalidate(trialVideoControllerProvider(runSessionId)),
+      ),
       data: (controller) {
         return AnimatedBuilder(
           animation: controller,
           builder: (context, _) {
+            final cams = controller.visibleCameras;
             return Column(
               // Reports its own size as "sum of children" rather than
               // "fill the incoming height constraint" -- safe either way:
@@ -40,14 +43,25 @@ class TripleVideoPanel extends ConsumerWidget {
               // height and crash.
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (controller.managers.length > 1) ...[
+                if (controller.primaryCamera != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: controller.toggleAllCameras,
+                      icon: Icon(
+                        controller.showAllCameras ? Icons.visibility_off : Icons.videocam_outlined,
+                      ),
+                      label: Text(controller.showAllCameras ? '只看沙坑機畫面' : '顯示助跑機原始畫面'),
+                    ),
+                  ),
+                if (cams.length > 1) ...[
                   Row(
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: controller.playSequential,
                           icon: const Icon(Icons.playlist_play),
-                          label: const Text('依序循環'),
+                          label: Text(controller.hasHandoff ? '連續播放（離板切換鏡頭）' : '依序循環'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -60,7 +74,8 @@ class TripleVideoPanel extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    children: List.generate(controller.managers.length, (i) {
+                    children: List.generate(cams.length, (k) {
+                      final i = cams[k];
                       final isCurrentSegment =
                           controller.mode == PlaybackMode.sequential && i == controller.activeIndex;
                       return Expanded(
@@ -69,7 +84,9 @@ class TripleVideoPanel extends ConsumerWidget {
                           height: 4,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(4),
-                            color: isCurrentSegment ? Theme.of(context).primaryColor : Colors.black12,
+                            color: isCurrentSegment
+                                ? Theme.of(context).primaryColor
+                                : Colors.black12,
                           ),
                         ),
                       );
@@ -88,20 +105,23 @@ class TripleVideoPanel extends ConsumerWidget {
                 // what's left over. Only the full 3-camera case still needs
                 // to stretch-and-shrink-to-fit, since that's the one
                 // configuration the height budget is actually tight for.
-                if (controller.managers.length < 3)
+                if (cams.length < 3)
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: List.generate(controller.managers.length, (i) {
+                    children: List.generate(cams.length, (k) {
+                      final i = cams[k];
                       return Padding(
-                        padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                        padding: EdgeInsets.only(top: k == 0 ? 0 : 6),
                         child: SingleCameraPanel(
                           cameraIndex: i,
                           manager: controller.managers[i],
-                          isActive: i == controller.activeIndex && controller.managers[i].controller.value.isPlaying,
+                          isActive:
+                              i == controller.activeIndex &&
+                              controller.managers[i].controller.value.isPlaying,
                           onTogglePlayback: () => controller.toggleSingle(i),
                           fillAvailableHeight: false,
-                          fullFrame: controller.managers.length == 1,
+                          fullFrame: cams.length == 1,
                           speed: controller.speed,
                           onSpeedChanged: controller.setSpeed,
                           onStepFrame: (frames) => controller.stepFrame(i, frames),
@@ -117,15 +137,17 @@ class TripleVideoPanel extends ConsumerWidget {
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: List.generate(controller.managers.length, (i) {
+                      children: List.generate(cams.length, (k) {
+                        final i = cams[k];
                         return Expanded(
                           child: Padding(
-                            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                            padding: EdgeInsets.only(top: k == 0 ? 0 : 6),
                             child: SingleCameraPanel(
                               cameraIndex: i,
                               manager: controller.managers[i],
                               isActive:
-                                  i == controller.activeIndex && controller.managers[i].controller.value.isPlaying,
+                                  i == controller.activeIndex &&
+                                  controller.managers[i].controller.value.isPlaying,
                               onTogglePlayback: () => controller.toggleSingle(i),
                               speed: controller.speed,
                               onSpeedChanged: controller.setSpeed,

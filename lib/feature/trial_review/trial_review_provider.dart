@@ -83,6 +83,18 @@ final trialVideoControllerProvider = FutureProvider.autoDispose
             Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
           );
         }
+        // Multi-camera: sequential playback switches from the runway to the pit camera at the toe-off.
+        final handoff = next.value?.handoff;
+        if (handoff != null && !controller.isDisposed) {
+          // the pit camera is the review video; the runway camera's numbers are drawn on it
+          controller.setPrimaryCamera(handoff.toCamera);
+          controller.setHandoff(
+            handoff.fromCamera,
+            Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
+            handoff.toCamera,
+            Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
+          );
+        }
       }, fireImmediately: true);
       return controller;
     }, retry: apiRetry);

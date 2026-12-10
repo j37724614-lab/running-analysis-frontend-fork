@@ -77,6 +77,9 @@ class KneeStep {
   };
 }
 
+const int kneeSlots = 4;
+const List<String> kneeSlotLabels = ['倒數第四步', '倒數第三步', '倒數第二步', '起跳步'];
+
 class KneeLast3 {
   final String stanceRule;
   final KneeLoc? toeOff;
@@ -95,8 +98,12 @@ class KneeLast3 {
       left = (j['curve']['left'] as List).map((e) => (e as num?)?.toDouble()).toList(),
       right = (j['curve']['right'] as List).map((e) => (e as num?)?.toDouble()).toList();
 
-  /// Steps padded at the front to exactly 3 slots [3rd-last, 2nd-last, take-off].
-  List<KneeStep?> get slots => List<KneeStep?>.filled(3 - steps.length, null) + steps;
+  /// Steps padded at the front to exactly [kneeSlots] slots [4th-last, 3rd-last, 2nd-last, take-off]
+  /// (the last three strides = four touchdowns, the board step included).
+  List<KneeStep?> get slots {
+    final last = steps.length > kneeSlots ? steps.sublist(steps.length - kneeSlots) : steps;
+    return List<KneeStep?>.filled(kneeSlots - last.length, null) + last;
+  }
 
   /// Stitched-timeline x of the current video position, or null if it is outside the curve.
   double? xForVideo(int activeCam, double posSec) {
@@ -247,7 +254,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
         if (d == null) continue;
         final spots = <FlSpot>[];
         final slots = d.slots;
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < kneeSlots; i++) {
           final v = slots[i]?.metric(metric);
           if (v == null) continue;
           final y = (flexion && metric != KneeMetric.flexion) ? 180 - v : v;
@@ -282,7 +289,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
         child: LineChart(
           LineChartData(
             minX: -0.3,
-            maxX: 2.3,
+            maxX: kneeSlots - 0.7,
             minY: math.max(0, lo),
             maxY: hi,
             lineBarsData: bars,
@@ -308,8 +315,8 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                   showTitles: true,
                   interval: 1,
                   getTitlesWidget: (v, m) {
-                    if ((v - v.round()).abs() > 0.01 || v < 0 || v > 2) return const SizedBox.shrink();
-                    return Text(const ['倒數第三步', '倒數第二步', '起跳步'][v.round()], style: const TextStyle(fontSize: 11));
+                    if ((v - v.round()).abs() > 0.01 || v < 0 || v > kneeSlots - 1) return const SizedBox.shrink();
+                    return Text(kneeSlotLabels[v.round()], style: const TextStyle(fontSize: 11));
                   },
                 ),
               ),
@@ -376,18 +383,13 @@ class KneeKeyAnglesCard extends ConsumerWidget {
       columnWidths: const {0: IntrinsicColumnWidth()},
       defaultVerticalAlignment: TableCellVerticalAlignment.middle,
       children: [
-        const TableRow(
+        TableRow(
           children: [
-            SizedBox.shrink(),
-            Center(
-              child: Text('倒數第三步', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
-            Center(
-              child: Text('倒數第二步', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
-            Center(
-              child: Text('起跳步', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
+            const SizedBox.shrink(),
+            for (final label in kneeSlotLabels)
+              Center(
+                child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              ),
           ],
         ),
         for (final id in trialIds)
@@ -405,7 +407,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                for (var i = 0; i < 3; i++) Center(child: cell(id, trials[id]!.slots[i], i)),
+                for (var i = 0; i < kneeSlots; i++) Center(child: cell(id, trials[id]!.slots[i], i)),
               ],
             ),
       ],

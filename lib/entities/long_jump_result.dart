@@ -154,6 +154,30 @@ class LongJumpAttemptEnd {
   }
 }
 
+/// Where the review switches cameras in a multi-camera long jump: the runway
+/// camera plays to the toe-off, then the pit camera from the same moment
+/// (seconds inside each camera's review video).
+class LongJumpHandoff {
+  final int fromCamera;
+  final double fromTimeS;
+  final int toCamera;
+  final double toTimeS;
+
+  const LongJumpHandoff({required this.fromCamera, required this.fromTimeS, required this.toCamera, required this.toTimeS});
+
+  static LongJumpHandoff? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final from = json['from_camera'], fromT = json['from_time_s'], to = json['to_camera'], toT = json['to_time_s'];
+    if (from is! num || fromT is! num || to is! num || toT is! num) return null;
+    return LongJumpHandoff(
+      fromCamera: from.toInt(),
+      fromTimeS: fromT.toDouble(),
+      toCamera: to.toInt(),
+      toTimeS: toT.toDouble(),
+    );
+  }
+}
+
 /// Where the jump events sit inside the pit camera's review video (seconds).
 class LongJumpVideoTimes {
   final int cameraIndex;
@@ -268,6 +292,7 @@ class LongJumpResult {
   final LongJumpFailure? failure;
   final LongJumpApproach? approach;
   final LongJumpAttemptEnd? attemptEnd;
+  final LongJumpHandoff? handoff;
   final LongJumpTakeoff? takeoff;
   final bool hasTakeoffImage;
 
@@ -298,6 +323,7 @@ class LongJumpResult {
     this.failure,
     this.approach,
     this.attemptEnd,
+    this.handoff,
     this.takeoff,
     this.hasTakeoffImage = false,
     this.landingSource,
@@ -347,6 +373,7 @@ class LongJumpResult {
       failure: LongJumpFailure.fromJson(json['failure']),
       approach: LongJumpApproach.fromJson(json['approach']),
       attemptEnd: LongJumpAttemptEnd.fromJson(json['attempt_end']),
+      handoff: LongJumpHandoff.fromJson(json['handoff_video_times']),
       takeoff: LongJumpTakeoff.fromJson(json['takeoff']),
       hasTakeoffImage: json['has_takeoff_image'] == true,
       landingSource: (distance?['landing_point'] as Map?)?['source'] as String?,

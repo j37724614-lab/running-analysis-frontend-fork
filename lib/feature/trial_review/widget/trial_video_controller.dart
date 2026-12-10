@@ -19,6 +19,12 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   /// Per-camera playback end (long jump: the athlete starts getting up in the
   /// sand). Playback pauses there instead of showing the walk out of the pit.
   final Map<int, Duration> endLimits = {};
+
+  /// Multi-camera long jump, sequential playback only: the runway camera hands over to the pit
+  /// camera at the toe-off ([handoffEnds]: where the earlier camera stops, [handoffStarts]: where
+  /// the next one starts), so the jump plays once on one real-time line.
+  final Map<int, Duration> handoffEnds = {};
+  final Map<int, Duration> handoffStarts = {};
   final Map<int, Duration> _lastPositions = {};
   final Map<int, Duration> _lastPlayingPosition = {};
   bool _disposed = false;
@@ -39,6 +45,44 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     endLimits[cameraIndex] = end;
     notifyListeners();
   }
+
+  void setHandoff(int fromCamera, Duration fromEnd, int toCamera, Duration toStart) {
+    if (!_valid(fromCamera) || !_valid(toCamera)) return;
+    handoffEnds[fromCamera] = fromEnd;
+    handoffStarts[toCamera] = toStart;
+    notifyListeners();
+  }
+
+  bool get hasHandoff => handoffEnds.isNotEmpty;
+
+  /// Multi-camera long jump: the review shows only this camera (the pit camera, which films the last
+  /// steps, the take-off and the landing; the runway camera's measurements are drawn on it). The other
+  /// cameras appear only after [toggleAllCameras].
+  int? primaryCamera;
+  bool showAllCameras = false;
+
+  void setPrimaryCamera(int cameraIndex) {
+    if (!_valid(cameraIndex) || primaryCamera == cameraIndex) return;
+    primaryCamera = cameraIndex;
+    activeIndex = cameraIndex;
+    notifyListeners();
+  }
+
+  void toggleAllCameras() {
+    if (_disposed) return;
+    showAllCameras = !showAllCameras;
+    if (!showAllCameras) {
+      pauseAll();
+      mode = PlaybackMode.single;
+      if (primaryCamera != null) activeIndex = primaryCamera!;
+    }
+    notifyListeners();
+  }
+
+  /// The cameras the panel shows.
+  List<int> get visibleCameras => primaryCamera != null && !showAllCameras
+      ? [primaryCamera!]
+      : List.generate(managers.length, (i) => i);
 
   // ── Playback speed and frame stepping (YouTube-style controls) ──
 
@@ -162,6 +206,11 @@ class TrialVideoPlaybackController extends ChangeNotifier {
       return;
     }
     if (mode != PlaybackMode.sequential || index != activeIndex) return;
+    final handoff = handoffEnds[index];
+    if (handoff != null && value.isPlaying && previous < handoff && value.position >= handoff) {
+      _advanceSequential();
+      return;
+    }
     // Advance only when playback itself ran to the end -- not when a paused video is scrubbed there
     // (the player also marks a seek to the very end as "completed").
     final end = value.duration - const Duration(milliseconds: 50);
@@ -182,16 +231,18 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     } else {
       activeIndex += 1;
     }
-    _replay(activeIndex);
+    _replay(activeIndex, from: handoffStarts[activeIndex] ?? Duration.zero);
     notifyListeners();
   }
 
-  /// Seek to the start, then play -- in that order, so the stale end position cannot stop the replay.
-  Future<void> _replay(int index) async {
+  /// Seek to the start (or [from]), then play -- in that order, so the stale end position cannot stop
+  /// the replay.
+  Future<void> _replay(int index, {Duration from = Duration.zero}) async {
     final manager = managers[index];
-    await manager.controller.seekTo(Duration.zero);
+    await manager.controller.seekTo(from);
     if (_disposed) return;
-    _lastPositions[index] = Duration.zero;
+    _lastPositions[index] = from;
+    _lastPlayingPosition[index] = from;
     manager.play();
   }
 
