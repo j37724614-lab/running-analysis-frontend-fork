@@ -46,6 +46,7 @@ AnalysisRequest buildRecordedLocalAnalysisRequest({
     fps: recordingCaptureFps(state),
     note: state.note,
     isLongJump: state.isLongJump,
+    runningDirection: state.runningDirection,
     videos: [
       AnalysisVideoInput(
         cameraIndex: 0,

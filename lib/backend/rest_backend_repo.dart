@@ -18,6 +18,7 @@ import 'package:frontend/utils/api.dart';
 import 'package:frontend/utils/net_utils.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:intl/intl.dart';
+import 'package:frontend/entities/running_direction.dart';
 
 class RestBackendRepo implements BackendInterface {
   CancelToken? _localUploadCancelToken;
@@ -40,6 +41,7 @@ class RestBackendRepo implements BackendInterface {
     required bool isLongJump,
     required String note,
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     final response = await NetUtils().reqeustData<Map<String, dynamic>>(
       API.createLocalAnalysisRun[1],
@@ -51,6 +53,7 @@ class RestBackendRepo implements BackendInterface {
         'cameraCount': cameraCount,
         'fps': fps,
         'isLongJump': isLongJump,
+        'runningDirection': runningDirection,
         'note': note,
         'comparisonGroupId': comparisonGroupId,
       },
@@ -159,6 +162,7 @@ class RestBackendRepo implements BackendInterface {
     bool isLongJump,
     List<Map<String, dynamic>> videos, {
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     final response = await NetUtils().reqeustData(
       API.uploadAllInfo[1],
@@ -170,6 +174,7 @@ class RestBackendRepo implements BackendInterface {
         "fps": fps,
         "note": note,
         "isLongJump": isLongJump,
+        "runningDirection": runningDirection,
         "videos": videos,
         "comparisonGroupId": comparisonGroupId,
       },
@@ -214,6 +219,7 @@ class RestBackendRepo implements BackendInterface {
     String tempVideoId,
     AnchorResult? anchors, {
     String? runSessionId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     final response = await NetUtils().reqeustData(
       API.uploadSeperatelyNew[1],
@@ -226,6 +232,7 @@ class RestBackendRepo implements BackendInterface {
         "fps": fps,
         "note": note,
         "isLongJump": isLongJump,
+        "runningDirection": runningDirection,
         "cameraIndex": cameraIndex,
         "tempVideoId": tempVideoId,
         "anchors": anchors?.toJson(),

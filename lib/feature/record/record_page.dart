@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
+import 'package:frontend/feature/upload/widget/running_direction_selector.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
@@ -1642,6 +1643,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 ),
               ),
             ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: RunningDirectionSelector(
+              value: state.runningDirection,
+              onChanged: controller.setRunningDirection,
+            ),
           ),
           Row(
             spacing: 16,

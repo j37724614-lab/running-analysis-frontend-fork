@@ -55,6 +55,7 @@ const _warningText = {
   'sand_trace_occluded': '沙痕被遮擋，落點依連續影格的身體接觸位置推估。',
   'board_partly_covered': '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。',
   'too_few_pose_frames': '骨架幀數太少，無法分析。',
+  'run_direction_mismatch': '有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。',
 };
 
 String _cm(double m) => '${(m.abs() * 100).round()} cm';

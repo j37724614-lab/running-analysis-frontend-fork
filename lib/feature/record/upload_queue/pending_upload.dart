@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/record/upload_queue/video_file/video_file.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
@@ -20,6 +21,7 @@ class RecordingSnapshot {
   final int fps;
   final String note;
   final bool isLongJump;
+  final String runningDirection;
   final AnchorResult? anchors;
 
   const RecordingSnapshot({
@@ -32,6 +34,7 @@ class RecordingSnapshot {
     required this.fps,
     required this.note,
     required this.isLongJump,
+    this.runningDirection = RunningDirection.auto,
     this.anchors,
   });
 
@@ -45,6 +48,7 @@ class RecordingSnapshot {
     'fps': fps,
     'note': note,
     'isLongJump': isLongJump,
+    'runningDirection': runningDirection,
     if (anchors != null)
       'anchors': {
         'points': [for (final point in anchors!.points) point.toJson()],
@@ -66,6 +70,8 @@ class RecordingSnapshot {
       fps: json['fps'] as int,
       note: json['note'] as String,
       isLongJump: json['isLongJump'] as bool,
+      // queued before 跑步方向 existed → auto
+      runningDirection: RunningDirection.normalize(json['runningDirection']),
       anchors: anchors == null
           ? null
           : AnchorResult(

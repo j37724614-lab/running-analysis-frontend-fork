@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/runner_info.dart';
@@ -27,8 +28,9 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
     bool isLongJump,
     int cameraIndex,
     String tempVideoId,
-    AnchorResult? anchors,
-  ) async {
+    AnchorResult? anchors, {
+    String runningDirection = RunningDirection.auto,
+  }) async {
     try {
       state = const AsyncLoading();
       final status = await backend.uploadSeperatelyNew(
@@ -41,6 +43,7 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
         cameraIndex,
         tempVideoId,
         anchors,
+        runningDirection: runningDirection,
       );
       state = const AsyncValue.data(null);
       if (status.isAllUploaded) {
@@ -103,8 +106,9 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
     int fps,
     String note,
     bool isLongJump,
-    List<Map<String, dynamic>> videos,
-  ) async {
+    List<Map<String, dynamic>> videos, {
+    String runningDirection = RunningDirection.auto,
+  }) async {
     try {
       state = const AsyncLoading();
       final videoId = await backend.uploadAllInfo(
@@ -115,6 +119,7 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
         note,
         isLongJump,
         videos,
+        runningDirection: runningDirection,
       );
       state = const AsyncValue.data(null);
       onUploadCompleted(runnerId, videoId);

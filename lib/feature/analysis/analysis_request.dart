@@ -1,3 +1,4 @@
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
@@ -53,6 +54,7 @@ class AnalysisRequest {
     required this.fps,
     this.note = '',
     this.isLongJump = false,
+    this.runningDirection = RunningDirection.auto,
     this.generateOverlay = true,
   }) : assert(
          videos.length == cameraCount,
@@ -70,6 +72,9 @@ class AnalysisRequest {
   final String note;
   final bool isLongJump;
 
+  /// 跑步方向 ([RunningDirection]); auto lets the server detect it per camera.
+  final String runningDirection;
+
   /// Output policy (規劃書 §4): whether to produce a large overlay video.
   final bool generateOverlay;
 
@@ -85,6 +90,7 @@ class AnalysisRequest {
         fps: fps,
         note: note,
         isLongJump: isLongJump,
+        runningDirection: runningDirection,
         generateOverlay: generateOverlay,
       );
 }

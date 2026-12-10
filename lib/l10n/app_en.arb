@@ -254,6 +254,11 @@
   "longJumpMode": "Long-jump mode",
   "longJumpModeDescription": "Detect takeoff, the longest flight, and landing using anchor geometry and pre-takeoff footsteps; anchors must cover the runway and sand pit",
   "viewUploadedVideo": "View video",
+  "runningDirection": "Running direction",
+  "runningDirectionAuto": "Detect automatically",
+  "leftToRight": "Left to right",
+  "rightToLeft": "Right to left",
+  "runningDirectionDescription": "Which way the athlete runs across the picture. With a direction set, people moving the other way are ignored; if unsure, choose Detect automatically.",
 
   "tourStep": "Step {current} / {total}",
   "@tourStep": {

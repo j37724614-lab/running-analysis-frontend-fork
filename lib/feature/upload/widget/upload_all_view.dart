@@ -96,6 +96,10 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
               onLongJumpChanged: (isLongJump) {
                 formNotifier.state = formData.copyWith(isLongJump: isLongJump);
               },
+              runningDirection: formData.runningDirection,
+              onRunningDirectionChanged: (direction) {
+                formNotifier.state = formData.copyWith(runningDirection: direction);
+              },
               selectedDate: formData.selectedDate,
               selectedTime: formData.selectedTime,
               selectedCameraCount: state.cameraCount,
@@ -422,6 +426,7 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
                     fps: formData.fps,
                     note: formData.note,
                     isLongJump: formData.isLongJump,
+                    runningDirection: formData.runningDirection,
                     videos: state.tempVideoStates.indexed
                         .map(
                           (entry) => AnalysisVideoInput(
@@ -462,6 +467,7 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
                             },
                           )
                           .toList(),
+                      runningDirection: formData.runningDirection,
                     );
 
                 if (videoId == null || !context.mounted) return;

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
@@ -47,6 +48,7 @@ class _QueueBackend extends FakeBackendRepo {
     String tempVideoId,
     AnchorResult? anchors, {
     String? runSessionId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     if (failUploads) throw Exception('network down');
     sessionCalls.add({
@@ -55,6 +57,7 @@ class _QueueBackend extends FakeBackendRepo {
       'cameraIndex': cameraIndex,
       'cameraCount': cameraCount,
       'isLongJump': isLongJump,
+      'runningDirection': runningDirection,
       'runwayWidthM': anchors?.runwayWidthM,
       'date': date,
     });
@@ -94,7 +97,11 @@ const _anchor = AnchorResult(
 
 final _video = UploadVideoFile(bytes: Uint8List.fromList([1, 2, 3]), filename: 'a.mp4', mimeType: 'video/mp4');
 
-RecordingSnapshot _snapshot({String session = 'S1', int camera = 1}) => RecordingSnapshot(
+RecordingSnapshot _snapshot({
+  String session = 'S1',
+  int camera = 1,
+  String runningDirection = RunningDirection.auto,
+}) => RecordingSnapshot(
   runSessionId: session,
   runnerId: 'runner-1',
   recordedAt: DateTime(2026, 12, 7, 15, 30),
@@ -103,6 +110,7 @@ RecordingSnapshot _snapshot({String session = 'S1', int camera = 1}) => Recordin
   fps: 60,
   note: 'trial 1',
   isLongJump: true,
+  runningDirection: runningDirection,
   anchors: _anchor,
 );
 
@@ -181,6 +189,7 @@ void main() {
       'cameraIndex': 1,
       'cameraCount': 2,
       'isLongJump': true,
+      'runningDirection': RunningDirection.auto,
       'runwayWidthM': 1.22,
       'date': DateTime(2026, 12, 7, 15, 30),
     });
@@ -258,6 +267,21 @@ void main() {
 
     expect(backend.sessionCalls.single['runSessionId'], 'S0');
     expect(store.items, isEmpty);
+  });
+
+  test('a queued video keeps the host 跑步方向; one queued before the field existed is auto', () async {
+    final snapshot = _snapshot(runningDirection: RunningDirection.rightToLeft);
+    final restored = RecordingSnapshot.fromJson(
+      jsonDecode(jsonEncode(snapshot.toJson())) as Map<String, dynamic>,
+    );
+    expect(restored.runningDirection, RunningDirection.rightToLeft);
+    final legacy = Map<String, dynamic>.from(snapshot.toJson())..remove('runningDirection');
+    expect(RecordingSnapshot.fromJson(legacy).runningDirection, RunningDirection.auto);
+
+    final c = container();
+    await c.read(recordControllerProvider.notifier).queueRecording(_video, snapshot);
+    await pumpEventQueue();
+    expect(backend.sessionCalls.single['runningDirection'], RunningDirection.rightToLeft);
   });
 
   test('leaving the room keeps the queue', () async {

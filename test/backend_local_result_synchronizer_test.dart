@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/local_analysis_run_ref.dart';
@@ -22,6 +23,7 @@ class _FlakyUploadBackend extends FakeBackendRepo {
     required bool isLongJump,
     required String note,
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     createCalls++;
     return const LocalAnalysisRunRef(runSessionId: 'local-session-1', analysisRunId: 'local-run-1');

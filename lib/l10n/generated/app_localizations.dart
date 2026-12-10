@@ -1485,6 +1485,36 @@ abstract class AppLocalizations {
   /// **'查看影片'**
   String get viewUploadedVideo;
 
+  /// No description provided for @runningDirection.
+  ///
+  /// In zh, this message translates to:
+  /// **'跑步方向'**
+  String get runningDirection;
+
+  /// No description provided for @runningDirectionAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自動判斷'**
+  String get runningDirectionAuto;
+
+  /// No description provided for @leftToRight.
+  ///
+  /// In zh, this message translates to:
+  /// **'從左到右'**
+  String get leftToRight;
+
+  /// No description provided for @rightToLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'從右到左'**
+  String get rightToLeft;
+
+  /// No description provided for @runningDirectionDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'選手在畫面中往哪邊跑。選了方向，分析時會排除往反方向移動的人；不確定就選「自動判斷」。'**
+  String get runningDirectionDescription;
+
   /// No description provided for @tourStep.
   ///
   /// In zh, this message translates to:

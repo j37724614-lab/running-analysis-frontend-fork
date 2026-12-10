@@ -79,6 +79,7 @@ class ServerAnalysisAdapter implements AnalysisExecutor {
         request.isLongJump,
         uploadedVideos,
         comparisonGroupId: request.comparisonGroupId,
+        runningDirection: request.runningDirection,
       );
 
       controller.add(AnalysisEvent.completed(runSessionId: runSessionId));

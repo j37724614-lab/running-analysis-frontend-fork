@@ -14,6 +14,7 @@ import 'package:frontend/entities/local_analysis_run_ref.dart';
 import 'package:frontend/entities/comparison_report.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/utils/test_data.dart';
+import 'package:frontend/entities/running_direction.dart';
 
 class FakeBackendRepo implements BackendInterface {
   @override
@@ -38,6 +39,7 @@ class FakeBackendRepo implements BackendInterface {
     required bool isLongJump,
     required String note,
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   }) async => const LocalAnalysisRunRef(
     runSessionId: 'fake-local-session',
     analysisRunId: 'fake-local-run',
@@ -161,6 +163,7 @@ class FakeBackendRepo implements BackendInterface {
     bool isLongJump,
     List<Map<String, dynamic>> videos, {
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   }) async {
     final videoId = 'videoId${kVideos.length}';
     kVideos.add(
@@ -242,6 +245,7 @@ class FakeBackendRepo implements BackendInterface {
     String tempVideoId,
     AnchorResult? anchors, {
     String? runSessionId,
+    String runningDirection = RunningDirection.auto,
   }) {
     return Future.delayed(
       const Duration(seconds: 1),

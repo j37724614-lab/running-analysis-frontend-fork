@@ -163,6 +163,10 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
             onLongJumpChanged: (isLongJump) {
               formNotifier.state = formData.copyWith(isLongJump: isLongJump);
             },
+            runningDirection: formData.runningDirection,
+            onRunningDirectionChanged: (direction) {
+              formNotifier.state = formData.copyWith(runningDirection: direction);
+            },
           ),
         if (selectedRunnerSource == SperatedType.selectOne)
           Container(
@@ -460,6 +464,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                           effectiveIndex,
                           state.tempVideoId!,
                           state.anchorResult,
+                          runningDirection: formData.runningDirection,
                         );
                   }
                   if (selectedRunnerSource == SperatedType.selectOne) {

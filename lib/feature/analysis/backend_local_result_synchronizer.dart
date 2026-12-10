@@ -27,6 +27,7 @@ class BackendLocalResultSynchronizer implements LocalResultSynchronizer {
         isLongJump: request.isLongJump,
         note: request.note,
         comparisonGroupId: request.comparisonGroupId,
+        runningDirection: request.runningDirection,
       ),
     );
     late final LocalAnalysisRunRef run;

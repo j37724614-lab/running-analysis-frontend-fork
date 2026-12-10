@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,7 @@ class PendingLocalSyncJob {
       'fps': request.fps,
       'note': request.note,
       'isLongJump': request.isLongJump,
+      'runningDirection': request.runningDirection,
       'generateOverlay': request.generateOverlay,
       'videos': [
         for (final video in request.videos)
@@ -60,6 +62,7 @@ class PendingLocalSyncJob {
         fps: requestJson['fps'] as int,
         note: requestJson['note'] as String,
         isLongJump: requestJson['isLongJump'] as bool,
+        runningDirection: RunningDirection.normalize(requestJson['runningDirection']),
         generateOverlay: requestJson['generateOverlay'] as bool,
         videos: [for (final value in videosJson) _videoFromJson(value as Map<String, dynamic>)],
       ),

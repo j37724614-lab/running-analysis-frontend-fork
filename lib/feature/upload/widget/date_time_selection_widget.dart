@@ -1,5 +1,6 @@
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/feature/upload/widget/running_direction_selector.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
 class DateTimeSelectionWidget extends StatelessWidget {
@@ -17,6 +18,8 @@ class DateTimeSelectionWidget extends StatelessWidget {
     required this.onNoteSelected,
     required this.isLongJump,
     required this.onLongJumpChanged,
+    required this.runningDirection,
+    required this.onRunningDirectionChanged,
   });
 
   final Function(DateTime) onDateSelected;
@@ -31,6 +34,8 @@ class DateTimeSelectionWidget extends StatelessWidget {
   final Function(String) onNoteSelected;
   final bool isLongJump;
   final ValueChanged<bool> onLongJumpChanged;
+  final String runningDirection;
+  final ValueChanged<String> onRunningDirectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +280,7 @@ class DateTimeSelectionWidget extends StatelessWidget {
                 ),
               ],
             ),
+            RunningDirectionSelector(value: runningDirection, onChanged: onRunningDirectionChanged),
           ],
         ),
         Padding(

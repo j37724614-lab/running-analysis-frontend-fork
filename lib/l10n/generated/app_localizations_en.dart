@@ -730,6 +730,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewUploadedVideo => 'View video';
 
   @override
+  String get runningDirection => 'Running direction';
+
+  @override
+  String get runningDirectionAuto => 'Detect automatically';
+
+  @override
+  String get leftToRight => 'Left to right';
+
+  @override
+  String get rightToLeft => 'Right to left';
+
+  @override
+  String get runningDirectionDescription =>
+      'Which way the athlete runs across the picture. With a direction set, people moving the other way are ignored; if unsure, choose Detect automatically.';
+
+  @override
   String tourStep(int current, int total) {
     return 'Step $current / $total';
   }

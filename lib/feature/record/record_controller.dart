@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
@@ -219,6 +220,7 @@ class RecordController extends StateNotifier<RecordState> {
           fps: msg.data['fps'] ?? 60,
           note: msg.data['note'] ?? '',
           isLongJump: msg.data['isLongJump'] ?? false,
+          runningDirection: RunningDirection.normalize(msg.data['runningDirection']),
           analysisMode: requestedMode.isEmpty ? state.analysisMode : requestedMode.first,
           recordingSessionId: msg.data['recordingSessionId'],
           recordedAt: DateTime.now(),
@@ -874,6 +876,10 @@ class RecordController extends StateNotifier<RecordState> {
     state = state.copyWith(isLongJump: isLongJump);
   }
 
+  void setRunningDirection(String runningDirection) {
+    state = state.copyWith(runningDirection: RunningDirection.normalize(runningDirection));
+  }
+
   /// Remembers this camera's zoom (see [RecordState.cameraZoom]).
   void setCameraZoom(double zoom) {
     state = state.copyWith(cameraZoom: zoom);
@@ -939,6 +945,7 @@ class RecordController extends StateNotifier<RecordState> {
         'fps': state.fps,
         'note': state.note,
         'isLongJump': state.isLongJump,
+        'runningDirection': state.runningDirection,
         'analysisMode': state.analysisMode.name,
       },
     );
@@ -1050,6 +1057,7 @@ class RecordController extends StateNotifier<RecordState> {
     fps: state.fps,
     note: state.note,
     isLongJump: state.isLongJump,
+    runningDirection: state.runningDirection,
     anchors: state.anchorResult,
   );
 
@@ -1186,6 +1194,7 @@ class RecordController extends StateNotifier<RecordState> {
         tempVideoId,
         snap.anchors,
         runSessionId: snap.runSessionId,
+        runningDirection: snap.runningDirection,
       );
       if (!mounted) return true;
       _replaceQueueItem(item.uploaded());

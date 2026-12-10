@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
 
 class UploadFormData {
@@ -8,6 +9,7 @@ class UploadFormData {
   final int fps;
   final String note;
   final bool isLongJump;
+  final String runningDirection;
 
   UploadFormData({
     required this.selectedDate,
@@ -15,6 +17,7 @@ class UploadFormData {
     required this.fps,
     required this.note,
     required this.isLongJump,
+    this.runningDirection = RunningDirection.auto,
   });
 
   UploadFormData copyWith({
@@ -23,6 +26,7 @@ class UploadFormData {
     int? fps,
     String? note,
     bool? isLongJump,
+    String? runningDirection,
   }) {
     return UploadFormData(
       selectedDate: selectedDate ?? this.selectedDate,
@@ -30,6 +34,7 @@ class UploadFormData {
       fps: fps ?? this.fps,
       note: note ?? this.note,
       isLongJump: isLongJump ?? this.isLongJump,
+      runningDirection: runningDirection ?? this.runningDirection,
     );
   }
 

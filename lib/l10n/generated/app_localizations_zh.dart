@@ -720,6 +720,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewUploadedVideo => '查看影片';
 
   @override
+  String get runningDirection => '跑步方向';
+
+  @override
+  String get runningDirectionAuto => '自動判斷';
+
+  @override
+  String get leftToRight => '從左到右';
+
+  @override
+  String get rightToLeft => '從右到左';
+
+  @override
+  String get runningDirectionDescription => '選手在畫面中往哪邊跑。選了方向，分析時會排除往反方向移動的人；不確定就選「自動判斷」。';
+
+  @override
   String tourStep(int current, int total) {
     return '步驟 $current / $total';
   }

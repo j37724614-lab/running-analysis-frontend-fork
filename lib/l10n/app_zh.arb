@@ -292,6 +292,11 @@
   "longJumpMode": "跳遠模式",
   "longJumpModeDescription": "使用錨點幾何與起跳前腳步校正偵測起跳、最長騰空及落地；錨點範圍須涵蓋跑道與沙坑",
   "viewUploadedVideo": "查看影片",
+  "runningDirection": "跑步方向",
+  "runningDirectionAuto": "自動判斷",
+  "leftToRight": "從左到右",
+  "rightToLeft": "從右到左",
+  "runningDirectionDescription": "選手在畫面中往哪邊跑。選了方向，分析時會排除往反方向移動的人；不確定就選「自動判斷」。",
 
   "tourStep": "步驟 {current} / {total}",
   "@tourStep": {

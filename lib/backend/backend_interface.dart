@@ -10,6 +10,7 @@ import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/entities/local_analysis_run_ref.dart';
 import 'package:frontend/entities/comparison_report.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+import 'package:frontend/entities/running_direction.dart';
 
 typedef LocalUploadProgress = void Function(int sentBytes, int totalBytes);
 
@@ -31,6 +32,7 @@ abstract class BackendInterface {
     bool isLongJump,
     List<Map<String, dynamic>> videos, {
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   });
   Future<UploadSeperatelyStatus> uploadSeperatelyNew(
     String runnerId,
@@ -43,6 +45,7 @@ abstract class BackendInterface {
     String tempVideoId,
     AnchorResult? anchors, {
     String? runSessionId,
+    String runningDirection = RunningDirection.auto,
   });
   Future<UploadSeperatelyStatus> uploadSeperatelySelect(
     String runnerId,
@@ -68,6 +71,7 @@ abstract class BackendInterface {
     required bool isLongJump,
     required String note,
     String? comparisonGroupId,
+    String runningDirection = RunningDirection.auto,
   });
   Future<void> uploadLocalAnalysisBundle({
     required String analysisRunId,

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
@@ -30,6 +31,8 @@ class RecordState {
   final double cameraZoom;
   final String note;
   final bool isLongJump;
+  // 跑步方向 ([RunningDirection]): the host picks it and every camera uploads the same value
+  final String runningDirection;
   final AnalysisMode analysisMode;
 
   // Calibration
@@ -90,6 +93,7 @@ class RecordState {
     this.cameraZoom = 1.0,
     this.note = '',
     this.isLongJump = false,
+    this.runningDirection = RunningDirection.auto,
     this.analysisMode = AnalysisMode.server,
     this.anchorResult,
     this.isAllUploaded = false,
@@ -142,6 +146,7 @@ class RecordState {
     double? cameraZoom,
     String? note,
     bool? isLongJump,
+    String? runningDirection,
     AnalysisMode? analysisMode,
     AnchorResult? anchorResult,
     bool? isAllUploaded,
@@ -194,6 +199,7 @@ class RecordState {
       cameraZoom: cameraZoom ?? this.cameraZoom,
       note: note ?? this.note,
       isLongJump: isLongJump ?? this.isLongJump,
+      runningDirection: runningDirection ?? this.runningDirection,
       analysisMode: analysisMode ?? this.analysisMode,
       anchorResult: clearAnchor ? null : (anchorResult ?? this.anchorResult),
       isAllUploaded: isAllUploaded ?? this.isAllUploaded,
