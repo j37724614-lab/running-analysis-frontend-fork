@@ -38,6 +38,23 @@ void main() {
       });
     });
 
+    test('the host keeps its name when it turns its own camera on and off', () {
+      SharedPreferences.setMockInitialValues(_savedName);
+      fakeAsync((async) {
+        final h = _ready(async);
+        h.hostRoom(async);
+
+        h.controller.toggleMasterRecording(true, 0);
+        h.controller.toggleMasterRecording(false);
+        async.flushMicrotasks();
+
+        final joins = h.channel.sentData('joinRoom');
+        expect(joins.map((join) => join['cameraIndex']), [0, null]);
+        expect(joins.map((join) => join['deviceName']), ['左側 i17', '左側 i17']);
+        h.container.dispose();
+      });
+    });
+
     test('a phone without a name sends an empty one', () {
       SharedPreferences.setMockInitialValues({});
       fakeAsync((async) {

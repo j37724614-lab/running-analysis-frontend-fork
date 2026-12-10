@@ -348,6 +348,7 @@ void main() {
         final afterCreate = h.channel.sent.skipWhile((m) => m['type'] != 'createRoom');
         final join = afterCreate.where((m) => m['type'] == 'joinRoom').single['data'] as Map;
         expect((join['cameraIndex'], join['isMaster']), (0, true));
+        expect(join['deviceName'], h.controller.deviceName); // the host's name stays in the list
 
         // only once: the next rejoin finds the room as the host left it
         _dropAndReconnect(h, async);

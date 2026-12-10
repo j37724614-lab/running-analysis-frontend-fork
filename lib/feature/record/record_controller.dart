@@ -700,7 +700,12 @@ class RecordController extends StateNotifier<RecordState> {
         _send(
           RecordMessage(
             type: RecordMessageType.joinRoom,
-            data: {'roomId': state.roomId, 'cameraIndex': state.myCameraIndex, 'isMaster': true},
+            data: {
+              'roomId': state.roomId,
+              'cameraIndex': state.myCameraIndex,
+              'isMaster': true,
+              'deviceName': _deviceName,
+            },
           ),
         );
       }
@@ -770,7 +775,12 @@ class RecordController extends StateNotifier<RecordState> {
       // 1. 回報加入/離開為相機身分
       final msg = RecordMessage(
         type: RecordMessageType.joinRoom,
-        data: {'roomId': state.roomId, 'cameraIndex': enabled ? index : null, 'isMaster': true},
+        data: {
+          'roomId': state.roomId,
+          'cameraIndex': enabled ? index : null,
+          'isMaster': true,
+          'deviceName': _deviceName,
+        },
       );
       _send(msg);
 
