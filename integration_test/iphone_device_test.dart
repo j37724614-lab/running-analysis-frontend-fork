@@ -1,0 +1,354 @@
+// On-phone checks for the native iOS App: what the unit tests in test/ cannot reach because it
+// only exists on a real iPhone — the camera, the App's own Swift channels (AppDelegate.swift), the
+// Documents folder, Photos, the speaker and the accelerometer.
+//
+// Run on a Mac with the iPhone connected (unlocked, held landscape, back camera uncovered):
+//
+//   flutter test integration_test/iphone_device_test.dart -d <iPhone id>      (`flutter devices`)
+//
+// - The first run asks for the camera and "Add to Photos" permissions on the phone: tap Allow.
+// - It puts two short test clips (about 2 s each) into Photos; delete them afterwards.
+// - It leaves nothing else behind: its queue items, files and settings are cleaned up.
+// - Skip the Photos check with --dart-define=SKIP_PHOTOS=true.
+//
+// Room, sync and upload flows need several phones and the server: those are in
+// IOS_FIELD_TEST_CHECKLIST.md.
+import 'dart:io';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/feature/record/camera_lifecycle.dart';
+import 'package:frontend/feature/record/camera_specs/camera_track.dart';
+import 'package:frontend/feature/record/level/camera_level_helper.dart';
+import 'package:frontend/feature/record/lens/back_lens_ids.dart';
+import 'package:frontend/feature/record/lens/lens_zoom.dart';
+import 'package:frontend/feature/record/photos_backup/keep_takes_in_photos.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
+import 'package:frontend/feature/record/storage/free_storage.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/upload_queue/upload_queue_store_io.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
+
+const _skipPhotos = bool.fromEnvironment('SKIP_PHOTOS');
+const _fps = 60; // what the record room asks for by default
+const _cameraTimeout = Timeout(Duration(minutes: 3)); // the first run waits for the permission tap
+
+final bool _notIPhone = !Platform.isIOS;
+
+/// The camera as the record page opens it (record_camera_view.dart, _openCamera).
+Future<CameraController> _openAsRecordPage(CameraDescription camera, {int fps = _fps}) async {
+  final controller = CameraController(
+    camera,
+    ResolutionPreset.veryHigh,
+    fps: fps,
+    enableAudio: false,
+    imageFormatGroup: ImageFormatGroup.jpeg,
+  );
+  await controller.initialize().timeout(const Duration(minutes: 2));
+  return controller;
+}
+
+/// The back cameras and which one is the main lens / the ultra-wide, as the record page picks them.
+Future<({List<CameraDescription> back, BackLenses lenses})> _backCameras() async {
+  final back = (await availableCameras())
+      .where((camera) => camera.lensDirection == CameraLensDirection.back)
+      .toList();
+  final ids = await readBackLensIds();
+  final lenses = BackLenses.pick(
+    [for (final camera in back) camera.name],
+    mainId: ids.main,
+    ultraWideId: ids.ultraWide,
+  );
+  return (back: back, lenses: lenses);
+}
+
+/// One take as the record page records it: locked landscape, prepared, [seconds] long.
+Future<XFile> _recordTake(CameraController controller, {int seconds = 2}) async {
+  final orientation =
+      landscapeCaptureOrientation(controller.value.deviceOrientation) ??
+      DeviceOrientation.landscapeRight;
+  await controller.lockCaptureOrientation(orientation);
+  await controller.prepareForVideoRecording();
+  await controller.startVideoRecording().timeout(const Duration(seconds: 15));
+  await Future<void>.delayed(Duration(seconds: seconds));
+  final file = await controller.stopVideoRecording().timeout(const Duration(seconds: 30));
+  await controller.unlockCaptureOrientation();
+  return file;
+}
+
+Future<Duration> _videoDuration(String path) async {
+  final player = VideoPlayerController.file(File(path));
+  try {
+    await player.initialize().timeout(const Duration(seconds: 20));
+    return player.value.duration;
+  } finally {
+    await player.dispose();
+  }
+}
+
+RecordingSnapshot _snapshot() => RecordingSnapshot(
+  runSessionId: 'itest',
+  runnerId: 'itest',
+  recordedAt: DateTime.now(),
+  cameraIndex: 0,
+  cameraCount: 1,
+  fps: _fps,
+  note: 'integration test',
+  isLongJump: true,
+);
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  group('App 自己的 iOS 通道（AppDelegate.swift）', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
+    testWidgets('剩餘空間讀得到，而且合理', (tester) async {
+      final free = await readFreeStorageBytes();
+      expect(free, isNotNull, reason: 'running_analysis/storage_space 沒有回應：空間警告不會出現');
+      expect(free, greaterThan(0));
+      expect(free, lessThan(4 * 1024 * 1024 * 1024 * 1024), reason: '超過 4 TB，單位可能錯了');
+    });
+
+    testWidgets('螢幕常亮的開關有回應', (tester) async {
+      // setScreenAwake() swallows errors, so call the channel itself: a missing handler throws here
+      const channel = MethodChannel('running_analysis/screen_awake');
+      await channel.invokeMethod<void>('setEnabled', {'enabled': true});
+      await channel.invokeMethod<void>('setEnabled', {'enabled': false});
+    });
+
+    testWidgets('主鏡頭和超廣角找得到，而且是相機外掛認得的鏡頭', (tester) async {
+      final ids = await readBackLensIds();
+      final names = [
+        for (final camera in await availableCameras())
+          if (camera.lensDirection == CameraLensDirection.back) camera.name,
+      ];
+      expect(ids.main, isNotNull, reason: 'running_analysis/camera_lenses 沒有回答主鏡頭');
+      expect(names, contains(ids.main), reason: '主鏡頭的 id 跟相機外掛的名稱對不上，1x 會開錯鏡頭');
+      if (ids.ultraWide != null) {
+        expect(names, contains(ids.ultraWide), reason: '超廣角的 id 跟相機外掛的名稱對不上，0.5x 會開錯鏡頭');
+      }
+      // ignore: avoid_print
+      print('後置鏡頭：$names；主鏡頭 ${ids.main}；超廣角 ${ids.ultraWide ?? '（沒有）'}');
+    });
+  });
+
+  group('相機（照錄影頁的開法）', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
+    testWidgets('主鏡頭用 1080p、60 fps、不收音打得開', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      expect(back, isNotEmpty, reason: '找不到後置鏡頭');
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        final size = controller.value.previewSize!;
+        expect({size.width.round(), size.height.round()}, {1920, 1080}, reason: '畫面不是 1080p');
+        final specs = await readCameraSpecs(controller);
+        expect(specs?.fps, _fps);
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets('0.5x 超廣角打得開（有超廣角的 iPhone）', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      if (lenses.ultraWide == null) {
+        markTestSkipped('這支 iPhone 沒有超廣角');
+        return;
+      }
+      final controller = await _openAsRecordPage(back[lenses.ultraWide!]);
+      await controller.dispose();
+    }, timeout: _cameraTimeout);
+
+    testWidgets('主鏡頭可以放大到 2x', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        expect(await controller.getMaxZoomLevel(), greaterThanOrEqualTo(LensZoom.maxZoom));
+        await controller.setZoomLevel(LensZoom.maxZoom);
+        await controller.setZoomLevel(1.0);
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets('錄一趟 2 秒：有檔案、長度對', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        final take = await _recordTake(controller);
+        final file = File(take.path);
+        expect(file.existsSync(), isTrue);
+        expect(file.lengthSync(), greaterThan(200 * 1024), reason: '2 秒 1080p 不該小於 200 KB');
+        final duration = await _videoDuration(take.path);
+        expect(duration.inMilliseconds, inInclusiveRange(1500, 3500), reason: '影片長度 $duration');
+        await file.delete();
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets('同一個相機連錄 3 趟都正常（連續錄影）', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        for (var take = 1; take <= 3; take++) {
+          final file = File((await _recordTake(controller, seconds: 1)).path);
+          expect(file.lengthSync(), greaterThan(50 * 1024), reason: '第 $take 趟');
+          await file.delete();
+        }
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets('放開相機再馬上打開 3 次（切到背景再回來）都打得開', (tester) async {
+      // the record page lets the camera go in the background and opens it on return; right after,
+      // iOS can still hold it for a moment (camera_lifecycle.dart retries 3 times)
+      final (:back, :lenses) = await _backCameras();
+      for (var round = 1; round <= 3; round++) {
+        final controller = await _openAsRecordPage(back[lenses.main]);
+        expect(controller.value.isInitialized, isTrue, reason: '第 $round 次');
+        await controller.dispose();
+      }
+      final last = await _openAsRecordPage(back[lenses.main]);
+      try {
+        final file = File((await _recordTake(last, seconds: 1)).path);
+        expect(file.lengthSync(), greaterThan(50 * 1024), reason: '重開後錄不到影片');
+        await file.delete();
+      } finally {
+        await last.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets('換 FPS（30 → 60）重開相機', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      for (final fps in [30, 60]) {
+        final controller = await _openAsRecordPage(back[lenses.main], fps: fps);
+        expect((await readCameraSpecs(controller))?.fps, fps);
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+  });
+
+  group('錄好的影片去哪裡', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
+    testWidgets('進待上傳佇列：搬進 Documents/upload_queue，重開 App 後還在', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      late XFile take;
+      try {
+        take = await _recordTake(controller, seconds: 1);
+      } finally {
+        await controller.dispose();
+      }
+      final id = 'itest_${DateTime.now().millisecondsSinceEpoch}';
+      final size = File(take.path).lengthSync();
+      final store = FileUploadQueueStore(getApplicationDocumentsDirectory);
+      try {
+        final stored = await store.save(
+          PendingVideoUpload(
+            id: id,
+            snapshot: _snapshot(),
+            path: take.path,
+            sizeInBytes: size,
+            filename: 'itest.mp4',
+            mimeType: 'video/mp4',
+          ),
+        );
+        final documents = (await getApplicationDocumentsDirectory()).path;
+        expect(stored.path, '$documents/upload_queue/$id.video');
+        expect(File(take.path).existsSync(), isFalse, reason: '原檔要搬走，手機只留一份');
+        expect(File(stored.path!).lengthSync(), size);
+
+        // a new store reads the folder again, as the App does when it starts
+        final reopened = await FileUploadQueueStore(getApplicationDocumentsDirectory).loadAll();
+        final found = reopened.where((item) => item.id == id).toList();
+        expect(found, hasLength(1), reason: '重開後佇列裡找不到這支影片');
+        expect(found.single.sizeInBytes, size);
+        expect(found.single.snapshot.fps, _fps);
+      } finally {
+        await store.delete(id);
+      }
+    }, timeout: _cameraTimeout);
+
+    testWidgets(
+      '存一份到相簿（「每一趟都存一份到相簿」用的同一條路）',
+      (tester) async {
+        final (:back, :lenses) = await _backCameras();
+        final controller = await _openAsRecordPage(back[lenses.main]);
+        late XFile take;
+        try {
+          take = await _recordTake(controller);
+        } finally {
+          await controller.dispose();
+        }
+        try {
+          final result = await photosBackup.save(take.path);
+          expect(
+            result,
+            PhotosBackupResult.inPhotos,
+            reason: result == PhotosBackupResult.pending
+                ? '相簿拒絕了：到「設定」→ 這個 App →「照片」允許「加入照片」，再跑一次'
+                : '沒存進相簿',
+          );
+          expect(File(take.path).existsSync(), isTrue, reason: '存相簿不能動到原檔，佇列還要用');
+        } finally {
+          if (File(take.path).existsSync()) await File(take.path).delete();
+        }
+      },
+      skip: _skipPhotos,
+      timeout: _cameraTimeout,
+    );
+
+    testWidgets('「每一趟都存一份到相簿」的設定記在手機上', (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      final before = prefs.getBool(KeepTakesInPhotosNotifier.prefKey);
+      try {
+        final first = ProviderContainer();
+        first.listen(keepTakesInPhotosProvider, (_, _) {});
+        await first.read(keepTakesInPhotosProvider.notifier).set(true);
+        first.dispose();
+
+        final again = ProviderContainer();
+        again.listen(keepTakesInPhotosProvider, (_, _) {});
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(again.read(keepTakesInPhotosProvider), isTrue);
+        again.dispose();
+      } finally {
+        // leave the phone's own choice as it was
+        if (before == null) {
+          await prefs.remove(KeepTakesInPhotosNotifier.prefKey);
+        } else {
+          await prefs.setBool(KeepTakesInPhotosNotifier.prefKey, before);
+        }
+      }
+    });
+  });
+
+  group('倒數聲與水平儀', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
+    testWidgets('倒數嗶聲和開始音播得出來（靜音模式也要響）', (tester) async {
+      final context = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();
+      for (final asset in ['sounds/countdown_beep.wav', 'sounds/record_start.wav']) {
+        final player = AudioPlayer();
+        try {
+          final done = player.onPlayerComplete.first;
+          await player.play(AssetSource(asset), ctx: context);
+          await done.timeout(const Duration(seconds: 5), onTimeout: () => fail('$asset 沒有播完'));
+        } finally {
+          await player.dispose();
+        }
+      }
+    });
+
+    testWidgets('水平儀讀得到加速度計', (tester) async {
+      final level = await CameraLevelHelper.instance.levelStream
+          .firstWhere((data) => data.isAvailable)
+          .timeout(const Duration(seconds: 5), onTimeout: () => fail('5 秒內沒有加速度計資料'));
+      expect(level.roll.isFinite && level.pitch.isFinite, isTrue);
+      // ignore: avoid_print
+      print('水平儀：$level');
+    });
+  });
+}
