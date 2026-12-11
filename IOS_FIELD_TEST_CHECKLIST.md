@@ -29,9 +29,12 @@
 
 1. iPhone 用線接 Mac，解鎖，**橫放**，後鏡頭不要擋住。
 2. `flutter devices` 找到 iPhone 的 id。
-3. `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/iphone_device_test.dart -d <iPhone id>`
+3. `flutter drive --profile --driver=test_driver/integration_test.dart --target=integration_test/iphone_device_test.dart -d <iPhone id>`
    - 用 `flutter drive`，不要用 `flutter test`：`flutter test` 連不到用 Wi-Fi 連線的手機，用線接也可能卡在「Dart VM Service was not discovered」。
+   - 加 `--profile`：iOS 26 上的 Debug 版可能一直停在淡藍色的啟動畫面，Terminal 停在「Flutter Driver extension is taking a long time」。
    - 手機跳出「允許『跳遠分析』尋找區域網路上的裝置」一定要按允許。
+   - **進度看手機畫面**：會顯示第幾項、正在跑哪一項、這一項跑了幾秒、哪些沒過和原因；跑完整個畫面變綠（全部通過）或紅（有沒過）。Mac 的「控制台」App 搜尋 `[iPhone 測試]` 也看得到。
+   - Mac 一直連不上時的備案：`flutter run --release -t integration_test/iphone_device_test.dart -d <iPhone id>`，裝好後直接看手機畫面上的結果。
 4. 第一次跑時，手機會跳出「相機」和「加入照片」的權限，按允許。
 5. 跑完會在「照片」多 1 支約 2 秒的測試影片，記得刪掉。不想存相簿就加 `--dart-define=SKIP_PHOTOS=true`。
 

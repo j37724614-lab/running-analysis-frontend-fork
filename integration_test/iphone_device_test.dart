@@ -4,12 +4,18 @@
 //
 // Run on a Mac with the iPhone connected (unlocked, held landscape, back camera uncovered):
 //
-//   flutter drive --driver=test_driver/integration_test.dart \
+//   flutter drive --profile --driver=test_driver/integration_test.dart \
 //     --target=integration_test/iphone_device_test.dart -d <iPhone id>      (`flutter devices`)
 //
-// Use `flutter drive`, not `flutter test`: `flutter test` never publishes the VM service port, so
-// it cannot reach a phone over Wi-Fi and can hang on "Dart VM Service was not discovered".
-// Allow "find devices on your local network" on the phone.
+// - `flutter drive`, not `flutter test`: `flutter test` never publishes the VM service port, so it
+//   cannot reach a phone over Wi-Fi and can hang on "Dart VM Service was not discovered".
+// - --profile: a debug build on iOS 26 can sit on its launch screen waiting for the Mac to let its
+//   code run ("Flutter Driver extension is taking a long time"); a profile build needs no help.
+// - Allow "find devices on your local network" on the phone.
+// - The phone shows the progress (test_progress_screen.dart) and, at the end, the results; each
+//   step is also logged with the prefix [iPhone 測試] (Mac Console app, search for it).
+// - Without the Mac link at all: `flutter run --release -t integration_test/iphone_device_test.dart
+//   -d <iPhone id>`, then read the results on the phone.
 //
 // - The first run asks for the camera and "Add to Photos" permissions on the phone: tap Allow.
 // - It puts two short test clips (about 2 s each) into Photos; delete them afterwards.
@@ -23,6 +29,7 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show runApp;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
@@ -40,11 +47,60 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
+import 'test_progress_screen.dart';
+
 const _skipPhotos = bool.fromEnvironment('SKIP_PHOTOS');
 const _fps = 60; // what the record room asks for by default
 const _cameraTimeout = Timeout(Duration(minutes: 3)); // the first run waits for the permission tap
 
 final bool _notIPhone = !Platform.isIOS;
+
+/// Shown on the phone while the checks run (test_progress_screen.dart).
+final _progress = TestProgress();
+String _currentSection = '';
+
+/// A group of checks that only runs on an iPhone.
+void _section(String title, void Function() body) {
+  _currentSection = title;
+  group(title, skip: _notIPhone ? '只在 iPhone 上跑' : null, body);
+}
+
+/// One check: it puts the progress screen up first, then reports how it went.
+void _check(
+  String name,
+  Future<void> Function(WidgetTester tester) body, {
+  Timeout? timeout,
+  bool skip = false,
+}) {
+  final label = '$_currentSection｜$name';
+  if (!_notIPhone) {
+    skip ? _progress.declareSkipped(label) : _progress.declare();
+  }
+  testWidgets(
+    name,
+    (tester) async {
+      _progress.begin(label);
+      await tester.pumpWidget(TestProgressScreen(_progress));
+      try {
+        await body(tester);
+      } catch (error) {
+        _progress.fail(error);
+        await tester.pump();
+        rethrow;
+      }
+      _progress.end();
+      await tester.pump();
+    },
+    timeout: timeout,
+    skip: skip,
+  );
+}
+
+/// The running check has nothing to test on this phone.
+void _skipThis(String reason) {
+  _progress.skipCurrent(reason);
+  markTestSkipped(reason);
+}
 
 /// The camera as the record page opens it (record_camera_view.dart, _openCamera).
 Future<CameraController> _openAsRecordPage(CameraDescription camera, {int fps = _fps}) async {
@@ -109,24 +165,27 @@ RecordingSnapshot _snapshot() => RecordingSnapshot(
 );
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // fullyLive: draw every frame, so the progress screen keeps updating while a check waits on the
+  // camera (the default only draws when a test pumps)
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
+      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  group('App 自己的 iOS 通道（AppDelegate.swift）', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
-    testWidgets('剩餘空間讀得到，而且合理', (tester) async {
+  _section('App 自己的 iOS 通道（AppDelegate.swift）', () {
+    _check('剩餘空間讀得到，而且合理', (tester) async {
       final free = await readFreeStorageBytes();
       expect(free, isNotNull, reason: 'running_analysis/storage_space 沒有回應：空間警告不會出現');
       expect(free, greaterThan(0));
       expect(free, lessThan(4 * 1024 * 1024 * 1024 * 1024), reason: '超過 4 TB，單位可能錯了');
     });
 
-    testWidgets('螢幕常亮的開關有回應', (tester) async {
+    _check('螢幕常亮的開關有回應', (tester) async {
       // setScreenAwake() swallows errors, so call the channel itself: a missing handler throws here
       const channel = MethodChannel('running_analysis/screen_awake');
       await channel.invokeMethod<void>('setEnabled', {'enabled': true});
       await channel.invokeMethod<void>('setEnabled', {'enabled': false});
     });
 
-    testWidgets('主鏡頭和超廣角找得到，而且是相機外掛認得的鏡頭', (tester) async {
+    _check('主鏡頭和超廣角找得到，而且是相機外掛認得的鏡頭', (tester) async {
       final ids = await readBackLensIds();
       final names = [
         for (final camera in await availableCameras())
@@ -142,8 +201,8 @@ void main() {
     });
   });
 
-  group('相機（照錄影頁的開法）', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
-    testWidgets('主鏡頭用 1080p、60 fps、不收音打得開', (tester) async {
+  _section('相機（照錄影頁的開法）', () {
+    _check('主鏡頭用 1080p、60 fps、不收音打得開', (tester) async {
       final (:back, :lenses) = await _backCameras();
       expect(back, isNotEmpty, reason: '找不到後置鏡頭');
       final controller = await _openAsRecordPage(back[lenses.main]);
@@ -157,17 +216,17 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets('0.5x 超廣角打得開（有超廣角的 iPhone）', (tester) async {
+    _check('0.5x 超廣角打得開（有超廣角的 iPhone）', (tester) async {
       final (:back, :lenses) = await _backCameras();
       if (lenses.ultraWide == null) {
-        markTestSkipped('這支 iPhone 沒有超廣角');
+        _skipThis('這支 iPhone 沒有超廣角');
         return;
       }
       final controller = await _openAsRecordPage(back[lenses.ultraWide!]);
       await controller.dispose();
     }, timeout: _cameraTimeout);
 
-    testWidgets('主鏡頭可以放大到 2x', (tester) async {
+    _check('主鏡頭可以放大到 2x', (tester) async {
       final (:back, :lenses) = await _backCameras();
       final controller = await _openAsRecordPage(back[lenses.main]);
       try {
@@ -179,7 +238,7 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets('錄一趟 2 秒：有檔案、長度對', (tester) async {
+    _check('錄一趟 2 秒：有檔案、長度對', (tester) async {
       final (:back, :lenses) = await _backCameras();
       final controller = await _openAsRecordPage(back[lenses.main]);
       try {
@@ -195,7 +254,7 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets('同一個相機連錄 3 趟都正常（連續錄影）', (tester) async {
+    _check('同一個相機連錄 3 趟都正常（連續錄影）', (tester) async {
       final (:back, :lenses) = await _backCameras();
       final controller = await _openAsRecordPage(back[lenses.main]);
       try {
@@ -209,7 +268,7 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets('放開相機再馬上打開 3 次（切到背景再回來）都打得開', (tester) async {
+    _check('放開相機再馬上打開 3 次（切到背景再回來）都打得開', (tester) async {
       // the record page lets the camera go in the background and opens it on return; right after,
       // iOS can still hold it for a moment (camera_lifecycle.dart retries 3 times)
       final (:back, :lenses) = await _backCameras();
@@ -228,7 +287,7 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets('換 FPS（30 → 60）重開相機', (tester) async {
+    _check('換 FPS（30 → 60）重開相機', (tester) async {
       final (:back, :lenses) = await _backCameras();
       for (final fps in [30, 60]) {
         final controller = await _openAsRecordPage(back[lenses.main], fps: fps);
@@ -238,8 +297,8 @@ void main() {
     }, timeout: _cameraTimeout);
   });
 
-  group('錄好的影片去哪裡', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
-    testWidgets('進待上傳佇列：搬進 Documents/upload_queue，重開 App 後還在', (tester) async {
+  _section('錄好的影片去哪裡', () {
+    _check('進待上傳佇列：搬進 Documents/upload_queue，重開 App 後還在', (tester) async {
       final (:back, :lenses) = await _backCameras();
       final controller = await _openAsRecordPage(back[lenses.main]);
       late XFile take;
@@ -278,7 +337,7 @@ void main() {
       }
     }, timeout: _cameraTimeout);
 
-    testWidgets(
+    _check(
       '存一份到相簿（「每一趟都存一份到相簿」用的同一條路）',
       (tester) async {
         final (:back, :lenses) = await _backCameras();
@@ -307,7 +366,7 @@ void main() {
       timeout: _cameraTimeout,
     );
 
-    testWidgets('「每一趟都存一份到相簿」的設定記在手機上', (tester) async {
+    _check('「每一趟都存一份到相簿」的設定記在手機上', (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final before = prefs.getBool(KeepTakesInPhotosNotifier.prefKey);
       try {
@@ -332,8 +391,8 @@ void main() {
     });
   });
 
-  group('倒數聲與水平儀', skip: _notIPhone ? '只在 iPhone 上跑' : null, () {
-    testWidgets('倒數嗶聲和開始音播得出來（靜音模式也要響）', (tester) async {
+  _section('倒數聲與水平儀', () {
+    _check('倒數嗶聲和開始音播得出來（靜音模式也要響）', (tester) async {
       final context = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();
       for (final asset in ['sounds/countdown_beep.wav', 'sounds/record_start.wav']) {
         final player = AudioPlayer();
@@ -347,7 +406,7 @@ void main() {
       }
     });
 
-    testWidgets('水平儀讀得到加速度計', (tester) async {
+    _check('水平儀讀得到加速度計', (tester) async {
       final level = await CameraLevelHelper.instance.levelStream
           .firstWhere((data) => data.isAvailable)
           .timeout(const Duration(seconds: 5), onTimeout: () => fail('5 秒內沒有加速度計資料'));
@@ -355,5 +414,21 @@ void main() {
       // ignore: avoid_print
       print('水平儀：$level');
     });
+  });
+
+  testWidgets('（顯示結果）', (tester) async {
+    _progress.finish();
+    await tester.pumpWidget(TestProgressScreen(_progress));
+    await Future<void>.delayed(const Duration(seconds: 3));
+  }, skip: _notIPhone);
+
+  // between tests the test binding shows "Test finished."; put the results back up for good
+  tearDownAll(() {
+    if (_notIPhone) return;
+    try {
+      runApp(TestProgressScreen(_progress));
+    } catch (_) {
+      // the results are in the log ([iPhone 測試]) and in the Mac's Terminal anyway
+    }
   });
 }
