@@ -4,7 +4,12 @@
 //
 // Run on a Mac with the iPhone connected (unlocked, held landscape, back camera uncovered):
 //
-//   flutter test integration_test/iphone_device_test.dart -d <iPhone id>      (`flutter devices`)
+//   flutter drive --driver=test_driver/integration_test.dart \
+//     --target=integration_test/iphone_device_test.dart -d <iPhone id>      (`flutter devices`)
+//
+// Use `flutter drive`, not `flutter test`: `flutter test` never publishes the VM service port, so
+// it cannot reach a phone over Wi-Fi and can hang on "Dart VM Service was not discovered".
+// Allow "find devices on your local network" on the phone.
 //
 // - The first run asks for the camera and "Add to Photos" permissions on the phone: tap Allow.
 // - It puts two short test clips (about 2 s each) into Photos; delete them afterwards.

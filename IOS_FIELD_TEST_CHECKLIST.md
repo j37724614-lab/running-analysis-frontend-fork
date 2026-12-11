@@ -29,7 +29,9 @@
 
 1. iPhone 用線接 Mac，解鎖，**橫放**，後鏡頭不要擋住。
 2. `flutter devices` 找到 iPhone 的 id。
-3. `flutter test integration_test/iphone_device_test.dart -d <iPhone id>`
+3. `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/iphone_device_test.dart -d <iPhone id>`
+   - 用 `flutter drive`，不要用 `flutter test`：`flutter test` 連不到用 Wi-Fi 連線的手機，用線接也可能卡在「Dart VM Service was not discovered」。
+   - 手機跳出「允許『跳遠分析』尋找區域網路上的裝置」一定要按允許。
 4. 第一次跑時，手機會跳出「相機」和「加入照片」的權限，按允許。
 5. 跑完會在「照片」多 1 支約 2 秒的測試影片，記得刪掉。不想存相簿就加 `--dart-define=SKIP_PHOTOS=true`。
 
