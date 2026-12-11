@@ -11,6 +11,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/backend/backend_interface.dart';
+import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/auth/auth_state.dart';
 import 'package:frontend/feature/record/record_controller.dart';
@@ -46,12 +48,20 @@ class TestPhone {
   RecordController get controller => _container.read(recordControllerProvider.notifier);
   RecordState get state => _container.read(recordControllerProvider);
 
-  static TestPhone open(String name, {Future<int?> Function()? readFreeStorage}) {
+  /// [backend] and [queueStore] replace the server's upload API and the phone's queue (by default
+  /// the real API, never called, and a queue in memory).
+  static TestPhone open(
+    String name, {
+    Future<int?> Function()? readFreeStorage,
+    BackendInterface? backend,
+    UploadQueueStore? queueStore,
+  }) {
     late final TestPhone phone;
     final container = ProviderContainer(
       overrides: [
         authProvider.overrideWith(_NotLoggedIn.new),
-        uploadQueueStoreProvider.overrideWithValue(InMemoryUploadQueueStore()),
+        uploadQueueStoreProvider.overrideWithValue(queueStore ?? InMemoryUploadQueueStore()),
+        if (backend != null) backendProvider.overrideWithValue(backend),
         recordControllerProvider.overrideWith(
           (ref) => RecordController(
             ref,
@@ -123,12 +133,20 @@ Future<void> withPhones(
   }
 }
 
+void log(String message) => _log(message);
+
 void _log(String message) {
   // ignore: avoid_print
   print('[iPhone 測試] $message');
 }
 
 /// A host opens a room for [cameras] cameras and has its number.
+Future<String> openRoom(TestPhone host, {int cameras = 1}) => _openRoom(host, cameras: cameras);
+
+/// A camera joins [roomId] as camera [cameraIndex] + 1, and the host sees it.
+Future<void> joinRoom(TestPhone host, TestPhone camera, String roomId, int cameraIndex) =>
+    _join(host, camera, roomId, cameraIndex);
+
 Future<String> _openRoom(TestPhone host, {int cameras = 1}) async {
   host.controller.createRoom(cameras);
   await host.until((s) => s.status == RecordStatus.ready && s.roomId != null, '開不了房間');

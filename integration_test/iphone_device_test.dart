@@ -25,7 +25,8 @@
 // Long runs (30 minutes of recording, a whole session of takes): iphone_stress_test.dart.
 //
 // The room checks (room_checks.dart) talk to the real server: three "phones" inside this App
-// open a room, join, start and stop a take together, drop the connection, kick. Rooms are kept in
+// open a room, join, start and stop a take together, drop the connection, kick; and no take is lost
+// (no_loss_checks.dart: uploads against a stand-in server, queues in Documents/itest_no_loss). Rooms are kept in
 // the server's memory only; nothing is uploaded and nothing is written to its database. Without a
 // network, skip them with --dart-define=SKIP_SERVER=true.
 //
@@ -53,6 +54,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'on_phone.dart';
+import 'no_loss_checks.dart';
 import 'room_checks.dart';
 
 const _skipPhotos = bool.fromEnvironment('SKIP_PHOTOS');
@@ -485,6 +487,25 @@ void main() {
       skip: _skipServer,
       timeout: cameraTimeout,
     );
+
+    for (final slow in [true, false]) {
+      check(
+        '多台相機錄 6 趟、有上傳失敗和斷線、App 重開：每支影片都在伺服器或留在手機，網路恢復後全部傳上去'
+        '${slow ? '（網路慢模式）' : '（一般模式）'}',
+        (tester) async {
+          final folder = Directory(
+            '${(await getApplicationDocumentsDirectory()).path}/itest_no_loss',
+          );
+          try {
+            await noTakeLost(folder: folder, slowNetwork: slow);
+          } finally {
+            if (folder.existsSync()) await folder.delete(recursive: true);
+          }
+        },
+        skip: _skipServer,
+        timeout: _serverTimeout,
+      );
+    }
 
     check(
       '斷線後自己回到房間，房主不會看到兩台',
