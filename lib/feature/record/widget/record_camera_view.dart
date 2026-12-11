@@ -64,6 +64,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   bool _isReconfiguringCamera = false;
   // the camera was to be opened again while it was in use: done once the take is over
   bool _isReopenPending = false;
+
+  /// The last stop failed (iOS: "AVAssetWriter could not finish writing!"). The camera plugin then
+  /// still reports the camera as recording, so every later take on this phone would fail to start:
+  /// the camera is opened afresh as soon as the take is over.
+  bool _stopFailed = false;
   // the App was in the background since the camera was opened: iOS may have interrupted it
   bool _wasInterruptedByBackground = false;
   // the camera being opened (see _initializeCamera); one opening at a time
@@ -335,9 +340,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             description: Text(
-              next
-                  ? '之後錄的每一趟都會另存到「照片」，上傳分析照常進行。每趟約數十 MB，請留意手機空間。'
-                  : '只有沒錄完整的那一趟會另存到相簿。',
+              next ? '之後錄的每一趟都會另存到「照片」，上傳分析照常進行。每趟約數十 MB，請留意手機空間。' : '只有沒錄完整的那一趟會另存到相簿。',
             ),
             type: ToastificationType.info,
             style: ToastificationStyle.minimal,
@@ -558,8 +561,23 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       return await _stopWhenScheduled(recordController);
     } finally {
       await _unlockCaptureOrientation();
-      _reopenIfPending();
+      if (_stopFailed) {
+        _stopFailed = false;
+        unawaited(_replaceCameraAfterFailedStop());
+      } else {
+        _reopenIfPending();
+      }
     }
+  }
+
+  Future<void> _replaceCameraAfterFailedStop() async {
+    if (!mounted) return;
+    if (_isReconfiguringCamera) {
+      _isReopenPending = true; // opened again before the next take (_cameraReadyToRecord)
+      return;
+    }
+    _isReopenPending = false;
+    await _replaceCamera();
   }
 
   Future<XFile?> _stopWhenScheduled(RecordController recordController) async {
@@ -579,6 +597,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       report(null);
       return file;
     } catch (_) {
+      _stopFailed = true;
       report(RecordingFailure.stopFailed);
       rethrow;
     }
@@ -1154,10 +1173,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
                   const SizedBox(width: 8),
                 ],
                 // 每一趟都存一份到相簿（只有 App；預設關）
-                if (!kIsWeb) ...[
-                  _buildKeepInPhotosButton(),
-                  const SizedBox(width: 8),
-                ],
+                if (!kIsWeb) ...[_buildKeepInPhotosButton(), const SizedBox(width: 8)],
                 // 電子水平儀開關
                 Tooltip(
                   message: context.l10n.levelIndicator,

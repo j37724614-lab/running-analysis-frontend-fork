@@ -203,11 +203,12 @@ abstract interface class SyncedCamera {
   /// Everything before the start: open, lock the orientation, prepare.
   Future<void> prepare();
 
-  /// Starts recording; returns how long the call took (ms).
-  Future<int> start();
+  /// Starts recording; returns how long the call took (ms), or null when the camera failed and
+  /// the camera keeps that failure to report itself.
+  Future<int?> start();
 
-  /// Stops recording; returns the video's length.
-  Future<Duration> stop();
+  /// Stops recording; returns the video's length, or null as for [start].
+  Future<Duration?> stop();
 }
 
 /// What one synced take measured.

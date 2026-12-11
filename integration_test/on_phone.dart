@@ -166,7 +166,32 @@ class DeviceHealth {
   String get thermal => values['thermal'] as String? ?? 'unknown';
 
   /// The main camera's own heat level: nominal, fair, serious, critical, shutdown (camera off).
-  String get cameraPressure => values['cameraPressure'] as String? ?? 'unknown';
+  /// iOS names them AVCaptureSystemPressureLevelNominal and so on.
+  String get cameraPressure {
+    final raw = values['cameraPressure'] as String? ?? 'unknown';
+    const prefix = 'AVCaptureSystemPressureLevel';
+    return raw.startsWith(prefix) ? raw.substring(prefix.length).toLowerCase() : raw;
+  }
+
+  /// What iOS said about the camera, the media services and the App's state (AppDelegate.swift,
+  /// CameraEventLog), oldest first.
+  List<({DateTime at, String what})> get events => [
+    for (final event in (values['events'] as List<Object?>? ?? const []).whereType<Map>())
+      (
+        at: DateTime.fromMillisecondsSinceEpoch((event['t'] as num).toInt()),
+        what: event['what'] as String? ?? '?',
+      ),
+  ];
+
+  /// [events] since [since], one line each with the time of day.
+  List<String> eventsSince(DateTime since) => [
+    for (final event in events)
+      if (!event.at.isBefore(since)) '${clock(event.at)} ${event.what}',
+  ];
+
+  static String clock(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:'
+      '${t.second.toString().padLeft(2, '0')}.${t.millisecond.toString().padLeft(3, '0')}';
 
   /// 0-100 %, null when unknown.
   int? get batteryPercent {

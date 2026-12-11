@@ -17,6 +17,7 @@ import os
     registerScreenAwakeChannel()
     registerCameraLensesChannel()
     registerDeviceHealthChannel()
+    CameraEventLog.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -134,7 +135,66 @@ import os
         info["cameraPressure"] = camera.systemPressureState.level.rawValue
       }
       info["memoryLeftBytes"] = NSNumber(value: os_proc_available_memory())  // before iOS closes the App
+      info["events"] = CameraEventLog.shared.recent()
       result(info)
     }
   }
+}
+
+/// What iOS said about the camera, the media services and the App's state, newest last: when a
+/// take fails ("AVAssetWriter could not finish writing!" carries no reason) these say why.
+/// Also written to the device log with the prefix [相機事件] (Console App).
+final class CameraEventLog {
+  static let shared = CameraEventLog()
+
+  private let queue = DispatchQueue(label: "running_analysis.camera_events")
+  private var events: [[String: Any]] = []
+  private let keep = 100
+
+  func start() {
+    let center = NotificationCenter.default
+    let watched: [(Notification.Name, String)] = [
+      (AVCaptureSession.runtimeErrorNotification, "相機錯誤"),
+      (AVCaptureSession.wasInterruptedNotification, "相機被打斷"),
+      (AVCaptureSession.interruptionEndedNotification, "相機打斷結束"),
+      (AVCaptureSession.didStartRunningNotification, "相機開始運作"),
+      (AVCaptureSession.didStopRunningNotification, "相機停止運作"),
+      (AVAudioSession.mediaServicesWereLostNotification, "系統媒體服務中斷"),
+      (AVAudioSession.mediaServicesWereResetNotification, "系統媒體服務重啟"),
+      (UIApplication.didReceiveMemoryWarningNotification, "記憶體不足警告"),
+      (ProcessInfo.thermalStateDidChangeNotification, "溫度改變"),
+      (UIApplication.willResignActiveNotification, "App 失去焦點"),
+      (UIApplication.didEnterBackgroundNotification, "App 進背景"),
+      (UIApplication.didBecomeActiveNotification, "App 回到前景"),
+    ]
+    for (name, label) in watched {
+      center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+        self?.add(label, note)
+      }
+    }
+  }
+
+  private func add(_ label: String, _ note: Notification) {
+    var what = label
+    if let error = note.userInfo?[AVCaptureSessionErrorKey] as? NSError {
+      what += "：\(error.domain) \(error.code) \(error.localizedDescription)"
+      if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+        what += "（\(underlying.domain) \(underlying.code)）"
+      }
+    }
+    if let reason = note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? Int {
+      what += "：原因 \(reason)"
+    }
+    if note.name == ProcessInfo.thermalStateDidChangeNotification {
+      what += "：\(ProcessInfo.processInfo.thermalState.rawValue)"
+    }
+    let ms = Int(Date().timeIntervalSince1970 * 1000)
+    NSLog("[相機事件] %@", what as NSString)
+    queue.async {
+      self.events.append(["t": ms, "what": what])
+      if self.events.count > self.keep { self.events.removeFirst(self.events.count - self.keep) }
+    }
+  }
+
+  func recent() -> [[String: Any]] { queue.sync { events } }
 }

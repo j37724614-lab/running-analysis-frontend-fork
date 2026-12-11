@@ -168,12 +168,28 @@ class _SessionCamera implements SyncedCamera {
 
   int get queuedBytes => queued.values.fold(0, (sum, size) => sum + size);
 
+  /// Takes the camera could not record, each with what iOS said around it. The round goes on after
+  /// one, as the field would, and fails at the end: a run tells how often it happens.
+  final failures = <String>[];
+
+  /// What the camera plugin reported during the current take (its errorDescription).
+  final _cameraErrors = <String>[];
+  String? _lastCameraError;
+  int _take = 0;
+  DateTime _takeStart = DateTime.now();
+  bool _recording = false;
+
   @override
   Future<void> prepare() async {
+    _take++;
+    _takeStart = DateTime.now();
+    _cameraErrors.clear();
     var controller = _controller;
     if (controller == null) {
       final (:back, :lenses) = await backCameras();
-      controller = _controller = await openAsRecordPage(back[lenses.main]);
+      final opened = controller = _controller = await openAsRecordPage(back[lenses.main]);
+      _lastCameraError = null;
+      opened.addListener(() => _noteCameraError(opened));
     }
     final orientation =
         landscapeCaptureOrientation(controller.value.deviceOrientation) ??
@@ -182,16 +198,56 @@ class _SessionCamera implements SyncedCamera {
     await controller.prepareForVideoRecording();
   }
 
-  @override
-  Future<int> start() async {
-    final watch = Stopwatch()..start();
-    await _controller!.startVideoRecording().timeout(const Duration(seconds: 15));
-    return watch.elapsedMilliseconds;
+  void _noteCameraError(CameraController camera) {
+    final error = camera.value.errorDescription;
+    if (error == null || error == _lastCameraError) return;
+    _lastCameraError = error;
+    if (_cameraErrors.length < 5) _cameraErrors.add('${DeviceHealth.clock(DateTime.now())} $error');
   }
 
   @override
-  Future<Duration> stop() async {
-    final take = await _controller!.stopVideoRecording().timeout(const Duration(seconds: 30));
+  Future<int?> start() async {
+    final watch = Stopwatch()..start();
+    try {
+      await _controller!.startVideoRecording().timeout(const Duration(seconds: 15));
+    } catch (error) {
+      await _failed('開始錄影', error);
+      return null;
+    }
+    _recording = true;
+    return watch.elapsedMilliseconds;
+  }
+
+  /// Notes a take the camera could not record, with what iOS and the camera plugin said since a
+  /// little before it began, and opens the camera afresh for the next take, as the record page does
+  /// (record_camera_view.dart, _replaceCameraAfterFailedStop): after a failed stop the plugin still
+  /// counts the camera as recording and would refuse every later take.
+  Future<void> _failed(String step, Object error) async {
+    final health = await DeviceHealth.read();
+    final events = health.eventsSince(_takeStart.subtract(const Duration(seconds: 10)));
+    final text =
+        '第 $_take 趟$step失敗（${DeviceHealth.clock(DateTime.now())}）：$error｜'
+        '相機回報：${_cameraErrors.isEmpty ? '（沒有）' : _cameraErrors.join('；')}｜'
+        'iOS 事件：${events.isEmpty ? '（沒有）' : events.join('；')}｜'
+        '當時：${health.describe()}';
+    failures.add(text);
+    _log(text);
+    final camera = _controller;
+    _controller = null;
+    await camera?.dispose();
+  }
+
+  @override
+  Future<Duration?> stop() async {
+    if (!_recording) return null;
+    _recording = false;
+    final XFile take;
+    try {
+      take = await _controller!.stopVideoRecording().timeout(const Duration(seconds: 30));
+    } catch (error) {
+      await _failed('停止錄影', error);
+      return null;
+    }
     final file = File(take.path);
     try {
       videoBytes = file.lengthSync();
@@ -244,6 +300,23 @@ class _SessionCamera implements SyncedCamera {
   }
 
   Future<void> dispose() async => _controller?.dispose();
+}
+
+/// Videos a failed stop left in the camera plugin's folder (Documents/camera/videos): no one moves
+/// or deletes them, so they would fill the phone. Reports and removes the ones from this run.
+Future<void> _reportOrphanVideos({required DateTime since}) async {
+  final folder = Directory('${(await getApplicationDocumentsDirectory()).path}/camera/videos');
+  if (!folder.existsSync()) return;
+  final orphans = [
+    for (final file in folder.listSync().whereType<File>())
+      if (!file.statSync().modified.isBefore(since)) file,
+  ];
+  if (orphans.isEmpty) return;
+  final bytes = orphans.fold(0, (sum, file) => sum + file.lengthSync());
+  _log('相機資料夾留下 ${orphans.length} 支沒用的影片（${bytes ~/ _mb} MB）：失敗的那幾趟，App 不會清掉');
+  for (final file in orphans) {
+    await file.delete();
+  }
 }
 
 void main() {
@@ -354,6 +427,7 @@ void main() {
         await keepScreenOn(true);
         final startLate = <int>[], stopLate = <int>[], startCall = <int>[], rtts = <int>[];
         int? memoryAfterFirst, freeAfterFirst, photosAfterFirst, queuedAfterFirst;
+        final sessionStart = DateTime.now();
         try {
           await camera.clearQueue();
           await readings.take('開房前');
@@ -369,8 +443,10 @@ void main() {
               if (rttMs != null) rtts.add(rttMs);
               _log(
                 '第 $number 趟：開始晚 ${take.startLateMs.join('/')} ms、停止晚 '
-                '${take.stopLateMs.join('/')} ms、開錄花 ${take.startCallMs} ms、影片 '
-                '${take.length?.inMilliseconds} ms（${camera.videoBytes ~/ _mb} MB）；來回 $rttMs ms',
+                '${take.stopLateMs.join('/')} ms、'
+                '${take.length == null ? '相機 1 沒錄成' : '開錄花 ${take.startCallMs} ms、影片 '
+                          '${take.length!.inMilliseconds} ms（${camera.videoBytes ~/ _mb} MB）'}'
+                '；來回 $rttMs ms',
               );
               final health = await readings.take('第 $number 趟後');
               // the first take's memory and space are the baseline: what a session adds after
@@ -411,6 +487,11 @@ void main() {
             '來回平均 ${average(rtts)} ms（最久 ${worst(rtts)} ms）',
           );
           _log('錄影場次：${readings.summary()}');
+          _log(
+            '錄影場次：$takes 趟裡相機 1 失敗 ${camera.failures.length} 趟'
+            '${camera.failures.isEmpty ? '' : '（每一趟的原因在上面「第 N 趟…失敗」）'}',
+          );
+          await _reportOrphanVideos(since: sessionStart);
 
           if (_queueTakes) {
             // the App reads its whole queue when it starts: every take must be there, whole
@@ -442,6 +523,13 @@ void main() {
             reason: '只錄了 $takes 趟：每趟花的時間比預期久很多',
           );
           readings.expectNotCritical();
+          expect(
+            camera.failures,
+            isEmpty,
+            reason:
+                '$takes 趟裡相機 1 有 ${camera.failures.length} 趟沒錄成（現場那台手機的那幾趟影片會不見）：\n'
+                '${camera.failures.join('\n')}',
+          );
         } finally {
           await camera.dispose();
           // never leave test takes in the queue: the App would try to upload them

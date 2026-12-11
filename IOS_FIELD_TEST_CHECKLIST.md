@@ -73,6 +73,8 @@ grep "\[iPhone 測試\]" ~/stress_log.txt | tail -60
 - 改長度：`--dart-define=STRESS_MINUTES=60`；改錄影節奏：`STRESS_TAKE_SECONDS=10`、`STRESS_GAP_SECONDS=30`。
 - 相簿開關打開時的情況：加 `--dart-define=STRESS_PHOTOS=true`，每一趟都存一份到相簿（跑完「照片」裡會多約 50 支，記得刪）。**預設不會存相簿。**
 - 不想留在佇列、每趟直接刪掉：加 `--dart-define=STRESS_QUEUE=false`。測試放進佇列的影片 id 都是 `stress_` 開頭，跑完（包括中途失敗）都會清掉，下次開始前也會先清一次，不會被 App 拿去上傳。
+- **某一趟沒錄成**（例如 `AVAssetWriter could not finish writing!`）不會中斷這一輪：測試會記下那一趟的時間、相機回報的錯誤、前後 iOS 的事件（相機被打斷、媒體服務重啟、App 進背景、溫度改變…）和當時的溫度電量，換一支新的相機繼續錄，最後才算失敗並列出每一趟的原因。看結果：`grep "失敗" ~/stress_log.txt`。
+- 同樣的 iOS 事件 App 平常也會記：Mac 的「控制台」App 選那支 iPhone，搜尋 `[相機事件]`。
 - 手機畫面會顯示每一趟後的讀數；跑完要記下：同步最多晚幾 ms、開錄最久花幾 ms、最熱到哪一級、電量掉多少、App 記憶體有沒有一直漲。
 - 還沒測到的：錄影時同時在背景上傳上一趟（會建立正式場次，所以不放進自動測試），要在現場手動看。
 
