@@ -1,6 +1,7 @@
 import AVFoundation
 import Flutter
 import UIKit
+import os
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -15,6 +16,7 @@ import UIKit
     registerStorageSpaceChannel()
     registerScreenAwakeChannel()
     registerCameraLensesChannel()
+    registerDeviceHealthChannel()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -95,6 +97,44 @@ import UIKit
       } catch {
         result(FlutterError(code: "UNAVAILABLE", message: error.localizedDescription, details: nil))
       }
+    }
+  }
+
+  /// Heat, battery and memory, sampled by the long on-phone stress test
+  /// (integration_test/iphone_stress_test.dart): a long take in the sun can make iOS slow the
+  /// camera down or shut it off, and a leak only shows after many takes.
+  private func registerDeviceHealthChannel() {
+    guard let registrar = registrar(forPlugin: "DeviceHealthChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: "running_analysis/device_health",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "read" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let device = UIDevice.current
+      device.isBatteryMonitoringEnabled = true
+      let thermal: String
+      switch ProcessInfo.processInfo.thermalState {
+      case .nominal: thermal = "nominal"
+      case .fair: thermal = "fair"
+      case .serious: thermal = "serious"
+      case .critical: thermal = "critical"
+      @unknown default: thermal = "unknown"
+      }
+      var info: [String: Any] = [
+        "thermal": thermal,
+        "battery": Double(device.batteryLevel),  // 0...1, -1 when unknown
+        "charging": device.batteryState == .charging || device.batteryState == .full,
+        "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
+      ]
+      if let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) {
+        info["cameraPressure"] = camera.systemPressureState.level.rawValue
+      }
+      info["memoryLeftBytes"] = NSNumber(value: os_proc_available_memory())  // before iOS closes the App
+      result(info)
     }
   }
 }

@@ -22,6 +22,8 @@
 // - It leaves nothing else behind: its queue items, files and settings are cleaned up.
 // - Skip the Photos check with --dart-define=SKIP_PHOTOS=true.
 //
+// Long runs (30 minutes of recording, a whole session of takes): iphone_stress_test.dart.
+//
 // The room checks (room_checks.dart) talk to the real server: three "phones" inside this App
 // open a room, join, start and stop a take together, drop the connection, kick. Rooms are kept in
 // the server's memory only; nothing is uploaded and nothing is written to its database. Without a
@@ -34,7 +36,6 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show runApp;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
@@ -48,95 +49,15 @@ import 'package:frontend/feature/record/storage/free_storage.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store_io.dart';
 import 'package:frontend/utils/api.dart';
-import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:video_player/video_player.dart';
 
+import 'on_phone.dart';
 import 'room_checks.dart';
-import 'test_progress_screen.dart';
 
 const _skipPhotos = bool.fromEnvironment('SKIP_PHOTOS');
 const _skipServer = bool.fromEnvironment('SKIP_SERVER');
 const _serverTimeout = Timeout(Duration(minutes: 2));
-const _fps = 60; // what the record room asks for by default
-const _cameraTimeout = Timeout(Duration(minutes: 3)); // the first run waits for the permission tap
-
-final bool _notIPhone = !Platform.isIOS;
-
-/// Shown on the phone while the checks run (test_progress_screen.dart).
-final _progress = TestProgress();
-String _currentSection = '';
-
-/// A group of checks that only runs on an iPhone.
-void _section(String title, void Function() body) {
-  _currentSection = title;
-  group(title, skip: _notIPhone ? '只在 iPhone 上跑' : null, body);
-}
-
-/// One check: it puts the progress screen up first, then reports how it went.
-void _check(
-  String name,
-  Future<void> Function(WidgetTester tester) body, {
-  Timeout? timeout,
-  bool skip = false,
-}) {
-  final label = '$_currentSection｜$name';
-  if (!_notIPhone) {
-    skip ? _progress.declareSkipped(label) : _progress.declare();
-  }
-  testWidgets(
-    name,
-    (tester) async {
-      _progress.begin(label);
-      await tester.pumpWidget(TestProgressScreen(_progress));
-      try {
-        await body(tester);
-      } catch (error) {
-        _progress.fail(error);
-        await tester.pump();
-        rethrow;
-      }
-      _progress.end();
-      await tester.pump();
-    },
-    timeout: timeout,
-    skip: skip,
-  );
-}
-
-/// The running check has nothing to test on this phone.
-void _skipThis(String reason) {
-  _progress.skipCurrent(reason);
-  markTestSkipped(reason);
-}
-
-/// The camera as the record page opens it (record_camera_view.dart, _openCamera).
-Future<CameraController> _openAsRecordPage(CameraDescription camera, {int fps = _fps}) async {
-  final controller = CameraController(
-    camera,
-    ResolutionPreset.veryHigh,
-    fps: fps,
-    enableAudio: false,
-    imageFormatGroup: ImageFormatGroup.jpeg,
-  );
-  await controller.initialize().timeout(const Duration(minutes: 2));
-  return controller;
-}
-
-/// The back cameras and which one is the main lens / the ultra-wide, as the record page picks them.
-Future<({List<CameraDescription> back, BackLenses lenses})> _backCameras() async {
-  final back = (await availableCameras())
-      .where((camera) => camera.lensDirection == CameraLensDirection.back)
-      .toList();
-  final ids = await readBackLensIds();
-  final lenses = BackLenses.pick(
-    [for (final camera in back) camera.name],
-    mainId: ids.main,
-    ultraWideId: ids.ultraWide,
-  );
-  return (back: back, lenses: lenses);
-}
 
 /// One take as the record page records it: locked landscape, prepared, [seconds] long.
 Future<XFile> _recordTake(CameraController controller, {int seconds = 2}) async {
@@ -152,16 +73,6 @@ Future<XFile> _recordTake(CameraController controller, {int seconds = 2}) async 
   return file;
 }
 
-Future<Duration> _videoDuration(String path) async {
-  final player = VideoPlayerController.file(File(path));
-  try {
-    await player.initialize().timeout(const Duration(seconds: 20));
-    return player.value.duration;
-  } finally {
-    await player.dispose();
-  }
-}
-
 /// Records [seconds] with [camera] and checks the file: there, long enough, and not too small.
 /// Returns its size in bytes.
 Future<int> _recordAndCheck(
@@ -174,7 +85,7 @@ Future<int> _recordAndCheck(
   try {
     final size = file.lengthSync();
     expect(size, greaterThan(seconds * 100 * 1024), reason: '$what影片太小（$size bytes）');
-    final duration = await _videoDuration(take.path);
+    final duration = await videoDuration(take.path);
     expect(
       duration.inMilliseconds,
       inInclusiveRange(seconds * 1000 - 500, seconds * 1000 + 1500),
@@ -192,8 +103,8 @@ class _RealCamera implements SyncedCamera {
 
   @override
   Future<void> prepare() async {
-    final (:back, :lenses) = await _backCameras();
-    final controller = _controller = await _openAsRecordPage(back[lenses.main]);
+    final (:back, :lenses) = await backCameras();
+    final controller = _controller = await openAsRecordPage(back[lenses.main]);
     final orientation =
         landscapeCaptureOrientation(controller.value.deviceOrientation) ??
         DeviceOrientation.landscapeRight;
@@ -212,7 +123,7 @@ class _RealCamera implements SyncedCamera {
   Future<Duration> stop() async {
     final take = await _controller!.stopVideoRecording().timeout(const Duration(seconds: 30));
     try {
-      return await _videoDuration(take.path);
+      return await videoDuration(take.path);
     } finally {
       await File(take.path).delete();
     }
@@ -227,33 +138,38 @@ RecordingSnapshot _snapshot() => RecordingSnapshot(
   recordedAt: DateTime.now(),
   cameraIndex: 0,
   cameraCount: 1,
-  fps: _fps,
+  fps: recordFps,
   note: 'integration test',
   isLongJump: true,
 );
 
 void main() {
-  // fullyLive: draw every frame, so the progress screen keeps updating while a check waits on the
-  // camera (the default only draws when a test pumps)
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
-      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  startOnPhone();
 
-  _section('App 自己的 iOS 通道（AppDelegate.swift）', () {
-    _check('剩餘空間讀得到，而且合理', (tester) async {
+  section('App 自己的 iOS 通道（AppDelegate.swift）', () {
+    check('剩餘空間讀得到，而且合理', (tester) async {
       final free = await readFreeStorageBytes();
       expect(free, isNotNull, reason: 'running_analysis/storage_space 沒有回應：空間警告不會出現');
       expect(free, greaterThan(0));
       expect(free, lessThan(4 * 1024 * 1024 * 1024 * 1024), reason: '超過 4 TB，單位可能錯了');
     });
 
-    _check('螢幕常亮的開關有回應', (tester) async {
+    check('溫度、電量、記憶體讀得到（負重測試要用）', (tester) async {
+      final health = await DeviceHealth.read();
+      expect(health.thermal, isNot('unknown'), reason: 'running_analysis/device_health 沒有回答溫度');
+      expect(health.memoryLeftBytes, greaterThan(0), reason: '讀不到 App 還能用多少記憶體');
+      // ignore: avoid_print
+      print('[iPhone 測試] ${health.describe()}');
+    });
+
+    check('螢幕常亮的開關有回應', (tester) async {
       // setScreenAwake() swallows errors, so call the channel itself: a missing handler throws here
       const channel = MethodChannel('running_analysis/screen_awake');
       await channel.invokeMethod<void>('setEnabled', {'enabled': true});
       await channel.invokeMethod<void>('setEnabled', {'enabled': false});
     });
 
-    _check('主鏡頭和超廣角找得到，而且是相機外掛認得的鏡頭', (tester) async {
+    check('主鏡頭和超廣角找得到，而且是相機外掛認得的鏡頭', (tester) async {
       final ids = await readBackLensIds();
       final names = [
         for (final camera in await availableCameras())
@@ -269,34 +185,34 @@ void main() {
     });
   });
 
-  _section('相機（照錄影頁的開法）', () {
-    _check('主鏡頭用 1080p、60 fps、不收音打得開', (tester) async {
-      final (:back, :lenses) = await _backCameras();
+  section('相機（照錄影頁的開法）', () {
+    check('主鏡頭用 1080p、60 fps、不收音打得開', (tester) async {
+      final (:back, :lenses) = await backCameras();
       expect(back, isNotEmpty, reason: '找不到後置鏡頭');
-      final controller = await _openAsRecordPage(back[lenses.main]);
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         final size = controller.value.previewSize!;
         expect({size.width.round(), size.height.round()}, {1920, 1080}, reason: '畫面不是 1080p');
         final specs = await readCameraSpecs(controller);
-        expect(specs?.fps, _fps);
+        expect(specs?.fps, recordFps);
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('0.5x 超廣角打得開（有超廣角的 iPhone）', (tester) async {
-      final (:back, :lenses) = await _backCameras();
+    check('0.5x 超廣角打得開（有超廣角的 iPhone）', (tester) async {
+      final (:back, :lenses) = await backCameras();
       if (lenses.ultraWide == null) {
-        _skipThis('這支 iPhone 沒有超廣角');
+        skipThis('這支 iPhone 沒有超廣角');
         return;
       }
-      final controller = await _openAsRecordPage(back[lenses.ultraWide!]);
+      final controller = await openAsRecordPage(back[lenses.ultraWide!]);
       await controller.dispose();
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('主鏡頭可以放大到 2x', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+    check('主鏡頭可以放大到 2x', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         expect(await controller.getMaxZoomLevel(), greaterThanOrEqualTo(LensZoom.maxZoom));
         await controller.setZoomLevel(LensZoom.maxZoom);
@@ -304,27 +220,27 @@ void main() {
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('錄一趟 2 秒：有檔案、長度對', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+    check('錄一趟 2 秒：有檔案、長度對', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         final take = await _recordTake(controller);
         final file = File(take.path);
         expect(file.existsSync(), isTrue);
         expect(file.lengthSync(), greaterThan(200 * 1024), reason: '2 秒 1080p 不該小於 200 KB');
-        final duration = await _videoDuration(take.path);
+        final duration = await videoDuration(take.path);
         expect(duration.inMilliseconds, inInclusiveRange(1500, 3500), reason: '影片長度 $duration');
         await file.delete();
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('同一個相機連錄 3 趟都正常（連續錄影）', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+    check('同一個相機連錄 3 趟都正常（連續錄影）', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         for (var take = 1; take <= 3; take++) {
           final file = File((await _recordTake(controller, seconds: 1)).path);
@@ -334,18 +250,18 @@ void main() {
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('放開相機再馬上打開 3 次（切到背景再回來）都打得開', (tester) async {
+    check('放開相機再馬上打開 3 次（切到背景再回來）都打得開', (tester) async {
       // the record page lets the camera go in the background and opens it on return; right after,
       // iOS can still hold it for a moment (camera_lifecycle.dart retries 3 times)
-      final (:back, :lenses) = await _backCameras();
+      final (:back, :lenses) = await backCameras();
       for (var round = 1; round <= 3; round++) {
-        final controller = await _openAsRecordPage(back[lenses.main]);
+        final controller = await openAsRecordPage(back[lenses.main]);
         expect(controller.value.isInitialized, isTrue, reason: '第 $round 次');
         await controller.dispose();
       }
-      final last = await _openAsRecordPage(back[lenses.main]);
+      final last = await openAsRecordPage(back[lenses.main]);
       try {
         final file = File((await _recordTake(last, seconds: 1)).path);
         expect(file.lengthSync(), greaterThan(50 * 1024), reason: '重開後錄不到影片');
@@ -353,52 +269,52 @@ void main() {
       } finally {
         await last.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('換 FPS（30 → 60）重開相機', (tester) async {
-      final (:back, :lenses) = await _backCameras();
+    check('換 FPS（30 → 60）重開相機', (tester) async {
+      final (:back, :lenses) = await backCameras();
       for (final fps in [30, 60]) {
-        final controller = await _openAsRecordPage(back[lenses.main], fps: fps);
+        final controller = await openAsRecordPage(back[lenses.main], fps: fps);
         expect((await readCameraSpecs(controller))?.fps, fps);
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('0.5x 超廣角錄一趟 2 秒', (tester) async {
-      final (:back, :lenses) = await _backCameras();
+    check('0.5x 超廣角錄一趟 2 秒', (tester) async {
+      final (:back, :lenses) = await backCameras();
       if (lenses.ultraWide == null) {
-        _skipThis('這支 iPhone 沒有超廣角');
+        skipThis('這支 iPhone 沒有超廣角');
         return;
       }
-      final controller = await _openAsRecordPage(back[lenses.ultraWide!]);
+      final controller = await openAsRecordPage(back[lenses.ultraWide!]);
       try {
         await _recordAndCheck(controller, seconds: 2, what: '超廣角：');
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('放大到 2x 時錄一趟 2 秒', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+    check('放大到 2x 時錄一趟 2 秒', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         await controller.setZoomLevel(LensZoom.maxZoom);
         await _recordAndCheck(controller, seconds: 2, what: '2x：');
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check('錄一趟 30 秒（一次完整試跳的長度）：長度對、算出每分鐘多大', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+    check('錄一趟 30 秒（一次完整試跳的長度）：長度對、算出每分鐘多大', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       try {
         final freeBefore = await readFreeStorageBytes();
         final size = await _recordAndCheck(controller, seconds: 30, what: '30 秒：');
         final mbPerMinute = size * 2 / (1024 * 1024);
         // ignore: avoid_print
         print(
-          '[iPhone 測試] 30 秒 1080p $_fps fps = ${(size / 1024 / 1024).toStringAsFixed(1)} MB，'
+          '[iPhone 測試] 30 秒 1080p $recordFps fps = ${(size / 1024 / 1024).toStringAsFixed(1)} MB，'
           '每分鐘約 ${mbPerMinute.toStringAsFixed(0)} MB；錄之前剩 '
           '${freeBefore == null ? '?' : (freeBefore / 1024 / 1024 / 1024).toStringAsFixed(1)} GB',
         );
@@ -406,13 +322,13 @@ void main() {
       } finally {
         await controller.dispose();
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
   });
 
-  _section('錄好的影片去哪裡', () {
-    _check('進待上傳佇列：搬進 Documents/upload_queue，重開 App 後還在', (tester) async {
-      final (:back, :lenses) = await _backCameras();
-      final controller = await _openAsRecordPage(back[lenses.main]);
+  section('錄好的影片去哪裡', () {
+    check('進待上傳佇列：搬進 Documents/upload_queue，重開 App 後還在', (tester) async {
+      final (:back, :lenses) = await backCameras();
+      final controller = await openAsRecordPage(back[lenses.main]);
       late XFile take;
       try {
         take = await _recordTake(controller, seconds: 1);
@@ -443,17 +359,17 @@ void main() {
         final found = reopened.where((item) => item.id == id).toList();
         expect(found, hasLength(1), reason: '重開後佇列裡找不到這支影片');
         expect(found.single.sizeInBytes, size);
-        expect(found.single.snapshot.fps, _fps);
+        expect(found.single.snapshot.fps, recordFps);
       } finally {
         await store.delete(id);
       }
-    }, timeout: _cameraTimeout);
+    }, timeout: cameraTimeout);
 
-    _check(
+    check(
       '存一份到相簿（「每一趟都存一份到相簿」用的同一條路）',
       (tester) async {
-        final (:back, :lenses) = await _backCameras();
-        final controller = await _openAsRecordPage(back[lenses.main]);
+        final (:back, :lenses) = await backCameras();
+        final controller = await openAsRecordPage(back[lenses.main]);
         late XFile take;
         try {
           take = await _recordTake(controller);
@@ -475,10 +391,10 @@ void main() {
         }
       },
       skip: _skipPhotos,
-      timeout: _cameraTimeout,
+      timeout: cameraTimeout,
     );
 
-    _check('「每一趟都存一份到相簿」的設定記在手機上', (tester) async {
+    check('「每一趟都存一份到相簿」的設定記在手機上', (tester) async {
       final prefs = await SharedPreferences.getInstance();
       final before = prefs.getBool(KeepTakesInPhotosNotifier.prefKey);
       try {
@@ -503,8 +419,8 @@ void main() {
     });
   });
 
-  _section('倒數聲與水平儀', () {
-    _check('倒數嗶聲和開始音播得出來（靜音模式也要響）', (tester) async {
+  section('倒數聲與水平儀', () {
+    check('倒數嗶聲和開始音播得出來（靜音模式也要響）', (tester) async {
       final context = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();
       for (final asset in ['sounds/countdown_beep.wav', 'sounds/record_start.wav']) {
         final player = AudioPlayer();
@@ -518,7 +434,7 @@ void main() {
       }
     });
 
-    _check('水平儀讀得到加速度計', (tester) async {
+    check('水平儀讀得到加速度計', (tester) async {
       final level = await CameraLevelHelper.instance.levelStream
           .firstWhere((data) => data.isAvailable)
           .timeout(const Duration(seconds: 5), onTimeout: () => fail('5 秒內沒有加速度計資料'));
@@ -528,8 +444,8 @@ void main() {
     });
   });
 
-  _section('房間與同步（連正式伺服器）', () {
-    _check(
+  section('房間與同步（連正式伺服器）', () {
+    check(
       '連得到伺服器',
       (tester) async {
         await serverReachable(API.baseUrl);
@@ -538,7 +454,7 @@ void main() {
       timeout: _serverTimeout,
     );
 
-    _check(
+    check(
       '開房間：拿到 3 位數房號，跟伺服器對上時間',
       (tester) async {
         await opensRoomAndSyncsClock();
@@ -547,7 +463,7 @@ void main() {
       timeout: _serverTimeout,
     );
 
-    _check(
+    check(
       '第二支手機用房號加入：雙方都看得到，FPS 跟著房主',
       (tester) async {
         await cameraJoinsAndFollowsFps();
@@ -556,7 +472,7 @@ void main() {
       timeout: _serverTimeout,
     );
 
-    _check(
+    check(
       '兩機同步開始與停止（相機 1 用真的相機錄）',
       (tester) async {
         final camera = _RealCamera();
@@ -567,10 +483,10 @@ void main() {
         }
       },
       skip: _skipServer,
-      timeout: _cameraTimeout,
+      timeout: cameraTimeout,
     );
 
-    _check(
+    check(
       '斷線後自己回到房間，房主不會看到兩台',
       (tester) async {
         await rejoinsAfterDrop();
@@ -579,7 +495,7 @@ void main() {
       timeout: _serverTimeout,
     );
 
-    _check(
+    check(
       '房主把相機踢出房間',
       (tester) async {
         await hostKicksCamera();
@@ -588,7 +504,7 @@ void main() {
       timeout: _serverTimeout,
     );
 
-    _check(
+    check(
       '輸入不存在的房號會被擋下',
       (tester) async {
         await unknownRoomIsRefused();
@@ -598,19 +514,5 @@ void main() {
     );
   });
 
-  testWidgets('（顯示結果）', (tester) async {
-    _progress.finish();
-    await tester.pumpWidget(TestProgressScreen(_progress));
-    await Future<void>.delayed(const Duration(seconds: 3));
-  }, skip: _notIPhone);
-
-  // between tests the test binding shows "Test finished."; put the results back up for good
-  tearDownAll(() {
-    if (_notIPhone) return;
-    try {
-      runApp(TestProgressScreen(_progress));
-    } catch (_) {
-      // the results are in the log ([iPhone 測試]) and in the Mac's Terminal anyway
-    }
-  });
+  showResultsAtEnd();
 }

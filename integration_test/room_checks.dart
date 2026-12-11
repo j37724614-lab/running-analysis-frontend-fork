@@ -40,6 +40,9 @@ class TestPhone {
   /// The connection the controller opened last (dropped on purpose in [rejoinsAfterDrop]).
   WebSocketChannel? lastChannel;
 
+  /// How many times this phone's connection dropped and it started rejoining its room.
+  int drops = 0;
+
   RecordController get controller => _container.read(recordControllerProvider.notifier);
   RecordState get state => _container.read(recordControllerProvider);
 
@@ -59,7 +62,9 @@ class TestPhone {
       ],
     );
     phone = TestPhone._(name, container);
-    container.listen(recordControllerProvider, (_, _) {});
+    container.listen(recordControllerProvider, (previous, next) {
+      if (next.isReconnecting && previous?.isReconnecting != true) phone.drops++;
+    });
     return phone;
   }
 
@@ -187,13 +192,19 @@ abstract interface class SyncedCamera {
   Future<Duration> stop();
 }
 
-/// The two-camera long jump: a host and two cameras. The host starts a take: both cameras get the
-/// same take id and start time, and each reaches that time on its own clock within a few ms. Then
-/// the same for the stop. With [cameraA], camera 1 also records with the real camera.
-Future<void> syncedStartAndStop({
-  SyncedCamera? cameraA,
-  Future<int?> Function()? readFreeStorage,
-}) => withPhones((open) async {
+/// What one synced take measured.
+typedef SyncedTake = ({
+  int leadMs,
+  List<int> startLateMs,
+  List<int> stopLateMs,
+  int? startCallMs,
+  Duration? length,
+});
+
+/// A host and two cameras in a 2-camera room, all with the server clock.
+Future<({TestPhone host, TestPhone a, TestPhone b})> _twoCameraRoom(
+  TestPhone Function(String name) open,
+) async {
   final host = open('房主');
   final roomId = await _openRoom(host, cameras: 2);
   final a = open('相機 1');
@@ -203,6 +214,19 @@ Future<void> syncedStartAndStop({
   for (final phone in [host, a, b]) {
     await _clockSynced(phone);
   }
+  return (host: host, a: a, b: b);
+}
+
+/// The host starts a take of [seconds] and stops it: both cameras get the same take id and start
+/// time, and each reaches that time on its own clock within a few ms; the same for the stop. With
+/// [cameraA], camera 1 also records with the real camera.
+Future<SyncedTake> _syncedTake(
+  TestPhone host,
+  TestPhone a,
+  TestPhone b, {
+  SyncedCamera? cameraA,
+  int seconds = 3,
+}) async {
   await cameraA?.prepare();
 
   host.controller.startRecording();
@@ -226,15 +250,11 @@ Future<void> syncedStartAndStop({
           .then((_) => phone.controller.msLate(start)!),
   ]);
   final startCallMs = await cameraA?.start();
-  _log(
-    '開始：提前 $leadMs ms 收到；相機 1 晚 ${startLate[0]} ms、相機 2 晚 ${startLate[1]} ms'
-    '${startCallMs == null ? '' : '；相機 1 開錄花了 $startCallMs ms'}',
-  );
   for (final late in startLate) {
     expect(late, inInclusiveRange(-5, 50), reason: '比排定的開始時間晚了 $late ms');
   }
 
-  await Future<void>.delayed(const Duration(seconds: 3));
+  await Future<void>.delayed(Duration(seconds: seconds));
   host.controller.stopRecording();
   for (final phone in [host, a, b]) {
     await phone.until((s) => s.status != RecordStatus.recording, '沒收到停止錄影');
@@ -248,18 +268,77 @@ Future<void> syncedStartAndStop({
           .then((_) => stop == null ? 0 : phone.controller.msLate(stop)!),
   ]);
   final length = await cameraA?.stop();
-  _log(
-    '停止：相機 1 晚 ${stopLate[0]} ms、相機 2 晚 ${stopLate[1]} ms'
-    '${length == null ? '' : '；相機 1 的影片 ${length.inMilliseconds} ms'}',
-  );
   for (final late in stopLate) {
     expect(late, inInclusiveRange(-5, 50), reason: '比排定的停止時間晚了 $late ms');
   }
   if (length != null) {
-    expect(length.inMilliseconds, greaterThan(2500), reason: '相機 1 的影片只有 $length，沒錄到整趟');
+    expect(
+      length.inMilliseconds,
+      greaterThan(seconds * 1000 - 500),
+      reason: '相機 1 的影片只有 $length，沒錄到整趟（$seconds 秒）',
+    );
   }
   expect(host.state.error, isNull, reason: '房主收到提醒：${host.state.error}（應該兩台都有這一趟）');
+  return (
+    leadMs: leadMs,
+    startLateMs: startLate,
+    stopLateMs: stopLate,
+    startCallMs: startCallMs,
+    length: length,
+  );
+}
+
+/// The two-camera long jump: a host and two cameras start and stop one take together.
+Future<void> syncedStartAndStop({
+  SyncedCamera? cameraA,
+  Future<int?> Function()? readFreeStorage,
+}) => withPhones((open) async {
+  final (:host, :a, :b) = await _twoCameraRoom(open);
+  final take = await _syncedTake(host, a, b, cameraA: cameraA);
+  _log(
+    '開始：提前 ${take.leadMs} ms 收到；相機 1 晚 ${take.startLateMs[0]} ms、'
+    '相機 2 晚 ${take.startLateMs[1]} ms'
+    '${take.startCallMs == null ? '' : '；相機 1 開錄花了 ${take.startCallMs} ms'}',
+  );
+  _log(
+    '停止：相機 1 晚 ${take.stopLateMs[0]} ms、相機 2 晚 ${take.stopLateMs[1]} ms'
+    '${take.length == null ? '' : '；相機 1 的影片 ${take.length!.inMilliseconds} ms'}',
+  );
 }, readFreeStorage: readFreeStorage);
+
+/// A recording session as in the field: one room kept open for [total], the host starting a take of
+/// [takeSeconds] every [takeSeconds] + [gapSeconds]. Every take must start and stop on time and no
+/// phone may drop out of the room. [afterTake] gets each take (numbered from 1) and the round trip
+/// of camera 1's clock probe, and may add its own checks. Returns how many takes were recorded.
+Future<int> recordingSession({
+  required SyncedCamera cameraA,
+  required Duration total,
+  int takeSeconds = 15,
+  int gapSeconds = 20,
+  Future<void> Function(int number, SyncedTake take, int? rttMs)? afterTake,
+  Future<int?> Function()? readFreeStorage,
+}) async {
+  var takes = 0;
+  await withPhones((open) async {
+    final (:host, :a, :b) = await _twoCameraRoom(open);
+    final watch = Stopwatch()..start();
+    while (watch.elapsed < total) {
+      final number = ++takes;
+      final SyncedTake take;
+      try {
+        take = await _syncedTake(host, a, b, cameraA: cameraA, seconds: takeSeconds);
+      } catch (error) {
+        fail('第 $number 趟（第 ${watch.elapsed.inMinutes} 分鐘）：$error');
+      }
+      for (final phone in [host, a, b]) {
+        expect(phone.drops, 0, reason: '${phone.name} 在第 $number 趟以前斷線重連過 ${phone.drops} 次');
+      }
+      await afterTake?.call(number, take, a.controller.clockRttMs);
+      await Future<void>.delayed(Duration(seconds: gapSeconds));
+    }
+  }, readFreeStorage: readFreeStorage);
+  return takes;
+}
 
 /// A camera whose connection drops (walked out of Wi-Fi, server restart) goes back into its room
 /// by itself, as the same camera, and the host does not see it twice.

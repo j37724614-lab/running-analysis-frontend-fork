@@ -17,8 +17,10 @@
 2. `flutter pub get`，然後 `cd ios && pod install`。
 3. 用 Xcode 打開 `ios/Runner.xcworkspace`（不是 `.xcodeproj`）。
 4. Runner → Signing & Capabilities：
-   - 專案裡的 Team 是 `5JTU67RWCA`、Bundle ID 是 `com.hsuanya.runninganalysis`，看起來是上游作者的設定。
-   - 不能簽章時，改成自己的 Team，Bundle ID 也改成自己的（例如 `tw.edu.ncku.<你的名字>.runninganalysis`）。
+   - 勾 **Automatically manage signing**，Team 選**老師的團隊**（Chih-Hsien Huang，`DZ58MPC7C3`）。老師帳號登入過期時，Xcode 也會用 Mac 上已有的憑證和萬用描述檔。
+   - 用個人免費帳號（Personal Team）也能裝，但 7 天後打不開，每次都要到「設定 → 一般 → VPN 與裝置管理」信任。
+   - **換了 Team 之後一定要先 `flutter clean`，並刪掉手機上的舊 App**：不然 `build/ios/iphoneos/` 裡的舊簽名會被裝上去，一直跳「未受信任的開發者」。
+   - 不要按 Sign Out、Revoke、「Update to recommended settings」。
 5. 用 **Release** 打包（Product → Scheme → Edit Scheme → Run → Build Configuration 選 Release）。
    - Debug 版拔掉線之後從主畫面打不開，相機也比較慢，不適合現場用。
 6. 每一支要錄影的 iPhone 都裝一次。
@@ -47,12 +49,31 @@
 | App 自己的 iOS 通道 | 讀剩餘空間、螢幕常亮開關、判斷主鏡頭和超廣角 |
 | 相機 | 1080p／60 fps 打得開、0.5x 超廣角、放大到 2x、錄 2 秒的長度和大小、連錄 3 趟、放開再打開 3 次（模擬切到背景）、換 FPS 重開、0.5x 和 2x 各錄一趟、錄 30 秒（印出每分鐘幾 MB） |
 | 影片去處 | 搬進待上傳佇列、重開 App 後還在、存一份到相簿、相簿開關的設定記得住 |
-| 其他 | 倒數嗶聲和開始音播得出來、水平儀讀得到加速度計 |
+| 其他 | 倒數嗶聲和開始音播得出來、水平儀讀得到加速度計、溫度／電量／記憶體讀得到 |
 | 房間與同步（連伺服器） | 連得到伺服器；開房間拿到 3 位數房號、跟伺服器對時；第二支用房號加入、FPS 跟著房主；房主＋2 台相機同步開始與停止（相機 1 用真的相機錄，每台比排定時間晚不超過 50 ms）；斷線後自己回到房間；房主踢人；不存在的房號會被擋下 |
 
 房間的項目是在同一支手機裡模擬 3 支手機（各自一條連線、用 App 自己的房間程式），所以**多支真的手機一起錄、上傳、分析、真的切到背景或接電話**還是要照下面手動測。
 
 失敗時把終端機的輸出整段貼給我。
+
+### 負重測試（每一輪 30 分鐘，兩輪約 1 小時，每種 iPhone 跑一次）
+
+上面的自動測試都通過後再跑。照現場的樣子擺：手機充好電（或接著現場會用的行動電源）、裝在腳架上、橫放、帶著手機殼；要看會不會過熱，就在現場會放的地方（例如太陽下）跑。低耗電模式關掉，手機至少留 8 GB。
+
+```bash
+flutter drive --profile -v --driver=test_driver/integration_test.dart --target=integration_test/iphone_stress_test.dart -d <iPhone id> > ~/stress_log.txt 2>&1; echo "結束代碼=$?"
+grep "\[iPhone 測試\]" ~/stress_log.txt | tail -60
+```
+
+| 輪 | 做什麼 | 沒過的條件 |
+|---|---|---|
+| 一趟連續錄 30 分鐘 | 不停錄 30 分鐘，每 30 秒記一次溫度、電量、App 記憶體、剩餘空間；錄完照上傳的方式把整支影片讀一遍 | 相機自己停了或出錯；iOS 因為過熱關掉相機；手機溫度到 critical；影片比錄的時間短（中間掉了一段）；App 記憶體快用完；讀影片時記憶體跟著檔案變大；**影片超過 2 GB（伺服器一次只收 2 GB，會傳不上去）** |
+| 30 分鐘的錄影場次 | 開房間（房主＋2 台相機，相機 1 用真的相機），每 35 秒錄一趟 15 秒，約 50 趟 | 任何一趟開始或停止晚超過 50 ms；有手機斷線重連；App 記憶體比第 1 趟後多 200 MB 以上（記憶體外洩）；刪掉的影片沒把空間還回來；手機溫度到 critical |
+
+- 只跑其中一輪：`--dart-define=STRESS_TEST=long` 或 `STRESS_TEST=session`。
+- 改長度：`--dart-define=STRESS_MINUTES=60`；改錄影節奏：`STRESS_TAKE_SECONDS=10`、`STRESS_GAP_SECONDS=30`。
+- 長影片也要測存相簿：加 `--dart-define=STRESS_PHOTOS=true`（會在「照片」留一支好幾 GB 的影片，跑完刪掉）。
+- 手機畫面會顯示每 30 秒的讀數；跑完要記下：每分鐘幾 MB、「一趟最多錄幾分鐘還傳得上去」、最熱到哪一級、電量掉多少、同步最多晚幾 ms。
 
 ### 現場要準備的
 

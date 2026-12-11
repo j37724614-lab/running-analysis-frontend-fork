@@ -20,6 +20,12 @@ class TestProgress extends ChangeNotifier {
 
   String? current;
   DateTime? currentSince;
+
+  /// The latest reading of a long check (e.g. heat and battery at minute 12), shown under it.
+  String? note;
+
+  /// How long a check may run, shown next to its clock.
+  String timeLimitHint = '相機的項目最久等 3 分鐘';
   bool finished = false;
   String? _skipReason;
 
@@ -37,8 +43,16 @@ class TestProgress extends ChangeNotifier {
     _closeUnfinished();
     current = name;
     currentSince = DateTime.now();
+    note = null;
     _skipReason = null;
     _log('開始（第 ${math.min(done + 1, total)}/$total 項）：$name');
+    notifyListeners();
+  }
+
+  /// Shows [text] under the running check and logs it.
+  void noteCurrent(String text) {
+    note = text;
+    _log(text);
     notifyListeners();
   }
 
@@ -202,10 +216,12 @@ class _ProgressPage extends StatelessWidget {
                 _Clock(
                   since: p.currentSince!,
                   builder: (elapsed) => Text(
-                    '這一項已經 ${elapsed.inSeconds} 秒（相機的項目最久等 3 分鐘）',
+                    '這一項已經 ${_mmss(elapsed)}（${p.timeLimitHint}）',
                     style: const TextStyle(color: dim, fontSize: 14),
                   ),
                 ),
+                if (p.note != null)
+                  Text(p.note!, style: const TextStyle(color: white, fontSize: 15)),
               ],
               if (!p.finished)
                 const Text(
