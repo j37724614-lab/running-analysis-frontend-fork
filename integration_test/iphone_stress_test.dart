@@ -4,25 +4,33 @@
 //   flutter drive --profile --driver=test_driver/integration_test.dart \
 //     --target=integration_test/iphone_stress_test.dart -d <iPhone id>
 //
-// Two runs, each STRESS_MINUTES long (default 30, so about an hour for both):
+// The field use: a session of many short takes (10-20 s each) for half an hour or more.
 //
-// 1. One take recorded without stopping, as when a camera is left running through a jump
-//    session. Every 30 s it reads the heat, the battery, the App's memory and the space left; the
-//    take must not stop by itself, iOS must not shut the camera off for heat, the video must be
-//    as long as the time recorded, and it must fit the server's 2 GB upload limit. Afterwards the file is read the way an upload sends it
-//    (streamed): the App's memory must not grow with the size of the file.
-// 2. A recording session: a room with a host and two cameras kept open, a take of
+// 1. Recording session (runs by default): a room with a host and two cameras kept open, a take of
 //    STRESS_TAKE_SECONDS (default 15) started every STRESS_TAKE_SECONDS + STRESS_GAP_SECONDS
-//    (default 20), camera 1 recording with the real camera. Every take must start and stop on
-//    time (the same 50 ms as the quick checks), no phone may drop out of the room, the App's memory
-//    must not keep growing take after take, and the deleted takes must give their space back.
-//    Talks to the real server (rooms in memory only; nothing uploaded, nothing in its database).
+//    (default 20) for STRESS_MINUTES (default 30, about 50 takes), camera 1 recording with the real
+//    camera. Every take must start and stop on time (the same 50 ms as the quick checks), no phone
+//    may drop out of the room, the App's memory must not keep growing take after take, and the
+//    deleted takes must give their space back. Heat, battery, memory and space are read after
+//    every take. Talks to the real server (rooms in memory only; nothing uploaded, nothing in its
+//    database).
+// 2. One take recorded without stopping for STRESS_MINUTES (STRESS_TEST=long or all): not the
+//    field use, but the hardest case for heat. The take must not stop by itself, iOS must not shut
+//    the camera off for heat, the video must be as long as the time recorded, and the file must
+//    stream for upload without the App's memory growing with it. It also prints how many minutes
+//    fit the server's 2 GB upload limit.
 //
 // Options (--dart-define=NAME=value):
 //   STRESS_MINUTES=30        how long each run lasts
-//   STRESS_TEST=all          long | session | all
+//   STRESS_TEST=session      session | long | all
 //   STRESS_TAKE_SECONDS=15   STRESS_GAP_SECONDS=20   (the session's rhythm)
-//   STRESS_PHOTOS=true       also save the long take to Photos (several GB; delete it afterwards)
+//   STRESS_PHOTOS=true       also save every take to Photos, as with the record page's Photos
+//                            switch on (about 50 clips; delete them afterwards)
+//   STRESS_QUEUE=false       delete each take instead of keeping it in the upload queue. By
+//                            default every take goes into the App's upload queue
+//                            (Documents/upload_queue) and stays there, as when the network is too
+//                            slow to keep up: at the end the whole queue must read back, then the
+//                            test removes its takes from it.
 //
 // Before running: phone charged or on its charger as it will be in the field, unlocked, held
 // landscape on a stand, back camera uncovered, Low Power Mode off, at least
@@ -39,15 +47,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/upload_queue/upload_queue_store_io.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'on_phone.dart';
 import 'room_checks.dart';
 
 const _minutes = int.fromEnvironment('STRESS_MINUTES', defaultValue: 30);
-const _which = String.fromEnvironment('STRESS_TEST', defaultValue: 'all');
+const _which = String.fromEnvironment('STRESS_TEST', defaultValue: 'session');
 const _takeSeconds = int.fromEnvironment('STRESS_TAKE_SECONDS', defaultValue: 15);
 const _gapSeconds = int.fromEnvironment('STRESS_GAP_SECONDS', defaultValue: 20);
 const _savePhotos = bool.fromEnvironment('STRESS_PHOTOS');
+const _queueTakes = bool.fromEnvironment('STRESS_QUEUE', defaultValue: true);
+
+/// Ids of the takes this test puts in the upload queue: removed at the end, and at the start in
+/// case an earlier run was cut off (the App would otherwise try to upload them).
+const _queueIdPrefix = 'stress_';
 
 const _sampleEvery = Duration(seconds: 30);
 const _mb = 1024 * 1024;
@@ -143,6 +159,15 @@ class _SessionCamera implements SyncedCamera {
   CameraController? _controller;
   int videoBytes = 0;
 
+  /// What the takes saved to Photos so far take up (STRESS_PHOTOS): space that is meant to go.
+  int photosBytes = 0;
+
+  /// The takes kept in the upload queue (STRESS_QUEUE), by id, with their size.
+  final queued = <String, int>{};
+  final _queue = FileUploadQueueStore(getApplicationDocumentsDirectory);
+
+  int get queuedBytes => queued.values.fold(0, (sum, size) => sum + size);
+
   @override
   Future<void> prepare() async {
     var controller = _controller;
@@ -170,10 +195,52 @@ class _SessionCamera implements SyncedCamera {
     final file = File(take.path);
     try {
       videoBytes = file.lengthSync();
-      return await videoDuration(take.path);
+      if (_savePhotos) {
+        final result = await photosBackup.save(take.path);
+        expect(result, PhotosBackupResult.inPhotos, reason: '這一趟存不進相簿（$result）');
+        photosBytes += videoBytes;
+      }
+      final length = await videoDuration(take.path);
+      if (_queueTakes) {
+        // as the record page does after a take: the file moves into Documents/upload_queue
+        final id = '$_queueIdPrefix${queued.length + 1}_${DateTime.now().millisecondsSinceEpoch}';
+        final stored = await _queue.save(
+          PendingVideoUpload(
+            id: id,
+            snapshot: RecordingSnapshot(
+              runSessionId: 'stress',
+              runnerId: 'stress',
+              recordedAt: DateTime.now(),
+              cameraIndex: 0,
+              cameraCount: 2,
+              fps: recordFps,
+              note: 'stress test',
+              isLongJump: true,
+            ),
+            path: take.path,
+            sizeInBytes: videoBytes,
+            filename: '$id.mp4',
+            mimeType: 'video/mp4',
+          ),
+        );
+        queued[id] = videoBytes;
+        expect(File(stored.path!).lengthSync(), videoBytes, reason: '搬進待上傳佇列後檔案大小變了');
+      }
+      return length;
     } finally {
-      await file.delete();
+      if (file.existsSync()) await file.delete();
     }
+  }
+
+  /// Removes this test's takes from the upload queue, including any an earlier run left behind.
+  Future<void> clearQueue() async {
+    final leftovers = (await _queue.loadAll())
+        .where((item) => item.id.startsWith(_queueIdPrefix))
+        .map((item) => item.id);
+    for (final id in {...queued.keys, ...leftovers}) {
+      await _queue.delete(id);
+    }
+    queued.clear();
   }
 
   Future<void> dispose() async => _controller?.dispose();
@@ -266,14 +333,6 @@ void main() {
             expect(result, PhotosBackupResult.inPhotos, reason: '這支長影片存不進相簿');
           }
 
-          expect(
-            size,
-            lessThan(_serverUploadLimit),
-            reason:
-                '這一趟 ${(size / _mb).round()} MB，超過伺服器一次能收的 2 GB：傳不上去。'
-                '一趟最多錄約 $minutesPer2Gb 分鐘',
-          );
-
           await readings.take('結束');
           _log('連續錄影：${readings.summary()}');
           readings.expectNotCritical();
@@ -294,8 +353,9 @@ void main() {
         final camera = _SessionCamera();
         await keepScreenOn(true);
         final startLate = <int>[], stopLate = <int>[], startCall = <int>[], rtts = <int>[];
-        int? memoryAfterFirst, freeAfterFirst;
+        int? memoryAfterFirst, freeAfterFirst, photosAfterFirst, queuedAfterFirst;
         try {
+          await camera.clearQueue();
           await readings.take('開房前');
           final takes = await recordingSession(
             cameraA: camera,
@@ -317,6 +377,8 @@ void main() {
               // that must not keep growing
               memoryAfterFirst ??= health.rssBytes;
               freeAfterFirst ??= health.freeBytes;
+              photosAfterFirst ??= camera.photosBytes;
+              queuedAfterFirst ??= camera.queuedBytes;
               final grown = health.rssBytes - memoryAfterFirst!;
               expect(
                 grown,
@@ -325,7 +387,12 @@ void main() {
               );
               final free = health.freeBytes;
               if (free != null && freeAfterFirst != null) {
-                final lost = freeAfterFirst! - free;
+                // the copies in Photos and the takes waiting in the queue are meant to stay: only
+                // what is gone beyond them counts
+                final kept =
+                    (camera.photosBytes - photosAfterFirst!) +
+                    (camera.queuedBytes - queuedAfterFirst!);
+                final lost = freeAfterFirst! - free - kept;
                 expect(
                   lost,
                   lessThan(500 * _mb),
@@ -344,6 +411,31 @@ void main() {
             '來回平均 ${average(rtts)} ms（最久 ${worst(rtts)} ms）',
           );
           _log('錄影場次：${readings.summary()}');
+
+          if (_queueTakes) {
+            // the App reads its whole queue when it starts: every take must be there, whole
+            final loadWatch = Stopwatch()..start();
+            final reloaded = {
+              for (final item in await FileUploadQueueStore(
+                getApplicationDocumentsDirectory,
+              ).loadAll())
+                item.id: item,
+            };
+            final loadMs = loadWatch.elapsedMilliseconds;
+            for (final MapEntry(key: id, value: size) in camera.queued.entries) {
+              expect(reloaded[id], isNotNull, reason: '重新讀取佇列時找不到 $id（重開 App 會少一趟）');
+              expect(File(reloaded[id]!.path!).lengthSync(), size, reason: '$id 在佇列裡變小了');
+            }
+            final before = (await DeviceHealth.read()).freeBytes;
+            final count = camera.queued.length, bytes = camera.queuedBytes;
+            await camera.clearQueue();
+            final after = (await DeviceHealth.read()).freeBytes;
+            _log(
+              '待上傳佇列：$count 支、${bytes ~/ _mb} MB 全部讀得回來，重新讀取花 $loadMs ms；'
+              '清掉後手機多出 ${before == null || after == null ? '?' : (after - before) ~/ _mb} MB',
+            );
+            expect(loadMs, lessThan(5000), reason: '讀 $count 支的佇列花了 $loadMs ms：重開 App 會卡住');
+          }
           expect(
             takes,
             greaterThanOrEqualTo(_minutes * 60 ~/ (_takeSeconds + _gapSeconds + 10)),
@@ -352,6 +444,8 @@ void main() {
           readings.expectNotCritical();
         } finally {
           await camera.dispose();
+          // never leave test takes in the queue: the App would try to upload them
+          await camera.clearQueue();
           await keepScreenOn(false);
         }
       },
