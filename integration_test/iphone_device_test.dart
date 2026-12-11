@@ -18,12 +18,17 @@
 //   -d <iPhone id>`, then read the results on the phone.
 //
 // - The first run asks for the camera and "Add to Photos" permissions on the phone: tap Allow.
-// - It puts two short test clips (about 2 s each) into Photos; delete them afterwards.
+// - It puts one short test clip (about 2 s) into Photos; delete it afterwards.
 // - It leaves nothing else behind: its queue items, files and settings are cleaned up.
 // - Skip the Photos check with --dart-define=SKIP_PHOTOS=true.
 //
-// Room, sync and upload flows need several phones and the server: those are in
-// IOS_FIELD_TEST_CHECKLIST.md.
+// The room checks (room_checks.dart) talk to the real server: three "phones" inside this App
+// open a room, join, start and stop a take together, drop the connection, kick. Rooms are kept in
+// the server's memory only; nothing is uploaded and nothing is written to its database. Without a
+// network, skip them with --dart-define=SKIP_SERVER=true.
+//
+// Still by hand (IOS_FIELD_TEST_CHECKLIST.md): several real phones, uploads and analysis, and the
+// App really going to the background (another App, a call, the lock screen).
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -42,14 +47,18 @@ import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/storage/free_storage.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store_io.dart';
+import 'package:frontend/utils/api.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
+import 'room_checks.dart';
 import 'test_progress_screen.dart';
 
 const _skipPhotos = bool.fromEnvironment('SKIP_PHOTOS');
+const _skipServer = bool.fromEnvironment('SKIP_SERVER');
+const _serverTimeout = Timeout(Duration(minutes: 2));
 const _fps = 60; // what the record room asks for by default
 const _cameraTimeout = Timeout(Duration(minutes: 3)); // the first run waits for the permission tap
 
@@ -151,6 +160,65 @@ Future<Duration> _videoDuration(String path) async {
   } finally {
     await player.dispose();
   }
+}
+
+/// Records [seconds] with [camera] and checks the file: there, long enough, and not too small.
+/// Returns its size in bytes.
+Future<int> _recordAndCheck(
+  CameraController camera, {
+  required int seconds,
+  String what = '',
+}) async {
+  final take = await _recordTake(camera, seconds: seconds);
+  final file = File(take.path);
+  try {
+    final size = file.lengthSync();
+    expect(size, greaterThan(seconds * 100 * 1024), reason: '$what影片太小（$size bytes）');
+    final duration = await _videoDuration(take.path);
+    expect(
+      duration.inMilliseconds,
+      inInclusiveRange(seconds * 1000 - 500, seconds * 1000 + 1500),
+      reason: '$what影片長度 $duration，應該約 $seconds 秒',
+    );
+    return size;
+  } finally {
+    if (file.existsSync()) await file.delete();
+  }
+}
+
+/// Camera 1 of the synced take, recording with the real camera as the record page does.
+class _RealCamera implements SyncedCamera {
+  CameraController? _controller;
+
+  @override
+  Future<void> prepare() async {
+    final (:back, :lenses) = await _backCameras();
+    final controller = _controller = await _openAsRecordPage(back[lenses.main]);
+    final orientation =
+        landscapeCaptureOrientation(controller.value.deviceOrientation) ??
+        DeviceOrientation.landscapeRight;
+    await controller.lockCaptureOrientation(orientation);
+    await controller.prepareForVideoRecording();
+  }
+
+  @override
+  Future<int> start() async {
+    final watch = Stopwatch()..start();
+    await _controller!.startVideoRecording().timeout(const Duration(seconds: 15));
+    return watch.elapsedMilliseconds;
+  }
+
+  @override
+  Future<Duration> stop() async {
+    final take = await _controller!.stopVideoRecording().timeout(const Duration(seconds: 30));
+    try {
+      return await _videoDuration(take.path);
+    } finally {
+      await File(take.path).delete();
+    }
+  }
+
+  Future<void> dispose() async => _controller?.dispose();
 }
 
 RecordingSnapshot _snapshot() => RecordingSnapshot(
@@ -295,6 +363,50 @@ void main() {
         await controller.dispose();
       }
     }, timeout: _cameraTimeout);
+
+    _check('0.5x 超廣角錄一趟 2 秒', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      if (lenses.ultraWide == null) {
+        _skipThis('這支 iPhone 沒有超廣角');
+        return;
+      }
+      final controller = await _openAsRecordPage(back[lenses.ultraWide!]);
+      try {
+        await _recordAndCheck(controller, seconds: 2, what: '超廣角：');
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    _check('放大到 2x 時錄一趟 2 秒', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        await controller.setZoomLevel(LensZoom.maxZoom);
+        await _recordAndCheck(controller, seconds: 2, what: '2x：');
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
+
+    _check('錄一趟 30 秒（一次完整試跳的長度）：長度對、算出每分鐘多大', (tester) async {
+      final (:back, :lenses) = await _backCameras();
+      final controller = await _openAsRecordPage(back[lenses.main]);
+      try {
+        final freeBefore = await readFreeStorageBytes();
+        final size = await _recordAndCheck(controller, seconds: 30, what: '30 秒：');
+        final mbPerMinute = size * 2 / (1024 * 1024);
+        // ignore: avoid_print
+        print(
+          '[iPhone 測試] 30 秒 1080p $_fps fps = ${(size / 1024 / 1024).toStringAsFixed(1)} MB，'
+          '每分鐘約 ${mbPerMinute.toStringAsFixed(0)} MB；錄之前剩 '
+          '${freeBefore == null ? '?' : (freeBefore / 1024 / 1024 / 1024).toStringAsFixed(1)} GB',
+        );
+        expect(mbPerMinute, lessThan(1024), reason: '每分鐘超過 1 GB，手機空間會很快用完');
+      } finally {
+        await controller.dispose();
+      }
+    }, timeout: _cameraTimeout);
   });
 
   _section('錄好的影片去哪裡', () {
@@ -414,6 +526,76 @@ void main() {
       // ignore: avoid_print
       print('水平儀：$level');
     });
+  });
+
+  _section('房間與同步（連正式伺服器）', () {
+    _check(
+      '連得到伺服器',
+      (tester) async {
+        await serverReachable(API.baseUrl);
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
+
+    _check(
+      '開房間：拿到 3 位數房號，跟伺服器對上時間',
+      (tester) async {
+        await opensRoomAndSyncsClock();
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
+
+    _check(
+      '第二支手機用房號加入：雙方都看得到，FPS 跟著房主',
+      (tester) async {
+        await cameraJoinsAndFollowsFps();
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
+
+    _check(
+      '兩機同步開始與停止（相機 1 用真的相機錄）',
+      (tester) async {
+        final camera = _RealCamera();
+        try {
+          await syncedStartAndStop(cameraA: camera);
+        } finally {
+          await camera.dispose();
+        }
+      },
+      skip: _skipServer,
+      timeout: _cameraTimeout,
+    );
+
+    _check(
+      '斷線後自己回到房間，房主不會看到兩台',
+      (tester) async {
+        await rejoinsAfterDrop();
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
+
+    _check(
+      '房主把相機踢出房間',
+      (tester) async {
+        await hostKicksCamera();
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
+
+    _check(
+      '輸入不存在的房號會被擋下',
+      (tester) async {
+        await unknownRoomIsRefused();
+      },
+      skip: _skipServer,
+      timeout: _serverTimeout,
+    );
   });
 
   testWidgets('（顯示結果）', (tester) async {

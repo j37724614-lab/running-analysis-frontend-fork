@@ -526,6 +526,10 @@ class RecordController extends StateNotifier<RecordState> {
   /// This phone's estimate of the server's current time.
   DateTime serverNow() => _clock.serverNow(DateTime.now());
 
+  /// Round trip (ms) of the clock probe in use: the server clock is known to within half of it.
+  /// Null before the first reply.
+  int? get clockRttMs => _clock.rttMs;
+
   /// When the server scheduled the current recording to start / stop (server clock); null if it
   /// sent none.
   DateTime? get scheduledStartTime => _scheduledStartTime;
