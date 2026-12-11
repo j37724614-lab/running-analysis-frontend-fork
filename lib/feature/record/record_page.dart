@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:custom_sliding_segmented_control/custom_sliding_segmented_control.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -17,6 +18,7 @@ import 'package:frontend/feature/record/leave_room_warning.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
 import 'package:frontend/feature/record/screen_awake/screen_awake.dart';
 import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
@@ -2043,6 +2045,28 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     );
   }
 
+  /// "下載備份" of a queued take. In the App the take is a file on the phone: it goes to Photos,
+  /// which reads it from the file. Reading it into memory first (as the web download does) makes
+  /// iOS close the App on a long take: 30 minutes of 1080p is several GB.
+  Future<void> _saveBackup(PendingVideoUpload item, String runnerName) async {
+    final path = item.path;
+    if (kIsWeb || path == null) {
+      await saveBytesToFile(await item.readBytes(), item.backupFilename(runnerName));
+      return;
+    }
+    final result = await photosBackup.save(path);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(switch (result) {
+          PhotosBackupResult.inPhotos => '已存一份到相簿。',
+          PhotosBackupResult.pending => '存進相簿失敗，先留在 App 內，之後會自動再存。',
+          PhotosBackupResult.failed => '存不了備份：手機空間可能不夠。',
+        }),
+      ),
+    );
+  }
+
   Widget _buildUploadQueueItem(
     PendingVideoUpload item,
     bool paused,
@@ -2167,8 +2191,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                     minimumSize: const Size(0, 30),
                     shape: buttonShape,
                   ),
-                  onPressed: () async =>
-                      saveBytesToFile(await item.readBytes(), item.backupFilename(runnerName)),
+                  onPressed: () => _saveBackup(item, runnerName),
                   icon: const Icon(Icons.download_rounded, size: 14),
                   label: Text(l10n.saveVideoToLocal, style: buttonText),
                 ),
