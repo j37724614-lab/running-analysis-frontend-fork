@@ -12,6 +12,7 @@ import 'package:frontend/feature/record/camera_in_use.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
 import 'package:frontend/feature/record/countdown_sound.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/photos_backup/keep_takes_in_photos.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
@@ -315,6 +316,49 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     } catch (e) {
       if (kDebugMode) print('無法讀取相機規格: $e');
     }
+  }
+
+  /// Round button like the level's: green when every take also goes to Photos. A tap flips it and
+  /// says what it now does, since the icon alone does not.
+  Widget _buildKeepInPhotosButton() {
+    final keep = ref.watch(keepTakesInPhotosProvider);
+    return Tooltip(
+      message: '每一趟都存一份到相簿',
+      child: GestureDetector(
+        onTap: () {
+          final next = !keep;
+          unawaited(ref.read(keepTakesInPhotosProvider.notifier).set(next));
+          toastification.show(
+            context: context,
+            title: Text(
+              next ? '每一趟都存一份到相簿：開' : '每一趟都存一份到相簿：關',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            description: Text(
+              next
+                  ? '之後錄的每一趟都會另存到「照片」，上傳分析照常進行。每趟約數十 MB，請留意手機空間。'
+                  : '只有沒錄完整的那一趟會另存到相簿。',
+            ),
+            type: ToastificationType.info,
+            style: ToastificationStyle.minimal,
+            alignment: Alignment.bottomCenter,
+            autoCloseDuration: const Duration(seconds: 4),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: keep ? const Color(0xFF00E676).withValues(alpha: 0.9) : Colors.black54,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            keep ? Icons.photo_library : Icons.photo_library_outlined,
+            color: Colors.white,
+            size: 20,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildZoomPresetButton(double zoom) {
@@ -679,14 +723,25 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       final state = ref.read(recordControllerProvider);
       final snapshot = state.stoppedRecording;
       if (snapshot != null) {
-        unawaited(_stopAndQueue(snapshot, backUpToPhotos: state.stoppedTakeIncomplete));
+        unawaited(
+          _stopAndQueue(
+            snapshot,
+            incomplete: state.stoppedTakeIncomplete,
+            keepInPhotos: ref.read(keepTakesInPhotosProvider),
+          ),
+        );
       }
     });
   }
 
   /// A take that misses a camera, or that this phone recorded past, may never be analysed: its video
-  /// also goes to Photos, before the queue takes the file.
-  Future<void> _stopAndQueue(RecordingSnapshot snapshot, {bool backUpToPhotos = false}) async {
+  /// also goes to Photos, before the queue takes the file. With 「每一趟都存一份到相簿」 every take
+  /// does.
+  Future<void> _stopAndQueue(
+    RecordingSnapshot snapshot, {
+    bool incomplete = false,
+    bool keepInPhotos = false,
+  }) async {
     final controller = ref.read(recordControllerProvider.notifier);
     try {
       final file = await _stopAtScheduledTime(controller);
@@ -694,7 +749,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
         return;
       }
-      final backup = backUpToPhotos && !kIsWeb ? await photosBackup.save(file.path) : null;
+      final backup = (incomplete || keepInPhotos) && !kIsWeb
+          ? await photosBackup.save(file.path)
+          : null;
       await controller.queueRecording(await _toUploadFile(file), snapshot);
       if (mounted) {
         toastification.show(
@@ -703,7 +760,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
           description: Text(
             '相機 ${snapshot.cameraIndex + 1} 的影片已存在這台裝置，會在背景上傳。'
             '${switch (backup) {
-              PhotosBackupResult.inPhotos => '這一趟不完整，也另存了一份到相簿。',
+              PhotosBackupResult.inPhotos when incomplete => '這一趟不完整，也另存了一份到相簿。',
+              PhotosBackupResult.inPhotos => '也存了一份到相簿。',
               PhotosBackupResult.pending => '存進相簿失敗，先留在 App 內，之後會自動再存。',
               _ => '',
             }}',
@@ -741,6 +799,12 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         print(
           '開始處理自動上傳: 相機 ${initialState.myCameraIndex != null ? initialState.myCameraIndex! + 1 : '未知'}',
         );
+      }
+
+      // 「每一趟都存一份到相簿」: before the upload queue (or the local stager) takes the file. Never
+      // throws: a video Photos refuses waits in the App and is saved again later.
+      if (!kIsWeb && ref.read(keepTakesInPhotosProvider)) {
+        await photosBackup.save(_recordedFile!.path);
       }
 
       if (initialState.analysisMode == AnalysisMode.local) {
@@ -1087,6 +1151,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
                 // 本機待上傳佇列（全螢幕時也看得到）
                 if (UploadQueueBadge.isVisible(state)) ...[
                   UploadQueueBadge(state: state),
+                  const SizedBox(width: 8),
+                ],
+                // 每一趟都存一份到相簿（只有 App；預設關）
+                if (!kIsWeb) ...[
+                  _buildKeepInPhotosButton(),
                   const SizedBox(width: 8),
                 ],
                 // 電子水平儀開關
