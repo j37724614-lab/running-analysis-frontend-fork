@@ -25,6 +25,7 @@ import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:frontend/feature/record/camera_snapshot/camera_snapshot.dart';
+import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/camera_specs/camera_track.dart';
 import 'package:frontend/feature/record/lens/back_lens_ids.dart';
 import 'package:frontend/feature/record/lens/lens_zoom.dart';
@@ -1434,6 +1435,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
               ),
             ),
           ),
+        // 白色踏板偵測結果（跳遠，錨點設定後），在錨點 badge 下方
+        if (!isFullscreen)
+          const Positioned(top: 64, left: 16, child: TakeoffBoardBadge()),
       ],
     );
 
@@ -1843,6 +1847,10 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
       runwayWidthM: double.parse(_widthCtrl.text),
     );
     ref.read(recordControllerProvider.notifier).setAnchor(result);
+    // the anchor photo is full resolution: check right away whether the analysis will find the
+    // white take-off board in this framing
+    final photo = _snapshotBytes;
+    if (photo != null) unawaited(checkTakeoffBoardOnAnchorPhoto(ref, photo));
     setState(() => _anchorMode = false);
     final controller = widget.cameraViewState._controller;
     if (controller != null && controller.value.isInitialized) {
@@ -2062,6 +2070,12 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
                     child: SafeArea(child: CircularProgressIndicator(color: Colors.white)),
                   )
                 : _buildAnchorToggleButton(),
+          if (!_anchorMode)
+            const Positioned(
+              top: 64,
+              left: 16,
+              child: SafeArea(child: TakeoffBoardBadge()),
+            ),
         ],
       ),
     );
