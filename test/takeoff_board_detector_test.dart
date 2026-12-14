@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_detector.dart';
@@ -78,6 +79,72 @@ void main() {
     for (final status in TakeoffBoardCheckStatus.values) {
       expect(takeoffBoardBadgeLook(status).$2, isNotEmpty);
     }
+  });
+
+  test('a board found on the preview gives its box as fractions of the preview', () {
+    const detection = TakeoffBoardDetection(
+      found: true,
+      width: 1920,
+      height: 1080,
+      left: 960,
+      top: 540,
+      right: 1055,
+      bottom: 593,
+    );
+    final check = TakeoffBoardCheck(
+      TakeoffBoardCheckStatus.found,
+      detection: detection,
+      source: TakeoffBoardSource.preview,
+    );
+    expect(check.previewBox, const Rect.fromLTRB(0.5, 0.5, 0.55, 0.55));
+  });
+
+  test('no preview box from the anchor photo (other framing) or when not found', () {
+    const detection = TakeoffBoardDetection(
+      found: true,
+      width: 1920,
+      height: 1440,
+      left: 960,
+      top: 540,
+      right: 1055,
+      bottom: 593,
+    );
+    expect(
+      const TakeoffBoardCheck(
+        TakeoffBoardCheckStatus.found,
+        detection: detection,
+        source: TakeoffBoardSource.anchorPhoto,
+      ).previewBox,
+      isNull,
+    );
+    expect(
+      const TakeoffBoardCheck(
+        TakeoffBoardCheckStatus.notFound,
+        detection: detection,
+        source: TakeoffBoardSource.preview,
+      ).previewBox,
+      isNull,
+    );
+  });
+
+  test('the badge shows when the board was last checked', () {
+    expect(takeoffBoardCheckTime(DateTime(2026, 12, 14, 9, 5, 7)), '09:05:07');
+  });
+
+  testWidgets('the board box paints over a preview-sized area', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: SizedBox(
+          width: 640,
+          height: 360,
+          child: CustomPaint(
+            painter: TakeoffBoardBoxPainter(Rect.fromLTRB(0.5, 0.5, 0.55, 0.55)),
+            size: Size.infinite,
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   // Same answer as the pipeline on real first frames: set BOARD_PARITY_DIR to a folder of

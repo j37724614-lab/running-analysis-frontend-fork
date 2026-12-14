@@ -94,6 +94,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   final GlobalKey _fullscreenPreviewKey = GlobalKey();
   Timer? _snapshotTimer;
   bool _isCapturingSnapshot = false;
+  // live white-board check on the preview (long-jump rooms), see _checkBoardLive
+  Timer? _boardTimer;
+  bool _isCheckingBoard = false;
   final LevelShiftMonitor _levelShiftMonitor = LevelShiftMonitor();
   StreamSubscription<CameraLevelData>? _levelSubscription;
   CameraLevelData? _latestLevel;
@@ -104,6 +107,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     WidgetsBinding.instance.addObserver(this);
     _initializeCamera();
     _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
+    _boardTimer = Timer.periodic(kTakeoffBoardLiveInterval, (_) => _checkBoardLive());
     _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
     if (!kIsWeb) unawaited(photosBackup.retryPending()); // videos Photos refused last time
   }
@@ -128,6 +132,26 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       if (kDebugMode) print('相機畫面截圖失敗: $e');
     } finally {
       _isCapturingSnapshot = false;
+    }
+  }
+
+  /// Looks for the white take-off board on what the preview shows now (long-jump rooms), so the
+  /// badge and the box follow a camera that was moved or a board that got covered. Paused while
+  /// recording or uploading; the last result stays, with its time.
+  Future<void> _checkBoardLive() async {
+    if (!mounted || _isCheckingBoard || !_isInitialized || _isUploading) return;
+    final state = ref.read(recordControllerProvider);
+    if (!state.isLongJump || state.roomId == null) return;
+    if (state.status == RecordStatus.recording || state.status == RecordStatus.uploading) return;
+    if (_controller?.value.isRecordingVideo ?? false) return;
+    _isCheckingBoard = true;
+    try {
+      await checkTakeoffBoardOnPreview(
+        ref,
+        _isShowingFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
+      );
+    } finally {
+      _isCheckingBoard = false;
     }
   }
 
@@ -881,6 +905,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     WidgetsBinding.instance.removeObserver(this);
     // _previewTimer?.cancel();
     _snapshotTimer?.cancel();
+    _boardTimer?.cancel();
     unawaited(_levelSubscription?.cancel());
     final camera = _controller;
     if (!kIsWeb && camera != null && camera.value.isRecordingVideo) {
@@ -1052,6 +1077,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
                 ),
               // 如果有錨點層，直接放在這裡，確保座標與影像 1:1 對應
               if (anchorOverlay != null) anchorOverlay,
+              // 即時偵測到的白色踏板框（跳遠）
+              if (!isAnchorMode)
+                const Positioned.fill(child: IgnorePointer(child: TakeoffBoardBoxOverlay())),
               // 已儲存的錨點一直留在畫面上（只畫在手機畫面，不會錄進影片），手機被碰到時一眼看出錨點跑掉
               if (!isAnchorMode && state.anchorResult != null)
                 Positioned.fill(
