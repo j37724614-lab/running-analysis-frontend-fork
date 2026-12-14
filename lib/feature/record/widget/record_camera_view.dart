@@ -1052,6 +1052,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
                 ),
               // 如果有錨點層，直接放在這裡，確保座標與影像 1:1 對應
               if (anchorOverlay != null) anchorOverlay,
+              // 已儲存的錨點一直留在畫面上（只畫在手機畫面，不會錄進影片），手機被碰到時一眼看出錨點跑掉
+              if (!isAnchorMode && state.anchorResult != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: SavedAnchorOverlay(
+                      points: [for (final p in state.anchorResult!.points) Offset(p.x, p.y)],
+                    ),
+                  ),
+                ),
               // 電子水平儀層（在相機畫面上即時繪製水平線與俯仰角）
               if (!isAnchorMode) const Positioned.fill(child: CameraLevelOverlay()),
               if (!isAnchorMode && state.status == RecordStatus.recording)
@@ -2718,6 +2727,78 @@ class _AnchorMarkerOverlay extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Saved anchors on the live preview ─────────────────────────
+
+/// The saved anchor quad drawn over the live preview, in the same box as the anchor editor, so a
+/// camera that was knocked shows its anchors off the marks on the ground.
+class SavedAnchorOverlay extends StatelessWidget {
+  const SavedAnchorOverlay({super.key, required this.points});
+
+  /// Normalised (0–1) points 1–6.
+  final List<Offset> points;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _SavedAnchorPainter(points),
+    size: Size.infinite,
+  );
+}
+
+class _SavedAnchorPainter extends CustomPainter {
+  const _SavedAnchorPainter(this.points);
+
+  final List<Offset> points;
+
+  // (from, to, colour) as in the anchor editor: left 4-1, right 2-3, top 1-5-2, bottom 3-6-4,
+  // middle 5-6
+  static const _edges = [
+    (3, 0, 3),
+    (1, 2, 1),
+    (0, 4, 0),
+    (4, 1, 0),
+    (2, 5, 2),
+    (5, 3, 2),
+    (4, 5, 4),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length != 6) return;
+    final pts = [for (final p in points) Offset(p.dx * size.width, p.dy * size.height)];
+    final shadow = Paint()
+      ..color = Colors.black.withValues(alpha: 0.45)
+      ..strokeWidth = 3.2
+      ..style = PaintingStyle.stroke;
+    final line = Paint()
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+    for (final (a, b, colour) in _edges) {
+      canvas.drawLine(pts[a], pts[b], shadow);
+      canvas.drawLine(pts[a], pts[b], line..color = _kAnchorColors[colour]);
+    }
+    for (var i = 0; i < 6; i++) {
+      canvas.drawCircle(pts[i], 6, Paint()..color = Colors.white);
+      canvas.drawCircle(pts[i], 4.5, Paint()..color = _kAnchorColors[i]);
+      final text = TextPainter(
+        text: TextSpan(
+          text: '${i + 1}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            shadows: [Shadow(blurRadius: 3, color: Colors.black)],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text.paint(canvas, pts[i] + const Offset(7, -16));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SavedAnchorPainter old) => old.points != points;
 }
 
 // ── Quad painter for live overlay ────────────────────────────
