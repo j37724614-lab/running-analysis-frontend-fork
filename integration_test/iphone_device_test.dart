@@ -368,7 +368,7 @@ void main() {
     }, timeout: cameraTimeout);
 
     check(
-      '存一份到相簿（「每一趟都存一份到相簿」用的同一條路）',
+      '存一份到相簿：剛錄好的一趟，和待上傳佇列的「下載備份」',
       (tester) async {
         final (:back, :lenses) = await backCameras();
         final controller = await openAsRecordPage(back[lenses.main]);
@@ -388,6 +388,19 @@ void main() {
                 : '沒存進相簿',
           );
           expect(File(take.path).existsSync(), isTrue, reason: '存相簿不能動到原檔，佇列還要用');
+
+          // 「下載備份」saves the queue's copy, kept as <id>.video (upload_queue_store_io.dart)
+          final queued = await File(take.path).copy('${File(take.path).parent.path}/itest.video');
+          try {
+            expect(
+              await photosBackup.save(queued.path),
+              PhotosBackupResult.inPhotos,
+              reason: '待上傳佇列裡的影片（.video）存不進相簿：「下載備份」會失敗',
+            );
+            expect(queued.existsSync(), isTrue, reason: '存相簿不能動到佇列裡的檔案');
+          } finally {
+            if (queued.existsSync()) await queued.delete();
+          }
         } finally {
           if (File(take.path).existsSync()) await File(take.path).delete();
         }

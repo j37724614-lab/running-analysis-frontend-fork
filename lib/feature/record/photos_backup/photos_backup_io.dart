@@ -21,16 +21,37 @@ class PhotosBackup {
     return dir.create(recursive: true);
   }
 
+  /// Photos tells a video by its file extension and refuses any other: the upload queue keeps its
+  /// takes as `<id>.video` (upload_queue_store_io.dart), and those are recorded as mp4.
+  static final _videoName = RegExp(r'\.(mp4|mov|m4v)$', caseSensitive: false);
+
+  static String _asVideoName(String name) =>
+      _videoName.hasMatch(name) ? name : '${name.replaceFirst(RegExp(r'\.[^.]*$'), '')}.mp4';
+
+  /// Puts [path] in Photos; a file without a video extension goes as an .mp4 copy, removed after.
+  Future<void> _put(String path) async {
+    if (_videoName.hasMatch(path)) return _putVideo(path);
+    final dir = await Directory.systemTemp.createTemp('photos_backup');
+    try {
+      final copy = await File(path).copy('${dir.path}/${_asVideoName(_fileName(path))}');
+      await _putVideo(copy.path);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  static String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;
+
   Future<PhotosBackupResult> save(String videoPath) async {
     try {
-      await _putVideo(videoPath);
+      await _put(videoPath);
       unawaited(retryPending()); // Photos takes videos again: the waiting ones too
       return PhotosBackupResult.inPhotos;
     } catch (e) {
       if (kDebugMode) print('影片存進相簿失敗，先留在 App 內: $e');
     }
     try {
-      final name = videoPath.split(RegExp(r'[/\\]')).last;
+      final name = _asVideoName(_fileName(videoPath));
       // the time first, so the folder lists the videos in recording order
       final target = '${(await _pendingDir()).path}/${DateTime.now().millisecondsSinceEpoch}_$name';
       await File(videoPath).copy(target);
@@ -53,7 +74,7 @@ class PhotosBackup {
     var saved = 0;
     for (final video in videos) {
       try {
-        await _putVideo(video.path);
+        await _put(video.path);
       } catch (e) {
         if (kDebugMode) print('補存相簿失敗，還有 ${videos.length - saved} 支: $e');
         break;
