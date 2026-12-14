@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/utils/net_utils.dart';
 
@@ -23,13 +24,29 @@ class AnchorResult {
   final double leftToMidDistanceM;
   final double midToRightDistanceM;
   final double runwayWidthM;
+  final TakeoffBoardLine? takeoffLine;
+
+  /// Long jump, pit camera: this site's take-off line to the sand pit's near end (m), measured
+  /// with the pit size. Null: the server's default (2.0 m).
+  final double? boardOffsetM;
 
   const AnchorResult({
     required this.points,
     required this.leftToMidDistanceM,
     required this.midToRightDistanceM,
     required this.runwayWidthM,
+    this.takeoffLine,
+    this.boardOffsetM,
   });
+
+  AnchorResult withTakeoffLine(TakeoffBoardLine? line) => AnchorResult(
+    points: points,
+    leftToMidDistanceM: leftToMidDistanceM,
+    midToRightDistanceM: midToRightDistanceM,
+    runwayWidthM: runwayWidthM,
+    takeoffLine: line,
+    boardOffsetM: boardOffsetM,
+  );
 
   Map<String, dynamic> toJson() {
     final totalLengthM = leftToMidDistanceM + midToRightDistanceM;
@@ -54,8 +71,22 @@ class AnchorResult {
       }).toList(),
       'leftToMidDistanceM': leftToMidDistanceM,
       'midToRightDistanceM': midToRightDistanceM,
+      if (takeoffLine != null) 'takeoffLine': takeoffLine!.toJson(),
+      if (boardOffsetM != null) 'boardOffsetM': boardOffsetM,
     };
   }
+}
+
+/// The take-off line to sand-pit distance typed with the pit size: blank is valid (the server's
+/// 2.0 m default, `metres` null); otherwise a number from 0.5 to 10 m (the server's bounds).
+({bool valid, double? metres}) parseBoardOffsetM(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return (valid: true, metres: null);
+  final metres = double.tryParse(trimmed);
+  if (metres == null || !metres.isFinite || metres < 0.5 || metres > 10) {
+    return (valid: false, metres: null);
+  }
+  return (valid: true, metres: metres);
 }
 
 // ── Styling constants ─────────────────────────────────────────
@@ -156,6 +187,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
   final _topCtrl = TextEditingController();
   final _botCtrl = TextEditingController();
   final _widthCtrl = TextEditingController();
+  final _boardCtrl = TextEditingController();
 
   _PitSuggestion _pitSuggestion = _PitSuggestion.none;
 
@@ -183,6 +215,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
       _topCtrl.text = prev.leftToMidDistanceM.toString();
       _botCtrl.text = prev.midToRightDistanceM.toString();
       _widthCtrl.text = prev.runwayWidthM.toString();
+      _boardCtrl.text = prev.boardOffsetM?.toString() ?? '';
       _selectedActivePointIdx = null;
 
       if (_pts.length == 6) {
@@ -228,11 +261,15 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
       final points = response['points'] as List?;
       if (!mounted) return;
       if (points == null || points.length != 4 || _pts.isNotEmpty) {
-        setState(() => _pitSuggestion = _pts.isNotEmpty ? _PitSuggestion.none : _PitSuggestion.notFound);
+        setState(
+          () => _pitSuggestion = _pts.isNotEmpty ? _PitSuggestion.none : _PitSuggestion.notFound,
+        );
         return;
       }
       setState(() {
-        _pts.addAll(points.map((p) => Offset((p['x'] as num).toDouble(), (p['y'] as num).toDouble())));
+        _pts.addAll(
+          points.map((p) => Offset((p['x'] as num).toDouble(), (p['y'] as num).toDouble())),
+        );
         _pts.add(Offset((_pts[0].dx + _pts[1].dx) / 2, (_pts[0].dy + _pts[1].dy) / 2));
         _pts.add(Offset((_pts[2].dx + _pts[3].dx) / 2, (_pts[2].dy + _pts[3].dy) / 2));
         _t5 = 0.5;
@@ -264,6 +301,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
     _topCtrl.dispose();
     _botCtrl.dispose();
     _widthCtrl.dispose();
+    _boardCtrl.dispose();
     _pulse.dispose();
     super.dispose();
   }
@@ -450,7 +488,8 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
     final t = double.tryParse(_topCtrl.text);
     final b = double.tryParse(_botCtrl.text);
     final w = double.tryParse(_widthCtrl.text);
-    return t != null && t > 0 && b != null && b > 0 && w != null && w > 0;
+    final boardOk = !widget.suggestPitCorners || parseBoardOffsetM(_boardCtrl.text).valid;
+    return t != null && t > 0 && b != null && b > 0 && w != null && w > 0 && boardOk;
   }
 
   void _confirm() {
@@ -459,6 +498,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
       leftToMidDistanceM: double.parse(_topCtrl.text),
       midToRightDistanceM: double.parse(_botCtrl.text),
       runwayWidthM: double.parse(_widthCtrl.text),
+      boardOffsetM: widget.suggestPitCorners ? parseBoardOffsetM(_boardCtrl.text).metres : null,
     );
     Navigator.of(context).pop(result);
   }
@@ -815,20 +855,46 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
       color: const Color(0xFF81C784),
     );
 
+    // Long jump: this site's take-off line to sand-pit distance, measured with the pit size.
+    final board = widget.suggestPitCorners
+        ? _buildDistanceField(
+            label: l10n.boardOffsetDistance,
+            controller: _boardCtrl,
+            icon: Icons.flag_outlined,
+            color: const Color(0xFFFFFFFF),
+            hint: '2.00',
+            helper: l10n.boardOffsetHint,
+            error: parseBoardOffsetM(_boardCtrl.text).valid ? null : l10n.boardOffsetInvalidPrompt,
+          )
+        : null;
+
     if (isMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [field1, const SizedBox(height: 12), field2, const SizedBox(height: 12), field3],
+        children: [
+          field1,
+          const SizedBox(height: 12),
+          field2,
+          const SizedBox(height: 12),
+          field3,
+          if (board != null) ...[const SizedBox(height: 12), board],
+        ],
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: field1),
-        Expanded(child: field2),
-        Expanded(child: field3),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            Expanded(child: field1),
+            Expanded(child: field2),
+            Expanded(child: field3),
+          ],
+        ),
+        if (board != null) ...[const SizedBox(height: 12), board],
       ],
     );
   }
@@ -838,6 +904,9 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
     required TextEditingController controller,
     required IconData icon,
     required Color color,
+    String hint = '0.00',
+    String? helper,
+    String? error,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -857,8 +926,12 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
               borderRadius: BorderRadius.circular(10),
               borderSide: BorderSide.none,
             ),
-            hintText: '0.00',
+            hintText: hint,
             hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
+            helperText: helper,
+            helperMaxLines: 2,
+            helperStyle: const TextStyle(color: Colors.white54, fontSize: 11),
+            errorText: error,
           ),
           onChanged: (_) => setState(() {}),
         ),
@@ -1148,13 +1221,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog>
           );
         }
         return Row(
-          children: [
-            undoBtn,
-            const SizedBox(width: 8),
-            clearBtn,
-            const Spacer(),
-            confirmBtn,
-          ],
+          children: [undoBtn, const SizedBox(width: 8), clearBtn, const Spacer(), confirmBtn],
         );
       },
     );

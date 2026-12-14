@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/entities/running_direction.dart';
+import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
@@ -808,6 +809,17 @@ class RecordController extends StateNotifier<RecordState> {
     if (state.myCameraIndex != null) {
       updateReadyStatus(state.isPhysicallyReady && state.anchorIsSet);
     }
+  }
+
+  void setTakeoffBoardLine(TakeoffBoardLine? line) {
+    final anchor = state.anchorResult;
+    if (anchor == null ||
+        !state.isLongJump ||
+        state.status == RecordStatus.recording ||
+        state.status == RecordStatus.uploading) {
+      return;
+    }
+    state = state.copyWith(anchorResult: anchor.withTakeoffLine(line));
   }
 
   /// 更新本機端的物理轉向狀態，並視情況向後端同步

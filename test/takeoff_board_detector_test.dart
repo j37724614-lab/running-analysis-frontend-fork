@@ -3,7 +3,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/running_direction.dart';
+import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+import 'package:frontend/feature/record/takeoff_board/takeoff_board_search.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_detector.dart';
 import 'package:image/image.dart' as img;
@@ -35,6 +43,94 @@ Uint8List _frame(
     }
   }
   return rgba;
+}
+
+const _anchors = AnchorResult(
+  points: [
+    AnchorPoint(.15, .25),
+    AnchorPoint(.50, .25),
+    AnchorPoint(.50, .75),
+    AnchorPoint(.15, .75),
+    AnchorPoint(.325, .25),
+    AnchorPoint(.325, .75),
+  ],
+  leftToMidDistanceM: 3,
+  midToRightDistanceM: 3,
+  runwayWidthM: 3,
+);
+
+class _TestRecordController extends RecordController {
+  @override
+  void updateReadyStatus(bool isReady) {}
+
+  _TestRecordController(super.ref) {
+    state = RecordState(
+      roomId: 'ROOM',
+      myCameraIndex: 0,
+      expectedCameraCount: 1,
+      isLongJump: true,
+      status: RecordStatus.ready,
+      anchorResult: _anchors,
+    );
+  }
+}
+
+Future<(ProviderContainer, GlobalKey, WidgetRef)> _preview(
+  WidgetTester tester, {
+  bool boards = false,
+}) async {
+  final key = GlobalKey();
+  final container = ProviderContainer(
+    overrides: [recordControllerProvider.overrideWith(_TestRecordController.new)],
+  );
+  addTearDown(container.dispose);
+  late WidgetRef ref;
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 480,
+            height: 240,
+            child: Consumer(
+              builder: (context, consumerRef, _) {
+                ref = consumerRef;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RepaintBoundary(
+                      key: key,
+                      child: ColoredBox(
+                        color: const Color(0xffc82828),
+                        child: Stack(
+                          children: [
+                            if (boards) ...[
+                              for (final x in [135.0, 265.0, 317.0])
+                                Positioned(
+                                  left: x,
+                                  top: 100,
+                                  width: 9,
+                                  height: 20,
+                                  child: const ColoredBox(color: Colors.white),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    const TakeoffBoardBoxOverlay(),
+                    Positioned(left: 0, top: 0, child: TakeoffBoardBadge(previewKey: key)),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return (container, key, ref);
 }
 
 void main() {
@@ -75,76 +171,77 @@ void main() {
     expect(huge.found, isFalse);
   });
 
-  test('every check state has a label for the camera badge', () {
-    for (final status in TakeoffBoardCheckStatus.values) {
-      expect(takeoffBoardBadgeLook(status).$2, isNotEmpty);
-    }
+  test('the six anchors reject pit-edge and inside-pit components', () {
+    final search = TakeoffBoardSearch([
+      for (final p in _anchors.points) Offset(p.x, p.y),
+    ], RunningDirection.rightToLeft);
+    expect(search.pitIsOnLeft(const Rect.fromLTRB(.63, .45, .64, .55)), isTrue);
+    expect(search.pitIsOnLeft(const Rect.fromLTRB(.49, .45, .52, .55)), isNull);
+    expect(search.pitIsOnLeft(const Rect.fromLTRB(.31, .45, .35, .55)), isNull);
+    expect(search.pitIsOnLeft(const Rect.fromLTRB(.06, .45, .10, .55)), isNull);
   });
 
-  test('a board found on the preview gives its box as fractions of the preview', () {
-    const detection = TakeoffBoardDetection(
-      found: true,
-      width: 1920,
-      height: 1080,
-      left: 960,
-      top: 540,
-      right: 1055,
-      bottom: 593,
-    );
-    final check = TakeoffBoardCheck(
-      TakeoffBoardCheckStatus.found,
-      detection: detection,
-      source: TakeoffBoardSource.preview,
-    );
-    expect(check.previewBox, const Rect.fromLTRB(0.5, 0.5, 0.55, 0.55));
+  testWidgets('two yellow candidates can be selected with a single tap', (tester) async {
+    final (container, key, ref) = await _preview(tester, boards: true);
+    await tester.runAsync(() => checkTakeoffBoardOnPreview(ref, key));
+    await tester.pump();
+    expect(find.text('點選黃色踏板候選（2）'), findsOneWidget);
+    final start = tester.getTopLeft(find.byKey(key));
+    await tester.tapAt(start + const Offset(321, 110));
+    await tester.pump();
+    final chosen = container.read(recordControllerProvider).anchorResult!.takeoffLine!;
+    expect(chosen.first.dx, closeTo(317 / 480, .005));
+    expect(chosen.isManual, isFalse);
+    expect(find.text('起跳線已鎖定'), findsOneWidget);
+    await tester.runAsync(() => checkTakeoffBoardOnPreview(ref, key));
+    expect(container.read(recordControllerProvider).anchorResult!.takeoffLine, same(chosen));
   });
 
-  test('no preview box from the anchor photo (other framing) or when not found', () {
-    const detection = TakeoffBoardDetection(
-      found: true,
-      width: 1920,
-      height: 1440,
-      left: 960,
-      top: 540,
-      right: 1055,
-      bottom: 593,
+  testWidgets('manual taps lock the edge and the queue preserves both points', (tester) async {
+    final (container, key, ref) = await _preview(tester);
+    await tester.runAsync(() => checkTakeoffBoardOnPreview(ref, key));
+    await tester.pump();
+    expect(find.text('未找到踏板'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('手動選板'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    final image = find.byKey(const ValueKey('manual-board-image'));
+    final start = tester.getTopLeft(image);
+    final size = tester.getSize(image);
+    final first = start + Offset(size.width * .6, size.height * .4);
+    final second = start + Offset(size.width * .64, size.height * .5);
+    await tester.tapAt(first);
+    await tester.pump();
+    expect(find.text('點同一條邊的另一端'), findsOneWidget);
+    await tester.tapAt(first);
+    await tester.pump();
+    expect(container.read(recordControllerProvider).anchorResult!.takeoffLine, isNull);
+    await tester.tapAt(second);
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+    final anchors = container.read(recordControllerProvider).anchorResult!;
+    expect(anchors.takeoffLine!.first.dx, closeTo(.6, .001));
+    expect(anchors.takeoffLine!.first.dy, closeTo(.4, .001));
+    expect(anchors.takeoffLine!.second.dx, closeTo(.64, .001));
+    expect(anchors.takeoffLine!.second.dy, closeTo(.5, .001));
+    expect(anchors.takeoffLine!.isManual, isTrue);
+    final snapshot = RecordingSnapshot(
+      recordedAt: DateTime(2026),
+      cameraIndex: 0,
+      cameraCount: 1,
+      fps: 60,
+      note: '',
+      isLongJump: true,
+      anchors: anchors,
     );
-    expect(
-      const TakeoffBoardCheck(
-        TakeoffBoardCheckStatus.found,
-        detection: detection,
-        source: TakeoffBoardSource.anchorPhoto,
-      ).previewBox,
-      isNull,
-    );
-    expect(
-      const TakeoffBoardCheck(
-        TakeoffBoardCheckStatus.notFound,
-        detection: detection,
-        source: TakeoffBoardSource.preview,
-      ).previewBox,
-      isNull,
-    );
-  });
-
-  test('the badge shows when the board was last checked', () {
-    expect(takeoffBoardCheckTime(DateTime(2026, 12, 14, 9, 5, 7)), '09:05:07');
-  });
-
-  testWidgets('the board box paints over a preview-sized area', (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: SizedBox(
-          width: 640,
-          height: 360,
-          child: CustomPaint(
-            painter: TakeoffBoardBoxPainter(Rect.fromLTRB(0.5, 0.5, 0.55, 0.55)),
-            size: Size.infinite,
-          ),
-        ),
-      ),
-    );
-    expect(tester.takeException(), isNull);
+    final restored = RecordingSnapshot.fromJson(snapshot.toJson());
+    expect(restored.anchors!.toJson()['takeoffLine'], anchors.takeoffLine!.toJson());
+    container.read(recordControllerProvider.notifier).invalidateCameraCalibration();
+    await tester.pump();
+    expect(find.text('起跳線已鎖定'), findsNothing);
   });
 
   // Same answer as the pipeline on real first frames: set BOARD_PARITY_DIR to a folder of
@@ -167,6 +264,24 @@ void main() {
         expect(d.found, expected['found'], reason: png.path);
         if (d.found) {
           expect([d.left, d.top, d.right, d.bottom], expected['bbox'], reason: png.path);
+        }
+        if (expected['anchors'] case final List<dynamic> anchors) {
+          final search = TakeoffBoardSearch([
+            for (final point in anchors)
+              Offset((point[0] as num).toDouble(), (point[1] as num).toDouble()),
+          ], RunningDirection.rightToLeft);
+          final candidates = detectTakeoffBoard(
+            rgba,
+            image.width,
+            image.height,
+            search: search,
+          ).candidates;
+          if (expected['pit_side_detected'] == true) {
+            expect(candidates, hasLength(1), reason: png.path);
+            expect(candidates.single.box.center.dx, closeTo(1108 / 1920, .007), reason: png.path);
+          } else {
+            expect(candidates, isEmpty, reason: png.path);
+          }
         }
       }
     },

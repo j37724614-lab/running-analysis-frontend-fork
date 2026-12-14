@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:frontend/entities/running_direction.dart';
+import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/record/upload_queue/video_file/video_file.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
@@ -55,6 +56,8 @@ class RecordingSnapshot {
         'leftToMidDistanceM': anchors!.leftToMidDistanceM,
         'midToRightDistanceM': anchors!.midToRightDistanceM,
         'runwayWidthM': anchors!.runwayWidthM,
+        if (anchors!.takeoffLine != null) 'takeoffLine': anchors!.takeoffLine!.toJson(),
+        if (anchors!.boardOffsetM != null) 'boardOffsetM': anchors!.boardOffsetM,
       },
   };
 
@@ -85,6 +88,8 @@ class RecordingSnapshot {
               leftToMidDistanceM: (anchors['leftToMidDistanceM'] as num).toDouble(),
               midToRightDistanceM: (anchors['midToRightDistanceM'] as num).toDouble(),
               runwayWidthM: (anchors['runwayWidthM'] as num).toDouble(),
+              takeoffLine: TakeoffBoardLine.fromJson(anchors['takeoffLine']),
+              boardOffsetM: (anchors['boardOffsetM'] as num?)?.toDouble(),
             ),
     );
   }

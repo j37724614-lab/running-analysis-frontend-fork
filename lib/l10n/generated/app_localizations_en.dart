@@ -289,6 +289,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runwayWidth => 'Runway Width (m)';
 
   @override
+  String get boardOffsetDistance => 'Take-off line to pit (m)';
+
+  @override
+  String get boardOffsetHint =>
+      'Optional: the board\'s pit-side edge to the pit\'s near end; blank = 2.0 m';
+
+  @override
+  String get boardOffsetInvalidPrompt => 'Enter a value between 0.5 and 10, or leave it blank';
+
+  @override
   String get distanceInvalidPrompt => 'Please enter a valid number greater than 0';
 
   @override
@@ -1411,4 +1421,924 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get analysisFailedNoReason =>
       'No reason was recorded when this take failed. Analyse it again; if it fails again, the reason is shown.';
+
+  @override
+  String get reviewWarningNoPitCalibration => 'Set the sandpit calibration to measure distance.';
+
+  @override
+  String get reviewWarningLandingBeforePitEdge =>
+      'The projected landing point is before the pit edge. Check calibration. Distance into the pit was set to 0.';
+
+  @override
+  String get reviewWarningInvalidTimestamps =>
+      'The video timestamps could not be used for analysis.';
+
+  @override
+  String get reviewWarningLandingOutsideCalibration =>
+      'The landing is outside the calibrated area, so the distance may be inaccurate.';
+
+  @override
+  String get reviewWarningCalibrationInconsistent =>
+      'The pit anchors do not agree. Check that the middle anchors match the measured positions.';
+
+  @override
+  String get reviewWarningTakeoffToeOffBoard =>
+      'The projected take-off point is away from the board, which should be about 2 m before the pit. Check the pit anchors and dimensions.';
+
+  @override
+  String get reviewWarningNoTakeoffToe =>
+      'The toe was not visible at toe-off, so the take-off point could not be measured.';
+
+  @override
+  String get reviewWarningNoLandingHeel =>
+      'The heel was not visible at sand contact, so the distance could not be measured.';
+
+  @override
+  String get reviewWarningNoSandLanding => 'The first sand-contact frame could not be found.';
+
+  @override
+  String get reviewWarningTakeoffNearLine =>
+      'The toe is within 3 cm of the take-off line. Review the video because keypoint error could affect the call.';
+
+  @override
+  String get reviewWarningBoardOffsetMismatch =>
+      'The detected board does not match the calibrated position 2 m before the pit. Check the pit dimensions and anchors.';
+
+  @override
+  String get reviewWarningSandMarkFarBehindHeel =>
+      'The segmented sand mark was too far behind the heel. The heel was used to measure distance.';
+
+  @override
+  String get reviewWarningSegmentationUnavailable =>
+      'The server has no person segmentation model. The landing point was estimated from the heel.';
+
+  @override
+  String get reviewWarningSandTraceUnconfirmed =>
+      'The sand mark could not be confirmed. The heel at first sand contact was used to estimate distance.';
+
+  @override
+  String get reviewWarningSandTraceOccluded =>
+      'The sand mark was hidden. The landing point was estimated from body contact across consecutive frames.';
+
+  @override
+  String get reviewWarningBoardPartlyCovered =>
+      'A take-off aid covers the board. The line was estimated from the visible white strip. If the athlete steps on the raised aid, the clearance may be off by about 10–20 cm.';
+
+  @override
+  String get reviewWarningTooFewPoseFrames =>
+      'There are too few pose frames to analyze the attempt.';
+
+  @override
+  String get reviewWarningRunDirectionMismatch =>
+      'A camera recorded the run in the opposite direction from the setting. Analysis followed the actual direction. Check the running direction setting and camera placement.';
+
+  @override
+  String get reviewWarningApproachBoardStepNotSeenByRunwayCamera =>
+      'The approach camera missed the take-off step. It needs to show the board and about 2 m of the approach to measure the last three steps and approach speed.';
+
+  @override
+  String get reviewWarningApproachRunwayPartial =>
+      'The approach calibration misses some of the final contacts. Only measurable steps are shown. Extend the calibration at least 8 m back from the take-off line.';
+
+  @override
+  String get reviewWarningApproachRunwayNoHomography =>
+      'Step length is unavailable because the approach camera was not calibrated.';
+
+  @override
+  String get reviewWarningApproachRunwayNoPose => 'The approach camera did not track the athlete.';
+
+  @override
+  String get reviewWarningApproachFromBoardStepNotLine =>
+      'The take-off line was not detected. The toe at board contact is used as the zero point for the last steps.';
+
+  @override
+  String get reviewTrackingUnavailable =>
+      'This attempt could not be analyzed because tracking stopped or data was missing.';
+
+  @override
+  String get reviewFoulOverLine => 'Foul · Over the line';
+
+  @override
+  String get reviewPossibleFoul => 'Possible foul';
+
+  @override
+  String get reviewLineNotJudged => 'Jump completed · Line not judged';
+
+  @override
+  String get reviewValidJump => 'Valid jump';
+
+  @override
+  String get reviewNoTakeoff => 'No take-off';
+
+  @override
+  String get reviewCannotAnalyze => 'Analysis unavailable';
+
+  @override
+  String get reviewLongJumpAnalysis => 'Long Jump Analysis';
+
+  @override
+  String get reviewGoodData => 'Good data quality';
+
+  @override
+  String get reviewBoardNotFound => 'Take-off board not detected. Line judgment unavailable.';
+
+  @override
+  String get reviewPersonSegmentation => 'Estimated from person segmentation';
+
+  @override
+  String get reviewKeypointEstimate => 'Estimated from keypoints';
+
+  @override
+  String get reviewTakeoffEvidence => 'Take-off check (judgment evidence)';
+
+  @override
+  String get reviewFoulPartialCaption =>
+      'Yellow box: visible board. Red line: estimated take-off line. Circle: take-off toe. Measured using pit calibration.';
+
+  @override
+  String get reviewFoulCaption =>
+      'Red line: pit-side board edge. Circle: take-off toe. Scaled using the 20 cm board width.';
+
+  @override
+  String get reviewOfficialResult => 'Official distance';
+
+  @override
+  String get reviewOverLine => 'Over the line';
+
+  @override
+  String get reviewToeCrossedLine => 'Toe crossed the take-off line';
+
+  @override
+  String get reviewFlightTime => 'Flight time';
+
+  @override
+  String get reviewToeOffToSand => 'Toe-off → Sand contact';
+
+  @override
+  String get reviewBoardContactTime => 'Board contact time';
+
+  @override
+  String get reviewTouchdownToToeOff => 'Touchdown → Toe-off';
+
+  @override
+  String get reviewApproachSpeed => 'Approach speed';
+
+  @override
+  String get reviewOverLineShort => 'Over the line';
+
+  @override
+  String get reviewSuspectedFoul => 'Possible foul';
+
+  @override
+  String get reviewBoardLoss => 'Board loss';
+
+  @override
+  String get reviewPointToLine => 'Take-off point to the line';
+
+  @override
+  String get reviewTakeoffImage => 'Take-off check image';
+
+  @override
+  String get reviewPartialCaption =>
+      'Yellow box: visible board. Line: estimated take-off line. Circle: take-off toe (pit calibration).';
+
+  @override
+  String get reviewBoardCaption => 'Line: take-off line. Circle: take-off toe (20 cm board width).';
+
+  @override
+  String get reviewLandingImage => 'Landing check image';
+
+  @override
+  String get reviewLandingCaption =>
+      'Yellow lines every 1 m. Red circle: landing mark used for measurement.';
+
+  @override
+  String get reviewActualFromToe => 'Actual distance (from take-off toe)';
+
+  @override
+  String get reviewOfficialFromLine => 'Official measurement (from take-off line)';
+
+  @override
+  String get reviewToeReference => 'Toe position reference';
+
+  @override
+  String get reviewPitScaleNoBoard => 'Pit calibration (no board visible in the video)';
+
+  @override
+  String get reviewBoardScale => '20 cm board width, 2 m before the pit';
+
+  @override
+  String get reviewDistanceIntoPit => 'Distance into the pit';
+
+  @override
+  String get reviewBoardToPit => 'Board to pit';
+
+  @override
+  String get reviewToeDistanceBoard => 'Toe clearance (board width)';
+
+  @override
+  String get reviewToeDistancePit => 'Toe clearance (pit calibration)';
+
+  @override
+  String get reviewLineReference => 'Take-off line reference';
+
+  @override
+  String get reviewVisibleBoardStrip => 'White board strip beside the take-off aid';
+
+  @override
+  String get reviewDetectedBoardToPit => 'Detected board to pit';
+
+  @override
+  String get reviewLandingReference => 'Landing mark reference';
+
+  @override
+  String get reviewContactFoot => 'Foot';
+
+  @override
+  String get reviewContactButtocks => 'Buttocks';
+
+  @override
+  String get reviewContactHand => 'Hand';
+
+  @override
+  String get reviewContactKnee => 'Knee';
+
+  @override
+  String get reviewContactElbow => 'Elbow';
+
+  @override
+  String get reviewContactShoulder => 'Shoulder';
+
+  @override
+  String get reviewContactUnknown => 'Unconfirmed';
+
+  @override
+  String get reviewLandingBodyPart => 'Landing contact area';
+
+  @override
+  String get reviewDistanceFromLine => 'Jump distance (from take-off line)';
+
+  @override
+  String get reviewFoulBoard => 'Foul · Over the line';
+
+  @override
+  String get reviewFootCrossedLine => 'Take-off foot crossed the line';
+
+  @override
+  String get reviewFoulNoResult => 'In competition, a foul attempt does not count.';
+
+  @override
+  String get reviewNearLineCaution =>
+      'The margin is within keypoint error (< 3 cm). Review the video.';
+
+  @override
+  String get reviewImageFailed => 'Could not load the check image.';
+
+  @override
+  String get reviewAttemptResult => 'Attempt result';
+
+  @override
+  String get reviewLongestAirborne => 'Longest time airborne';
+
+  @override
+  String get reviewFinalStepClearance => 'Last step to the line';
+
+  @override
+  String get reviewFinalContactBeforeLine => 'Last contact before the line';
+
+  @override
+  String get reviewPastLine => 'Past the line';
+
+  @override
+  String get reviewStepUnit => 'steps';
+
+  @override
+  String get reviewContinuedIntoPit => 'Continued running into the pit';
+
+  @override
+  String get reviewApproachBeforeLine => 'Last steps before the line';
+
+  @override
+  String get reviewNoPitOrBoard =>
+      'The take-off line could not be located without pit calibration or a visible board.';
+
+  @override
+  String get reviewLineCrossingImage => 'Line-crossing check image';
+
+  @override
+  String get reviewLineCrossingCaption =>
+      'Red line: take-off line. Green circle: contact before the line. Red circle: contact after it.';
+
+  @override
+  String get reviewCrossedLine => 'Passed the take-off line';
+
+  @override
+  String get reviewLastStepBeforeLine => 'Last step before the line';
+
+  @override
+  String get reviewLastStride => 'Last step';
+
+  @override
+  String get reviewLastStrides => 'Final step lengths';
+
+  @override
+  String get reviewTypicalRhythm => 'Typical rhythm: longer penultimate step, shorter final step';
+
+  @override
+  String get reviewFinalStepNotShorter => 'The final step did not shorten';
+
+  @override
+  String get reviewTakeoffPhases => 'Take-off phases';
+
+  @override
+  String get reviewDetailsAndImages => 'Detailed measurements and check images';
+
+  @override
+  String get reviewRunway => 'Runway';
+
+  @override
+  String get reviewSandpit => 'Sandpit';
+
+  @override
+  String get reviewTakeoffLine => 'Take-off line';
+
+  @override
+  String get reviewTakeoff => 'Take-off';
+
+  @override
+  String get reviewLanding => 'Landing';
+
+  @override
+  String get reviewPassedWithoutJump => 'Ran past the line into the pit without jumping';
+
+  @override
+  String get reviewJumpDiagram => 'Jump diagram';
+
+  @override
+  String get reviewDiagramSubtitle => 'Video direction · Take-off line at 0 m';
+
+  @override
+  String get reviewFoulTouchdown => 'Touchdown (TD) · Foul';
+
+  @override
+  String get reviewTouchdownEvent => 'Touchdown (TD)';
+
+  @override
+  String get reviewToeOffEvent => 'Toe-off (TO)';
+
+  @override
+  String get reviewSandContact => 'Sand contact';
+
+  @override
+  String get reviewLossDiagramScale => 'The board-loss segment is enlarged for clarity.';
+
+  @override
+  String get reviewOfficialFromLineFull => 'Official distance (from take-off line)';
+
+  @override
+  String get reviewLossDifference => 'Board loss (actual − official)';
+
+  @override
+  String get reviewToe => 'Toe';
+
+  @override
+  String get reviewCannotMeasure => 'Unavailable';
+
+  @override
+  String get reviewLastThreeAverage => 'Average of the last 3 steps';
+
+  @override
+  String reviewLastStepsAverage(int steps) {
+    String _temp0 = intl.Intl.pluralLogic(
+      steps,
+      locale: localeName,
+      other: 'Average of the last $steps steps',
+      one: 'Last step average',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items to review',
+      one: '1 item to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewToePastDistance(String distance) {
+    return 'Toe $distance past the line';
+  }
+
+  @override
+  String reviewAccurateTakeoff(String distance) {
+    return 'Precise take-off, just $distance behind the line';
+  }
+
+  @override
+  String reviewTakeoffBehind(String distance) {
+    return 'Take-off $distance behind the line';
+  }
+
+  @override
+  String reviewFlightSeconds(String time) {
+    return 'Flight time $time s';
+  }
+
+  @override
+  String reviewEstimatedPart(String part) {
+    return '$part (estimated)';
+  }
+
+  @override
+  String reviewPastBy(String distance) {
+    return '$distance over';
+  }
+
+  @override
+  String reviewBehindBy(String distance) {
+    return '$distance behind';
+  }
+
+  @override
+  String reviewToeCrossedBy(String distance) {
+    return 'Take-off toe $distance cm past the line';
+  }
+
+  @override
+  String reviewActualDistanceLabel(String distance) {
+    return 'Actual distance (from toe) $distance m';
+  }
+
+  @override
+  String reviewNoTakeoffLastStep(String distance) {
+    return 'Last step $distance before the line, then crossed without taking off.';
+  }
+
+  @override
+  String reviewNoTakeoffAirborne(String time) {
+    return 'Passed the board without taking off (longest airborne time: $time s).';
+  }
+
+  @override
+  String reviewAirborneRequired(String time) {
+    return 'Take-off requires ≥ $time s';
+  }
+
+  @override
+  String reviewTimeAndFrame(String time, int frame) {
+    return '$time s (frame $frame)';
+  }
+
+  @override
+  String reviewPhaseContact(String time) {
+    return 'Contact $time s';
+  }
+
+  @override
+  String reviewPhaseFlight(String time) {
+    return 'Flight $time s';
+  }
+
+  @override
+  String reviewPhaseTd(String time) {
+    return 'TD $time';
+  }
+
+  @override
+  String reviewPhaseTo(String time) {
+    return '▲ TO $time';
+  }
+
+  @override
+  String reviewPhaseLanding(String time) {
+    return 'Sand contact $time';
+  }
+
+  @override
+  String reviewLineToLandingFoul(String distance) {
+    return 'Line → landing  $distance m (foul)';
+  }
+
+  @override
+  String reviewLineToLanding(String distance) {
+    return 'Line → landing  $distance m';
+  }
+
+  @override
+  String reviewDiagramOverLine(String distance) {
+    return '$distance cm over';
+  }
+
+  @override
+  String reviewBoardLossStatement(String distance) {
+    return 'Official distance starts at the take-off line. The toe was $distance cm behind it at take-off, so that gap does not count.';
+  }
+
+  @override
+  String reviewBoardLossExample(String distance, String loss) {
+    return 'With the same jump starting at the line, the distance would be about $distance m ($loss cm farther).';
+  }
+
+  @override
+  String reviewLossDistance(String distance) {
+    return 'Loss $distance cm';
+  }
+
+  @override
+  String reviewLossActual(String distance) {
+    return 'Actual distance $distance m';
+  }
+
+  @override
+  String reviewLossOfficial(String distance) {
+    return 'Official distance $distance m';
+  }
+
+  @override
+  String reviewNthLastStep(String number) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      '2': '2nd-last step',
+      '3': '3rd-last step',
+      'other': '${number}th-last step',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewBoardEvidenceCaption =>
+      'Line: pit-side board edge. Circle: take-off toe (20 cm board width).';
+
+  @override
+  String get navTrialReview => 'Trial Review';
+
+  @override
+  String get reviewReload => 'Reload trial data';
+
+  @override
+  String get reviewSelectTrialPrompt => 'Select an athlete and a trial.';
+
+  @override
+  String get reviewTrial => 'Trial';
+
+  @override
+  String get reviewJumpDistance => 'Jump distance';
+
+  @override
+  String get reviewAvgStepLength => 'Average step length';
+
+  @override
+  String get reviewAvgCadence => 'Average cadence';
+
+  @override
+  String get reviewCamerasLabel => 'Cameras';
+
+  @override
+  String get reviewFoul => 'Foul';
+
+  @override
+  String reviewFoulSummary(String distance) {
+    return 'Foul ($distance cm over)';
+  }
+
+  @override
+  String reviewCameraUnits(int count) {
+    return '$count';
+  }
+
+  @override
+  String reviewHistoryCameraCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cameras',
+      one: '1 camera',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewPitCameraOnly => 'Show pit camera only';
+
+  @override
+  String get reviewShowApproachCamera => 'Show approach camera';
+
+  @override
+  String get reviewSequentialHandoff => 'Sequential playback (switch at toe-off)';
+
+  @override
+  String get reviewLoopInOrder => 'Play in sequence';
+
+  @override
+  String get reviewPauseAll => 'Pause all';
+
+  @override
+  String get reviewOpenTopdown => 'View top-down replay';
+
+  @override
+  String get reviewTopdownReplay => 'Top-down replay';
+
+  @override
+  String get reviewTopdownFailed => 'Could not load the top-down video.';
+
+  @override
+  String get reviewRetry => 'Retry';
+
+  @override
+  String get reviewReplay => 'Replay';
+
+  @override
+  String get reviewAutoReplay => 'Replaying automatically in 1.5 seconds';
+
+  @override
+  String get reviewPause => 'Pause';
+
+  @override
+  String get reviewPlay => 'Play';
+
+  @override
+  String get reviewReplayFromStart => 'Play from start';
+
+  @override
+  String get reviewCompareOtherTrials => 'Compare other trials';
+
+  @override
+  String get reviewNoOtherTrials => 'No other trials to compare';
+
+  @override
+  String get reviewRetryingData => 'Trial data could not be loaded. Retrying automatically.';
+
+  @override
+  String get reviewRetryNow => 'Retry now';
+
+  @override
+  String get reviewCurrentTrial => 'Current trial';
+
+  @override
+  String get reviewStepLengthCadence => 'Step length and cadence';
+
+  @override
+  String get reviewNoStepData => 'No step-length or cadence data';
+
+  @override
+  String get reviewStepLengthCadenceTitle =>
+      'Step length and cadence (steps progress toward the board)';
+
+  @override
+  String get reviewStepLengthAxis => 'Step length (m)';
+
+  @override
+  String get reviewCadenceAxis => 'Cadence (spm)';
+
+  @override
+  String get reviewStepLength => 'Step length';
+
+  @override
+  String get reviewCadence => 'Cadence';
+
+  @override
+  String get reviewCompareStepLength => 'Step length comparison';
+
+  @override
+  String get reviewNoComparableSteps => 'No valid step lengths to compare';
+
+  @override
+  String get reviewCompareStepLengthTitle =>
+      'Step length comparison (steps progress toward the board)';
+
+  @override
+  String get reviewSelectCharts => 'Choose charts to show';
+
+  @override
+  String get reviewStepLengthCadenceMenu => '① Step length and cadence';
+
+  @override
+  String get reviewStepPathMenu => '② Synchronized footpath';
+
+  @override
+  String get reviewKneeMenu => '③ Final three steps: knee angles';
+
+  @override
+  String get reviewCompareStepsMenu => '④ Step length comparison';
+
+  @override
+  String get reviewFootpath => 'Synchronized top-down footpath (fixed scale in meters)';
+
+  @override
+  String get reviewNoFootpath => 'No data to display (requires six-point calibration)';
+
+  @override
+  String get reviewWaitingForVideo => 'Waiting for video sync';
+
+  @override
+  String get reviewLeftFoot => 'Left foot';
+
+  @override
+  String get reviewRightFoot => 'Right foot';
+
+  @override
+  String reviewRunwayWidth(String width) {
+    return 'Width $width m';
+  }
+
+  @override
+  String get reviewNormalSpeedShort => 'Normal';
+
+  @override
+  String get reviewReplayShort => 'Replay';
+
+  @override
+  String get reviewPreviousFrameShortcut => 'Previous frame (,)';
+
+  @override
+  String get reviewNextFrameShortcut => 'Next frame (.)';
+
+  @override
+  String get reviewShortcutsTooltip => 'Keyboard shortcuts (?)';
+
+  @override
+  String get reviewPlaybackSpeed => 'Playback speed';
+
+  @override
+  String reviewResetCameraZoom(String number) {
+    return 'Reset Cam $number zoom';
+  }
+
+  @override
+  String get reviewShortcutPlaySection => 'Playback';
+
+  @override
+  String get reviewSpaceKey => 'Space';
+
+  @override
+  String get reviewPlayPauseReplay => 'Play or pause (replay when finished)';
+
+  @override
+  String get reviewFrameSeekSection => 'Frame stepping and seeking';
+
+  @override
+  String get reviewPreviousNextFrame => 'Previous or next frame';
+
+  @override
+  String get reviewSeekHalfSecond => 'Seek backward or forward 0.5 seconds';
+
+  @override
+  String get reviewSeekPercent => 'Jump to 0%–90% of the clip';
+
+  @override
+  String get reviewSeekBounds => 'Jump to the start or end';
+
+  @override
+  String get reviewSpeedSection => 'Speed';
+
+  @override
+  String get reviewAdjustSpeed => 'Increase or decrease speed';
+
+  @override
+  String get reviewOtherShortcuts => 'Other';
+
+  @override
+  String get reviewShowShortcuts => 'Show this shortcut list';
+
+  @override
+  String get reviewVideoShortcuts => 'Video keyboard shortcuts';
+
+  @override
+  String get reviewFocusShortcutTip =>
+      'Click the video, a button, or a chart before pressing a shortcut. Switch to English input if an input method intercepts letter keys.';
+
+  @override
+  String get reviewNormalSpeed => 'Normal speed';
+
+  @override
+  String get reviewNextFrameHint => 'Next frame ▶';
+
+  @override
+  String get reviewPreviousFrameHint => '◀ Previous frame';
+
+  @override
+  String get reviewSeekForwardHint => 'Forward 0.5 s ▶▶';
+
+  @override
+  String get reviewSeekBackwardHint => '◀◀ Back 0.5 s';
+
+  @override
+  String get reviewPlayHint => '▶ Play';
+
+  @override
+  String get reviewPauseHint => '❚❚ Pause';
+
+  @override
+  String get reviewStartHint => 'Start';
+
+  @override
+  String get reviewEndHint => 'End';
+
+  @override
+  String get reviewTakeoffStep => 'Take-off step';
+
+  @override
+  String get reviewLeftAbbr => 'L';
+
+  @override
+  String get reviewRightAbbr => 'R';
+
+  @override
+  String get reviewLeftKnee => 'Left knee';
+
+  @override
+  String get reviewRightKnee => 'Right knee';
+
+  @override
+  String get reviewFeetSwapped => 'Left and right legs were swapped during the stance phase.';
+
+  @override
+  String get reviewContactUnverified => 'The contact point could not be verified.';
+
+  @override
+  String reviewPossibleSwap(String foot, String angle) {
+    return 'At touchdown, $foot was bent $angle° more than the other knee. The legs may be swapped.';
+  }
+
+  @override
+  String get reviewTouchdownFlexion => 'Touchdown flexion';
+
+  @override
+  String get reviewTouchdownKnee => 'Touchdown angle';
+
+  @override
+  String get reviewMaxFlexion => 'Max flexion';
+
+  @override
+  String get reviewMinKnee => 'Min knee angle';
+
+  @override
+  String get reviewKneeFlexion => 'Flexion range';
+
+  @override
+  String get reviewFlexionScale => 'Flexion (0° = straight)';
+
+  @override
+  String get reviewKneeScale => 'Knee angle (180° = straight)';
+
+  @override
+  String get reviewKneeStanceTitle => '③ Final three steps: knee angles (3D, stance leg)';
+
+  @override
+  String get reviewKneeCompareTitle => '③ Final three steps: knee angle comparison';
+
+  @override
+  String get reviewKneeTimeline => 'Final three steps: knee-angle timeline (tap to seek)';
+
+  @override
+  String get reviewKneeCurve => 'Final three steps: knee-angle curves (tap to seek)';
+
+  @override
+  String get reviewNoKneeAngles => 'No knee-angle data';
+
+  @override
+  String get reviewToeOff => 'Toe-off';
+
+  @override
+  String get reviewKneeLegend =>
+      'Shading: stance phase and leg. Circle: minimum angle. Black line: video position.';
+
+  @override
+  String get reviewShowAllKneeSteps => 'Show all three steps';
+
+  @override
+  String reviewOtherKnee(String angle) {
+    return 'Other knee at touchdown: $angle';
+  }
+
+  @override
+  String reviewKneeFlexionValue(String angle) {
+    return 'Flexion range $angle';
+  }
+
+  @override
+  String reviewKneeReadFailed(String error) {
+    return 'Could not load knee angles: $error';
+  }
+
+  @override
+  String get reviewKneeFormatFlexion => 'Values show touchdown and maximum flexion during stance.';
+
+  @override
+  String get reviewKneeFormatAngle => 'Values show touchdown and minimum angle during stance.';
+
+  @override
+  String get reviewKneeSeekAndZoom =>
+      'Tap a step in the current trial to zoom the curve and seek to touchdown.';
+
+  @override
+  String get reviewKneeSeek => 'Tap a step in the current trial to seek to touchdown.';
+
+  @override
+  String get reviewKneeStanceNote =>
+      '⚠ Possible left/right swap. Stance runs to toe-off for the take-off step and covers the first 50% of each other step.';
 }

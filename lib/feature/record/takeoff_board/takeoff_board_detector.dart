@@ -1,4 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:frontend/entities/takeoff_board_line.dart';
+import 'package:frontend/feature/record/takeoff_board/takeoff_board_search.dart';
 
 /// On-phone port of the pipeline's white take-off board detector
 /// (runner-analysis-pipeline `core/longjump/detection.py`: `white_mask`, `red_runway_mask`,
@@ -37,6 +41,7 @@ class TakeoffBoardDetection {
     this.bottom,
     this.areaPx,
     this.ringRed,
+    this.candidates = const [],
   });
 
   final bool found;
@@ -52,6 +57,15 @@ class TakeoffBoardDetection {
 
   /// Red share of the ring around the best white blob (also set when it was too low).
   final double? ringRed;
+  final List<TakeoffBoardCandidate> candidates;
+}
+
+class TakeoffBoardCandidate {
+  const TakeoffBoardCandidate(this.box, this.line, this.ringRed);
+
+  final Rect box;
+  final TakeoffBoardLine line;
+  final double ringRed;
 }
 
 /// Detects the board in an RGBA frame ([rgba] holds width * height * 4 bytes).
@@ -60,6 +74,7 @@ TakeoffBoardDetection detectTakeoffBoard(
   int width,
   int height, {
   BoardRule rule = const BoardRule(),
+  TakeoffBoardSearch? search,
 }) {
   final n = width * height;
   final white = Uint8List(n);
@@ -75,9 +90,17 @@ TakeoffBoardDetection detectTakeoffBoard(
   final components = _label8(opened, width, height, labels);
 
   _Candidate? best;
+  final candidates = <TakeoffBoardCandidate>[];
   for (final c in components) {
     if (c.area < rule.minArea || c.area > rule.maxArea) continue;
+    final box = Rect.fromLTRB(c.x0 / width, c.y0 / height, (c.x1 + 1) / width, (c.y1 + 1) / height);
+    final pitOnLeft = search?.pitIsOnLeft(box);
+    if (search != null && pitOnLeft == null) continue;
     final ringRed = _ringRed(labels, red, width, height, c, rule.ringPx);
+    if (pitOnLeft != null && ringRed >= rule.minRingRed && c.y0 != c.y1) {
+      final line = _fitPitEdge(c, labels, width, height, pitOnLeft);
+      candidates.add(TakeoffBoardCandidate(box, line, ringRed));
+    }
     final candidate = _Candidate(c, ringRed);
     if (best == null || candidate.beats(best)) best = candidate;
   }
@@ -95,7 +118,39 @@ TakeoffBoardDetection detectTakeoffBoard(
     bottom: c.y1,
     areaPx: c.area,
     ringRed: best.ringRed,
+    candidates: List.unmodifiable(candidates..sort((a, b) => b.ringRed.compareTo(a.ringRed))),
   );
+}
+
+/// Fits the longitudinal edge from the real component pixels, including on oblique views.
+TakeoffBoardLine _fitPitEdge(_Component c, Int32List labels, int w, int h, bool pitOnLeft) {
+  final midY = (c.y0 + c.y1) / 2;
+  var n = 0;
+  var totalX = 0.0;
+  var totalY = 0.0;
+  var totalXY = 0.0;
+  var totalYY = 0.0;
+  for (var y = c.y0; y <= c.y1; y++) {
+    final start = pitOnLeft ? c.x0 : c.x1;
+    final step = pitOnLeft ? 1 : -1;
+    for (var x = start; x >= c.x0 && x <= c.x1; x += step) {
+      if (labels[y * w + x] != c.label) continue;
+      final dy = y - midY;
+      n++;
+      totalX += x;
+      totalY += dy;
+      totalXY += x * dy;
+      totalYY += dy * dy;
+      break;
+    }
+  }
+  final slope = (n * totalXY - totalX * totalY) / (n * totalYY - totalY * totalY);
+  Offset point(int y) {
+    final x = totalX / n + slope * (y - midY - totalY / n);
+    return Offset(x.clamp(c.x0, c.x1) / w, y / h);
+  }
+
+  return TakeoffBoardLine(point(c.y0), point(c.y1), isManual: false);
 }
 
 /// OpenCV's 8-bit BGR2HSV for one pixel, packed as h << 16 | s << 8 | v (h in 0..179).

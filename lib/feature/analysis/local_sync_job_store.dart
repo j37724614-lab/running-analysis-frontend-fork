@@ -41,6 +41,8 @@ class PendingLocalSyncJob {
                 'leftToMidDistanceM': video.anchors!.leftToMidDistanceM,
                 'midToRightDistanceM': video.anchors!.midToRightDistanceM,
                 'runwayWidthM': video.anchors!.runwayWidthM,
+                if (video.anchors!.boardOffsetM != null)
+                  'boardOffsetM': video.anchors!.boardOffsetM,
               },
           },
       ],
@@ -93,6 +95,7 @@ AnalysisVideoInput _videoFromJson(Map<String, dynamic> json) {
             leftToMidDistanceM: (anchorJson['leftToMidDistanceM'] as num).toDouble(),
             midToRightDistanceM: (anchorJson['midToRightDistanceM'] as num).toDouble(),
             runwayWidthM: (anchorJson['runwayWidthM'] as num).toDouble(),
+            boardOffsetM: (anchorJson['boardOffsetM'] as num?)?.toDouble(),
           ),
   );
 }

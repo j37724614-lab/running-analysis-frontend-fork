@@ -103,6 +103,9 @@
   "distanceLeftToCenter": "左線 (1-4) 至中線 (5-6) 縱向距離 (m)",
   "distanceCenterToRight": "中線 (5-6) 至右線 (2-3) 縱向距離 (m)",
   "runwayWidth": "跑道寬度 (m)",
+  "boardOffsetDistance": "起跳線到沙坑距離 (m)",
+  "boardOffsetHint": "選填：白色踏板靠沙坑的邊到沙坑前緣，留空用 2.0 m",
+  "boardOffsetInvalidPrompt": "請輸入 0.5～10 之間的數值，或留空",
   "distanceInvalidPrompt": "請輸入大於 0 的有效數值",
   "applyAndSave": "確認並套用",
   "dragToAdjust": "拖曳以調整位置",
@@ -530,5 +533,542 @@
   "reanalyzeSessionStarted": "已重新排入分析",
   "reanalyzeSessionFailed": "無法重新分析：{reason}",
   "@reanalyzeSessionFailed": {"placeholders": {"reason": {"type": "String"}}},
-  "analysisFailedNoReason": "這一趟失敗時，伺服器還沒有記錄失敗原因。可以按「重新分析」再試一次；如果又失敗，就會顯示原因。"
+  "analysisFailedNoReason": "這一趟失敗時，伺服器還沒有記錄失敗原因。可以按「重新分析」再試一次；如果又失敗，就會顯示原因。",
+  "reviewWarningNoPitCalibration": "這次沒有沙坑標定，無法換算距離。",
+  "reviewWarningLandingBeforePitEdge": "落點換算後在沙坑邊之前（應在沙坑內），沙坑標定可能有誤，進沙坑距離以 0 計。",
+  "reviewWarningInvalidTimestamps": "影片時間資訊異常，無法分析。",
+  "reviewWarningLandingOutsideCalibration": "落點在沙坑標定範圍外，距離可能不準。",
+  "reviewWarningCalibrationInconsistent": "沙坑標定點彼此不一致，請確認中間兩點有拉到量好的位置。",
+  "reviewWarningTakeoffToeOffBoard": "標定自我檢查沒通過：起跳點換算後不在踏板上（應在沙坑外約 2 m），沙坑點或尺寸可能標錯。",
+  "reviewWarningNoTakeoffToe": "離板時腳尖看不清楚，算不出起跳點。",
+  "reviewWarningNoLandingHeel": "落沙時腳跟看不清楚，無法換算距離。",
+  "reviewWarningNoSandLanding": "沒有找到落沙的那一幀。",
+  "reviewWarningTakeoffNearLine": "起跳腳尖距離起跳線不到 3 cm，在骨架點的誤差範圍內，建議看影片確認。",
+  "reviewWarningBoardOffsetMismatch": "影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。",
+  "reviewWarningSandMarkFarBehindHeel": "人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。",
+  "reviewWarningSegmentationUnavailable": "伺服器沒有人物分割模型，落點只用腳跟計算。",
+  "reviewWarningSandTraceUnconfirmed": "沙痕證據不足，距離暫用首次落沙的腳跟估計。",
+  "reviewWarningSandTraceOccluded": "沙痕被遮擋，落點依連續影格的身體接觸位置推估。",
+  "reviewWarningBoardPartlyCovered": "白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。",
+  "reviewWarningTooFewPoseFrames": "骨架幀數太少，無法分析。",
+  "reviewWarningRunDirectionMismatch": "有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。",
+  "reviewWarningApproachBoardStepNotSeenByRunwayCamera": "助跑機沒有拍到踩板那一步，最後三步的步幅與助跑速度無法量測（沙坑機沒有助跑道的標定，不用它推算）。請讓助跑機拍到起跳板和板後約 2 公尺。",
+  "reviewWarningApproachRunwayPartial": "助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。",
+  "reviewWarningApproachRunwayNoHomography": "助跑機沒有標定（錨點），最後三步無法量測。",
+  "reviewWarningApproachRunwayNoPose": "助跑機沒有追蹤到選手，最後三步無法量測。",
+  "reviewWarningApproachFromBoardStepNotLine": "沒有偵測到起跳線，最後幾步的位置以踩板的腳尖為 0 點。",
+  "reviewTrackingUnavailable": "這次試跳無法分析（追蹤中斷或資料不足）",
+  "reviewFoulOverLine": "犯規 · 越線",
+  "reviewPossibleFoul": "疑似超線",
+  "reviewLineNotJudged": "完成試跳 · 未判踩線",
+  "reviewValidJump": "有效試跳",
+  "reviewNoTakeoff": "未起跳",
+  "reviewCannotAnalyze": "無法分析",
+  "reviewLongJumpAnalysis": "跳遠分析",
+  "reviewGoodData": "資料品質良好",
+  "reviewBoardNotFound": "影片中找不到白色踏板，未判定是否踩線",
+  "reviewPersonSegmentation": "人物分割估計",
+  "reviewKeypointEstimate": "關鍵點估計",
+  "reviewTakeoffEvidence": "起跳檢查（判定依據）",
+  "reviewFoulPartialCaption": "黃框＝輔助板旁露出的白色踏板；紅線＝由它推出的起跳線；圓圈＝起跳腳尖；以沙坑標定換算",
+  "reviewFoulCaption": "紅線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖；以國際標準踏板寬 20 cm 換算",
+  "reviewOfficialResult": "正式成績",
+  "reviewOverLine": "越線",
+  "reviewToeCrossedLine": "腳尖超過起跳線",
+  "reviewFlightTime": "騰空時間",
+  "reviewToeOffToSand": "離板 → 落沙",
+  "reviewBoardContactTime": "觸板時間",
+  "reviewTouchdownToToeOff": "踩板 → 離板",
+  "reviewApproachSpeed": "助跑速度",
+  "reviewOverLineShort": "超線",
+  "reviewSuspectedFoul": "疑似犯規",
+  "reviewBoardLoss": "踏板損失",
+  "reviewPointToLine": "起跳點到起跳線",
+  "reviewTakeoffImage": "起跳檢查圖",
+  "reviewPartialCaption": "黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）",
+  "reviewBoardCaption": "線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）",
+  "reviewLandingImage": "落點檢查圖",
+  "reviewLandingCaption": "黃線每 1 m；紅圈＝量距落點",
+  "reviewActualFromToe": "實際跳距（從起跳腳尖量）",
+  "reviewOfficialFromLine": "正式量法（從起跳線量）",
+  "reviewToeReference": "腳尖位置依據",
+  "reviewPitScaleNoBoard": "沙坑標定換算（影片中沒有踏板可對照）",
+  "reviewBoardScale": "對照踏板（板寬 20 cm）、踏板在沙坑前 2 m",
+  "reviewDistanceIntoPit": "進沙坑距離",
+  "reviewBoardToPit": "踏板到沙坑",
+  "reviewToeDistanceBoard": "腳尖到起跳線（踏板寬換算）",
+  "reviewToeDistancePit": "腳尖到起跳線（沙坑標定換算）",
+  "reviewLineReference": "起跳線依據",
+  "reviewVisibleBoardStrip": "輔助板旁露出的白色踏板",
+  "reviewDetectedBoardToPit": "偵測到的踏板離沙坑",
+  "reviewLandingReference": "落點依據",
+  "reviewContactFoot": "腳部",
+  "reviewContactButtocks": "臀部",
+  "reviewContactHand": "手部",
+  "reviewContactKnee": "膝部",
+  "reviewContactElbow": "手肘",
+  "reviewContactShoulder": "肩部",
+  "reviewContactUnknown": "部位未確認",
+  "reviewLandingBodyPart": "落點接觸部位",
+  "reviewDistanceFromLine": "跳遠距離（從起跳線量）",
+  "reviewFoulBoard": "犯規 · 踩線",
+  "reviewFootCrossedLine": "起跳腳越過起跳線",
+  "reviewFoulNoResult": "正式比賽中踩線犯規不計成績",
+  "reviewNearLineCaution": "差距在骨架點誤差範圍內（< 3 cm），建議看影片確認",
+  "reviewImageFailed": "檢查圖載入失敗",
+  "reviewAttemptResult": "試跳結果",
+  "reviewLongestAirborne": "最長離地",
+  "reviewFinalStepClearance": "最後一步離線",
+  "reviewFinalContactBeforeLine": "越線前最後著地",
+  "reviewPastLine": "越線後",
+  "reviewStepUnit": "步",
+  "reviewContinuedIntoPit": "在沙坑裡繼續跑",
+  "reviewApproachBeforeLine": "越線前最後幾步",
+  "reviewNoPitOrBoard": "沒有沙坑標定也沒找到踏板，無法判斷起跳線位置。",
+  "reviewLineCrossingImage": "過線檢查圖",
+  "reviewLineCrossingCaption": "紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地",
+  "reviewCrossedLine": "經過起跳線",
+  "reviewLastStepBeforeLine": "最後一步（線前）",
+  "reviewLastStride": "最後一步",
+  "reviewLastStrides": "最後幾步步幅",
+  "reviewTypicalRhythm": "倒數第二步長、最後一步短：典型起跳節奏",
+  "reviewFinalStepNotShorter": "最後一步沒有縮短",
+  "reviewTakeoffPhases": "起跳階段",
+  "reviewDetailsAndImages": "詳細數據與檢查圖",
+  "reviewRunway": "助跑道",
+  "reviewSandpit": "沙坑",
+  "reviewTakeoffLine": "起跳線",
+  "reviewTakeoff": "起跳",
+  "reviewLanding": "落點",
+  "reviewPassedWithoutJump": "越線後繼續跑進沙坑，沒有起跳",
+  "reviewJumpDiagram": "跳躍示意圖",
+  "reviewDiagramSubtitle": "與影片同方向 · 以起跳線為 0 m",
+  "reviewFoulTouchdown": "踩板 TD · 犯規",
+  "reviewTouchdownEvent": "踩板 TD",
+  "reviewToeOffEvent": "離板 TO",
+  "reviewSandContact": "落沙",
+  "reviewLossDiagramScale": "示意圖：損失那一段放大畫，其他照比例",
+  "reviewOfficialFromLineFull": "正式成績（從起跳線量）",
+  "reviewLossDifference": "踏板損失（實際 − 正式）",
+  "reviewToe": "腳尖",
+  "reviewCannotMeasure": "無法量測",
+  "reviewLastThreeAverage": "最後三步平均",
+  "reviewLastStepsAverage": "最後 {steps} 步平均",
+  "@reviewLastStepsAverage": {
+    "placeholders": {
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewIssues": "需確認 {count} 項",
+  "@reviewIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewToePastDistance": "腳尖超過起跳線 {distance}",
+  "@reviewToePastDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewAccurateTakeoff": "踩板精準，線後僅 {distance}",
+  "@reviewAccurateTakeoff": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTakeoffBehind": "起跳點在線後 {distance}",
+  "@reviewTakeoffBehind": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewFlightSeconds": "騰空 {time} 秒",
+  "@reviewFlightSeconds": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewEstimatedPart": "{part}（推定）",
+  "@reviewEstimatedPart": {
+    "placeholders": {
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewPastBy": "越線 {distance}",
+  "@reviewPastBy": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBehindBy": "線後 {distance}",
+  "@reviewBehindBy": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewToeCrossedBy": "起跳腳尖越過起跳線 {distance} cm",
+  "@reviewToeCrossedBy": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewActualDistanceLabel": "實際跳距（從腳尖量）{distance} m",
+  "@reviewActualDistanceLabel": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewNoTakeoffLastStep": "最後一步在起跳線前 {distance}，下一步直接越線，沒有騰空",
+  "@reviewNoTakeoffLastStep": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewNoTakeoffAirborne": "經過踏板時沒有騰空（最長離地 {time} 秒）",
+  "@reviewNoTakeoffAirborne": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewAirborneRequired": "起跳需 ≥ {time} s",
+  "@reviewAirborneRequired": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTimeAndFrame": "{time} s（第 {frame} 幀）",
+  "@reviewTimeAndFrame": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "frame": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewPhaseContact": "觸板 {time} s",
+  "@reviewPhaseContact": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewPhaseFlight": "騰空 {time} s",
+  "@reviewPhaseFlight": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewPhaseTd": "踩板 {time}",
+  "@reviewPhaseTd": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewPhaseTo": "▲ 離板 {time}",
+  "@reviewPhaseTo": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewPhaseLanding": "落沙 {time}",
+  "@reviewPhaseLanding": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLineToLandingFoul": "起跳線 → 落點  {distance} m（犯規）",
+  "@reviewLineToLandingFoul": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLineToLanding": "起跳線 → 落點  {distance} m",
+  "@reviewLineToLanding": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewDiagramOverLine": "越線 {distance} cm",
+  "@reviewDiagramOverLine": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBoardLossStatement": "正式成績從起跳線量；你的腳尖在線後 {distance} cm 起跳，這段不算進成績。",
+  "@reviewBoardLossStatement": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBoardLossExample": "同樣這一跳，如果腳尖剛好踩在起跳線上，成績約 {distance} m（多 {loss} cm）。",
+  "@reviewBoardLossExample": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "loss": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLossDistance": "損失 {distance} cm",
+  "@reviewLossDistance": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLossActual": "實際跳距 {distance} m",
+  "@reviewLossActual": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewLossOfficial": "正式成績 {distance} m",
+  "@reviewLossOfficial": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewNthLastStep": "{number, select, 2{倒數第二步} 3{倒數第三步} 4{倒數第四步} 5{倒數第五步} 6{倒數第六步} other{倒數第 {number} 步}}",
+  "@reviewNthLastStep": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewBoardEvidenceCaption": "線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）",
+  "navTrialReview": "賽事回顧",
+  "reviewReload": "重新載入賽事資料",
+  "reviewSelectTrialPrompt": "請先選擇選手與試跳紀錄",
+  "reviewTrial": "試跳",
+  "reviewJumpDistance": "跳遠成績",
+  "reviewAvgStepLength": "平均步幅",
+  "reviewAvgCadence": "平均步頻",
+  "reviewCamerasLabel": "相機",
+  "reviewFoul": "犯規",
+  "reviewFoulSummary": "犯規（越線 {distance} cm）",
+  "@reviewFoulSummary": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewCameraUnits": "{count} 台",
+  "@reviewCameraUnits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewHistoryCameraCount": "{count} 相機",
+  "@reviewHistoryCameraCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewPitCameraOnly": "只看沙坑機畫面",
+  "reviewShowApproachCamera": "顯示助跑機原始畫面",
+  "reviewSequentialHandoff": "連續播放（離板切換鏡頭）",
+  "reviewLoopInOrder": "依序循環",
+  "reviewPauseAll": "全部暫停",
+  "reviewOpenTopdown": "查看動態俯視回放",
+  "reviewTopdownReplay": "動態俯視回放",
+  "reviewTopdownFailed": "俯視影片載入失敗",
+  "reviewRetry": "重試",
+  "reviewReplay": "重新播放",
+  "reviewAutoReplay": "1.5 秒後自動重播",
+  "reviewPause": "暫停",
+  "reviewPlay": "播放",
+  "reviewReplayFromStart": "從頭播放",
+  "reviewCompareOtherTrials": "比較其他試跳",
+  "reviewNoOtherTrials": "沒有其他可比較的試跳",
+  "reviewRetryingData": "暫時無法載入賽事資料，系統會自動重試",
+  "reviewRetryNow": "立即重試",
+  "reviewCurrentTrial": "目前試跳",
+  "reviewStepLengthCadence": "步幅 + 步頻",
+  "reviewNoStepData": "沒有步幅/步頻資料",
+  "reviewStepLengthCadenceTitle": "步幅 + 步頻（第幾步，越右越接近起跳板）",
+  "reviewStepLengthAxis": "步幅 (m)",
+  "reviewCadenceAxis": "步頻 (spm)",
+  "reviewStepLength": "步幅",
+  "reviewCadence": "步頻",
+  "reviewCompareStepLength": "多次試跳步幅比較",
+  "reviewNoComparableSteps": "沒有有效步幅可供比較",
+  "reviewCompareStepLengthTitle": "多次試跳步幅比較（第幾步，越右越接近起跳板）",
+  "reviewSelectCharts": "選擇要顯示的圖表",
+  "reviewStepLengthCadenceMenu": "①步幅＋步頻",
+  "reviewStepPathMenu": "②同步腳步俯視路徑",
+  "reviewKneeMenu": "③最後三步膝角",
+  "reviewCompareStepsMenu": "④多次試跳步幅比較",
+  "reviewFootpath": "同步腳步俯視路徑（固定比例，公尺）",
+  "reviewNoFootpath": "沒有可顯示的資料（需使用 6 點校正）",
+  "reviewWaitingForVideo": "等待影片同步",
+  "reviewLeftFoot": "左腳",
+  "reviewRightFoot": "右腳",
+  "reviewRunwayWidth": "寬 {width}m",
+  "@reviewRunwayWidth": {
+    "placeholders": {
+      "width": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewNormalSpeedShort": "正常",
+  "reviewReplayShort": "重播",
+  "reviewPreviousFrameShortcut": "上一幀（,）",
+  "reviewNextFrameShortcut": "下一幀（.）",
+  "reviewShortcutsTooltip": "快捷鍵（?）",
+  "reviewPlaybackSpeed": "播放速度",
+  "reviewResetCameraZoom": "還原縮放 Cam {number}",
+  "@reviewResetCameraZoom": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewShortcutPlaySection": "播放",
+  "reviewSpaceKey": "空白鍵",
+  "reviewPlayPauseReplay": "播放 / 暫停（播完時重播）",
+  "reviewFrameSeekSection": "逐幀與跳轉",
+  "reviewPreviousNextFrame": "上一幀 / 下一幀",
+  "reviewSeekHalfSecond": "倒退 / 快轉 0.5 秒",
+  "reviewSeekPercent": "跳到 0% – 90% 的位置",
+  "reviewSeekBounds": "跳到開頭 / 結尾",
+  "reviewSpeedSection": "速度",
+  "reviewAdjustSpeed": "加速 / 減速",
+  "reviewOtherShortcuts": "其他",
+  "reviewShowShortcuts": "顯示這張快捷鍵表",
+  "reviewVideoShortcuts": "影片快捷鍵",
+  "reviewFocusShortcutTip": "先點一下頁面內容（影片、按鈕、圖表都可以）再按鍵。中文輸入法開著時字母鍵會被輸入法攔走，請先切到英文輸入。",
+  "reviewNormalSpeed": "正常速度",
+  "reviewNextFrameHint": "下一幀 ▶",
+  "reviewPreviousFrameHint": "◀ 上一幀",
+  "reviewSeekForwardHint": "快轉 0.5 秒 ▶▶",
+  "reviewSeekBackwardHint": "◀◀ 倒退 0.5 秒",
+  "reviewPlayHint": "▶ 播放",
+  "reviewPauseHint": "❚❚ 暫停",
+  "reviewStartHint": "開頭",
+  "reviewEndHint": "結尾",
+  "reviewTakeoffStep": "起跳步",
+  "reviewLeftAbbr": "左",
+  "reviewRightAbbr": "右",
+  "reviewLeftKnee": "左膝",
+  "reviewRightKnee": "右膝",
+  "reviewFeetSwapped": "左右腳在支撐期內被互換過",
+  "reviewContactUnverified": "著地點驗證未通過",
+  "reviewPossibleSwap": "著地時{foot}比另一腳彎 {angle}°，可能左右腳錯置",
+  "@reviewPossibleSwap": {
+    "placeholders": {
+      "foot": {
+        "type": "String"
+      },
+      "angle": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTouchdownFlexion": "著地屈曲",
+  "reviewTouchdownKnee": "著地膝角",
+  "reviewMaxFlexion": "最大屈曲",
+  "reviewMinKnee": "最小膝角",
+  "reviewKneeFlexion": "屈曲量",
+  "reviewFlexionScale": "屈曲角（0°=伸直）",
+  "reviewKneeScale": "膝角（180°=伸直）",
+  "reviewKneeStanceTitle": "③ 最後三步膝角（3D，支撐腳）",
+  "reviewKneeCompareTitle": "③ 最後三步膝角（多次試跳）",
+  "reviewKneeTimeline": "最後三步膝角時間軸（點一下跳到該幀）",
+  "reviewKneeCurve": "最後三步膝角曲線（點曲線跳到該幀）",
+  "reviewNoKneeAngles": "沒有膝角資料",
+  "reviewToeOff": "離板",
+  "reviewKneeLegend": "色塊＝支撐期（顏色＝支撐腳） ○＝支撐期最小膝角 黑線＝影片目前位置",
+  "reviewShowAllKneeSteps": "顯示全部三步",
+  "reviewOtherKnee": "另一腳著地膝角 {angle}",
+  "@reviewOtherKnee": {
+    "placeholders": {
+      "angle": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewKneeFlexionValue": "屈曲量 {angle}",
+  "@reviewKneeFlexionValue": {
+    "placeholders": {
+      "angle": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewKneeReadFailed": "讀取失敗：{error}",
+  "@reviewKneeReadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewKneeFormatFlexion": "格式：著地 / 最大屈曲（支撐期內）。",
+  "reviewKneeFormatAngle": "格式：著地 / 最小（支撐期內）。",
+  "reviewKneeSeekAndZoom": "點目前試跳的格子＝放大下方曲線並跳到該步著地。",
+  "reviewKneeSeek": "點目前試跳的格子＝影片跳到該步著地。",
+  "reviewKneeStanceNote": "⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。"
 }

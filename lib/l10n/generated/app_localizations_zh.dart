@@ -287,6 +287,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runwayWidth => '跑道寬度 (m)';
 
   @override
+  String get boardOffsetDistance => '起跳線到沙坑距離 (m)';
+
+  @override
+  String get boardOffsetHint => '選填：白色踏板靠沙坑的邊到沙坑前緣，留空用 2.0 m';
+
+  @override
+  String get boardOffsetInvalidPrompt => '請輸入 0.5～10 之間的數值，或留空';
+
+  @override
   String get distanceInvalidPrompt => '請輸入大於 0 的有效數值';
 
   @override
@@ -1348,4 +1357,879 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get analysisFailedNoReason => '這一趟失敗時，伺服器還沒有記錄失敗原因。可以按「重新分析」再試一次；如果又失敗，就會顯示原因。';
+
+  @override
+  String get reviewWarningNoPitCalibration => '這次沒有沙坑標定，無法換算距離。';
+
+  @override
+  String get reviewWarningLandingBeforePitEdge => '落點換算後在沙坑邊之前（應在沙坑內），沙坑標定可能有誤，進沙坑距離以 0 計。';
+
+  @override
+  String get reviewWarningInvalidTimestamps => '影片時間資訊異常，無法分析。';
+
+  @override
+  String get reviewWarningLandingOutsideCalibration => '落點在沙坑標定範圍外，距離可能不準。';
+
+  @override
+  String get reviewWarningCalibrationInconsistent => '沙坑標定點彼此不一致，請確認中間兩點有拉到量好的位置。';
+
+  @override
+  String get reviewWarningTakeoffToeOffBoard => '標定自我檢查沒通過：起跳點換算後不在踏板上（應在沙坑外約 2 m），沙坑點或尺寸可能標錯。';
+
+  @override
+  String get reviewWarningNoTakeoffToe => '離板時腳尖看不清楚，算不出起跳點。';
+
+  @override
+  String get reviewWarningNoLandingHeel => '落沙時腳跟看不清楚，無法換算距離。';
+
+  @override
+  String get reviewWarningNoSandLanding => '沒有找到落沙的那一幀。';
+
+  @override
+  String get reviewWarningTakeoffNearLine => '起跳腳尖距離起跳線不到 3 cm，在骨架點的誤差範圍內，建議看影片確認。';
+
+  @override
+  String get reviewWarningBoardOffsetMismatch =>
+      '影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。';
+
+  @override
+  String get reviewWarningSandMarkFarBehindHeel => '人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。';
+
+  @override
+  String get reviewWarningSegmentationUnavailable => '伺服器沒有人物分割模型，落點只用腳跟計算。';
+
+  @override
+  String get reviewWarningSandTraceUnconfirmed => '沙痕證據不足，距離暫用首次落沙的腳跟估計。';
+
+  @override
+  String get reviewWarningSandTraceOccluded => '沙痕被遮擋，落點依連續影格的身體接觸位置推估。';
+
+  @override
+  String get reviewWarningBoardPartlyCovered =>
+      '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。';
+
+  @override
+  String get reviewWarningTooFewPoseFrames => '骨架幀數太少，無法分析。';
+
+  @override
+  String get reviewWarningRunDirectionMismatch =>
+      '有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。';
+
+  @override
+  String get reviewWarningApproachBoardStepNotSeenByRunwayCamera =>
+      '助跑機沒有拍到踩板那一步，最後三步的步幅與助跑速度無法量測（沙坑機沒有助跑道的標定，不用它推算）。請讓助跑機拍到起跳板和板後約 2 公尺。';
+
+  @override
+  String get reviewWarningApproachRunwayPartial =>
+      '助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。';
+
+  @override
+  String get reviewWarningApproachRunwayNoHomography => '助跑機沒有標定（錨點），最後三步無法量測。';
+
+  @override
+  String get reviewWarningApproachRunwayNoPose => '助跑機沒有追蹤到選手，最後三步無法量測。';
+
+  @override
+  String get reviewWarningApproachFromBoardStepNotLine => '沒有偵測到起跳線，最後幾步的位置以踩板的腳尖為 0 點。';
+
+  @override
+  String get reviewTrackingUnavailable => '這次試跳無法分析（追蹤中斷或資料不足）';
+
+  @override
+  String get reviewFoulOverLine => '犯規 · 越線';
+
+  @override
+  String get reviewPossibleFoul => '疑似超線';
+
+  @override
+  String get reviewLineNotJudged => '完成試跳 · 未判踩線';
+
+  @override
+  String get reviewValidJump => '有效試跳';
+
+  @override
+  String get reviewNoTakeoff => '未起跳';
+
+  @override
+  String get reviewCannotAnalyze => '無法分析';
+
+  @override
+  String get reviewLongJumpAnalysis => '跳遠分析';
+
+  @override
+  String get reviewGoodData => '資料品質良好';
+
+  @override
+  String get reviewBoardNotFound => '影片中找不到白色踏板，未判定是否踩線';
+
+  @override
+  String get reviewPersonSegmentation => '人物分割估計';
+
+  @override
+  String get reviewKeypointEstimate => '關鍵點估計';
+
+  @override
+  String get reviewTakeoffEvidence => '起跳檢查（判定依據）';
+
+  @override
+  String get reviewFoulPartialCaption => '黃框＝輔助板旁露出的白色踏板；紅線＝由它推出的起跳線；圓圈＝起跳腳尖；以沙坑標定換算';
+
+  @override
+  String get reviewFoulCaption => '紅線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖；以國際標準踏板寬 20 cm 換算';
+
+  @override
+  String get reviewOfficialResult => '正式成績';
+
+  @override
+  String get reviewOverLine => '越線';
+
+  @override
+  String get reviewToeCrossedLine => '腳尖超過起跳線';
+
+  @override
+  String get reviewFlightTime => '騰空時間';
+
+  @override
+  String get reviewToeOffToSand => '離板 → 落沙';
+
+  @override
+  String get reviewBoardContactTime => '觸板時間';
+
+  @override
+  String get reviewTouchdownToToeOff => '踩板 → 離板';
+
+  @override
+  String get reviewApproachSpeed => '助跑速度';
+
+  @override
+  String get reviewOverLineShort => '超線';
+
+  @override
+  String get reviewSuspectedFoul => '疑似犯規';
+
+  @override
+  String get reviewBoardLoss => '踏板損失';
+
+  @override
+  String get reviewPointToLine => '起跳點到起跳線';
+
+  @override
+  String get reviewTakeoffImage => '起跳檢查圖';
+
+  @override
+  String get reviewPartialCaption => '黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）';
+
+  @override
+  String get reviewBoardCaption => '線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）';
+
+  @override
+  String get reviewLandingImage => '落點檢查圖';
+
+  @override
+  String get reviewLandingCaption => '黃線每 1 m；紅圈＝量距落點';
+
+  @override
+  String get reviewActualFromToe => '實際跳距（從起跳腳尖量）';
+
+  @override
+  String get reviewOfficialFromLine => '正式量法（從起跳線量）';
+
+  @override
+  String get reviewToeReference => '腳尖位置依據';
+
+  @override
+  String get reviewPitScaleNoBoard => '沙坑標定換算（影片中沒有踏板可對照）';
+
+  @override
+  String get reviewBoardScale => '對照踏板（板寬 20 cm）、踏板在沙坑前 2 m';
+
+  @override
+  String get reviewDistanceIntoPit => '進沙坑距離';
+
+  @override
+  String get reviewBoardToPit => '踏板到沙坑';
+
+  @override
+  String get reviewToeDistanceBoard => '腳尖到起跳線（踏板寬換算）';
+
+  @override
+  String get reviewToeDistancePit => '腳尖到起跳線（沙坑標定換算）';
+
+  @override
+  String get reviewLineReference => '起跳線依據';
+
+  @override
+  String get reviewVisibleBoardStrip => '輔助板旁露出的白色踏板';
+
+  @override
+  String get reviewDetectedBoardToPit => '偵測到的踏板離沙坑';
+
+  @override
+  String get reviewLandingReference => '落點依據';
+
+  @override
+  String get reviewContactFoot => '腳部';
+
+  @override
+  String get reviewContactButtocks => '臀部';
+
+  @override
+  String get reviewContactHand => '手部';
+
+  @override
+  String get reviewContactKnee => '膝部';
+
+  @override
+  String get reviewContactElbow => '手肘';
+
+  @override
+  String get reviewContactShoulder => '肩部';
+
+  @override
+  String get reviewContactUnknown => '部位未確認';
+
+  @override
+  String get reviewLandingBodyPart => '落點接觸部位';
+
+  @override
+  String get reviewDistanceFromLine => '跳遠距離（從起跳線量）';
+
+  @override
+  String get reviewFoulBoard => '犯規 · 踩線';
+
+  @override
+  String get reviewFootCrossedLine => '起跳腳越過起跳線';
+
+  @override
+  String get reviewFoulNoResult => '正式比賽中踩線犯規不計成績';
+
+  @override
+  String get reviewNearLineCaution => '差距在骨架點誤差範圍內（< 3 cm），建議看影片確認';
+
+  @override
+  String get reviewImageFailed => '檢查圖載入失敗';
+
+  @override
+  String get reviewAttemptResult => '試跳結果';
+
+  @override
+  String get reviewLongestAirborne => '最長離地';
+
+  @override
+  String get reviewFinalStepClearance => '最後一步離線';
+
+  @override
+  String get reviewFinalContactBeforeLine => '越線前最後著地';
+
+  @override
+  String get reviewPastLine => '越線後';
+
+  @override
+  String get reviewStepUnit => '步';
+
+  @override
+  String get reviewContinuedIntoPit => '在沙坑裡繼續跑';
+
+  @override
+  String get reviewApproachBeforeLine => '越線前最後幾步';
+
+  @override
+  String get reviewNoPitOrBoard => '沒有沙坑標定也沒找到踏板，無法判斷起跳線位置。';
+
+  @override
+  String get reviewLineCrossingImage => '過線檢查圖';
+
+  @override
+  String get reviewLineCrossingCaption => '紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地';
+
+  @override
+  String get reviewCrossedLine => '經過起跳線';
+
+  @override
+  String get reviewLastStepBeforeLine => '最後一步（線前）';
+
+  @override
+  String get reviewLastStride => '最後一步';
+
+  @override
+  String get reviewLastStrides => '最後幾步步幅';
+
+  @override
+  String get reviewTypicalRhythm => '倒數第二步長、最後一步短：典型起跳節奏';
+
+  @override
+  String get reviewFinalStepNotShorter => '最後一步沒有縮短';
+
+  @override
+  String get reviewTakeoffPhases => '起跳階段';
+
+  @override
+  String get reviewDetailsAndImages => '詳細數據與檢查圖';
+
+  @override
+  String get reviewRunway => '助跑道';
+
+  @override
+  String get reviewSandpit => '沙坑';
+
+  @override
+  String get reviewTakeoffLine => '起跳線';
+
+  @override
+  String get reviewTakeoff => '起跳';
+
+  @override
+  String get reviewLanding => '落點';
+
+  @override
+  String get reviewPassedWithoutJump => '越線後繼續跑進沙坑，沒有起跳';
+
+  @override
+  String get reviewJumpDiagram => '跳躍示意圖';
+
+  @override
+  String get reviewDiagramSubtitle => '與影片同方向 · 以起跳線為 0 m';
+
+  @override
+  String get reviewFoulTouchdown => '踩板 TD · 犯規';
+
+  @override
+  String get reviewTouchdownEvent => '踩板 TD';
+
+  @override
+  String get reviewToeOffEvent => '離板 TO';
+
+  @override
+  String get reviewSandContact => '落沙';
+
+  @override
+  String get reviewLossDiagramScale => '示意圖：損失那一段放大畫，其他照比例';
+
+  @override
+  String get reviewOfficialFromLineFull => '正式成績（從起跳線量）';
+
+  @override
+  String get reviewLossDifference => '踏板損失（實際 − 正式）';
+
+  @override
+  String get reviewToe => '腳尖';
+
+  @override
+  String get reviewCannotMeasure => '無法量測';
+
+  @override
+  String get reviewLastThreeAverage => '最後三步平均';
+
+  @override
+  String reviewLastStepsAverage(int steps) {
+    return '最後 $steps 步平均';
+  }
+
+  @override
+  String reviewIssues(int count) {
+    return '需確認 $count 項';
+  }
+
+  @override
+  String reviewToePastDistance(String distance) {
+    return '腳尖超過起跳線 $distance';
+  }
+
+  @override
+  String reviewAccurateTakeoff(String distance) {
+    return '踩板精準，線後僅 $distance';
+  }
+
+  @override
+  String reviewTakeoffBehind(String distance) {
+    return '起跳點在線後 $distance';
+  }
+
+  @override
+  String reviewFlightSeconds(String time) {
+    return '騰空 $time 秒';
+  }
+
+  @override
+  String reviewEstimatedPart(String part) {
+    return '$part（推定）';
+  }
+
+  @override
+  String reviewPastBy(String distance) {
+    return '越線 $distance';
+  }
+
+  @override
+  String reviewBehindBy(String distance) {
+    return '線後 $distance';
+  }
+
+  @override
+  String reviewToeCrossedBy(String distance) {
+    return '起跳腳尖越過起跳線 $distance cm';
+  }
+
+  @override
+  String reviewActualDistanceLabel(String distance) {
+    return '實際跳距（從腳尖量）$distance m';
+  }
+
+  @override
+  String reviewNoTakeoffLastStep(String distance) {
+    return '最後一步在起跳線前 $distance，下一步直接越線，沒有騰空';
+  }
+
+  @override
+  String reviewNoTakeoffAirborne(String time) {
+    return '經過踏板時沒有騰空（最長離地 $time 秒）';
+  }
+
+  @override
+  String reviewAirborneRequired(String time) {
+    return '起跳需 ≥ $time s';
+  }
+
+  @override
+  String reviewTimeAndFrame(String time, int frame) {
+    return '$time s（第 $frame 幀）';
+  }
+
+  @override
+  String reviewPhaseContact(String time) {
+    return '觸板 $time s';
+  }
+
+  @override
+  String reviewPhaseFlight(String time) {
+    return '騰空 $time s';
+  }
+
+  @override
+  String reviewPhaseTd(String time) {
+    return '踩板 $time';
+  }
+
+  @override
+  String reviewPhaseTo(String time) {
+    return '▲ 離板 $time';
+  }
+
+  @override
+  String reviewPhaseLanding(String time) {
+    return '落沙 $time';
+  }
+
+  @override
+  String reviewLineToLandingFoul(String distance) {
+    return '起跳線 → 落點  $distance m（犯規）';
+  }
+
+  @override
+  String reviewLineToLanding(String distance) {
+    return '起跳線 → 落點  $distance m';
+  }
+
+  @override
+  String reviewDiagramOverLine(String distance) {
+    return '越線 $distance cm';
+  }
+
+  @override
+  String reviewBoardLossStatement(String distance) {
+    return '正式成績從起跳線量；你的腳尖在線後 $distance cm 起跳，這段不算進成績。';
+  }
+
+  @override
+  String reviewBoardLossExample(String distance, String loss) {
+    return '同樣這一跳，如果腳尖剛好踩在起跳線上，成績約 $distance m（多 $loss cm）。';
+  }
+
+  @override
+  String reviewLossDistance(String distance) {
+    return '損失 $distance cm';
+  }
+
+  @override
+  String reviewLossActual(String distance) {
+    return '實際跳距 $distance m';
+  }
+
+  @override
+  String reviewLossOfficial(String distance) {
+    return '正式成績 $distance m';
+  }
+
+  @override
+  String reviewNthLastStep(String number) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      '2': '倒數第二步',
+      '3': '倒數第三步',
+      '4': '倒數第四步',
+      '5': '倒數第五步',
+      '6': '倒數第六步',
+      'other': '倒數第 $number 步',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewBoardEvidenceCaption => '線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）';
+
+  @override
+  String get navTrialReview => '賽事回顧';
+
+  @override
+  String get reviewReload => '重新載入賽事資料';
+
+  @override
+  String get reviewSelectTrialPrompt => '請先選擇選手與試跳紀錄';
+
+  @override
+  String get reviewTrial => '試跳';
+
+  @override
+  String get reviewJumpDistance => '跳遠成績';
+
+  @override
+  String get reviewAvgStepLength => '平均步幅';
+
+  @override
+  String get reviewAvgCadence => '平均步頻';
+
+  @override
+  String get reviewCamerasLabel => '相機';
+
+  @override
+  String get reviewFoul => '犯規';
+
+  @override
+  String reviewFoulSummary(String distance) {
+    return '犯規（越線 $distance cm）';
+  }
+
+  @override
+  String reviewCameraUnits(int count) {
+    return '$count 台';
+  }
+
+  @override
+  String reviewHistoryCameraCount(int count) {
+    return '$count 相機';
+  }
+
+  @override
+  String get reviewPitCameraOnly => '只看沙坑機畫面';
+
+  @override
+  String get reviewShowApproachCamera => '顯示助跑機原始畫面';
+
+  @override
+  String get reviewSequentialHandoff => '連續播放（離板切換鏡頭）';
+
+  @override
+  String get reviewLoopInOrder => '依序循環';
+
+  @override
+  String get reviewPauseAll => '全部暫停';
+
+  @override
+  String get reviewOpenTopdown => '查看動態俯視回放';
+
+  @override
+  String get reviewTopdownReplay => '動態俯視回放';
+
+  @override
+  String get reviewTopdownFailed => '俯視影片載入失敗';
+
+  @override
+  String get reviewRetry => '重試';
+
+  @override
+  String get reviewReplay => '重新播放';
+
+  @override
+  String get reviewAutoReplay => '1.5 秒後自動重播';
+
+  @override
+  String get reviewPause => '暫停';
+
+  @override
+  String get reviewPlay => '播放';
+
+  @override
+  String get reviewReplayFromStart => '從頭播放';
+
+  @override
+  String get reviewCompareOtherTrials => '比較其他試跳';
+
+  @override
+  String get reviewNoOtherTrials => '沒有其他可比較的試跳';
+
+  @override
+  String get reviewRetryingData => '暫時無法載入賽事資料，系統會自動重試';
+
+  @override
+  String get reviewRetryNow => '立即重試';
+
+  @override
+  String get reviewCurrentTrial => '目前試跳';
+
+  @override
+  String get reviewStepLengthCadence => '步幅 + 步頻';
+
+  @override
+  String get reviewNoStepData => '沒有步幅/步頻資料';
+
+  @override
+  String get reviewStepLengthCadenceTitle => '步幅 + 步頻（第幾步，越右越接近起跳板）';
+
+  @override
+  String get reviewStepLengthAxis => '步幅 (m)';
+
+  @override
+  String get reviewCadenceAxis => '步頻 (spm)';
+
+  @override
+  String get reviewStepLength => '步幅';
+
+  @override
+  String get reviewCadence => '步頻';
+
+  @override
+  String get reviewCompareStepLength => '多次試跳步幅比較';
+
+  @override
+  String get reviewNoComparableSteps => '沒有有效步幅可供比較';
+
+  @override
+  String get reviewCompareStepLengthTitle => '多次試跳步幅比較（第幾步，越右越接近起跳板）';
+
+  @override
+  String get reviewSelectCharts => '選擇要顯示的圖表';
+
+  @override
+  String get reviewStepLengthCadenceMenu => '①步幅＋步頻';
+
+  @override
+  String get reviewStepPathMenu => '②同步腳步俯視路徑';
+
+  @override
+  String get reviewKneeMenu => '③最後三步膝角';
+
+  @override
+  String get reviewCompareStepsMenu => '④多次試跳步幅比較';
+
+  @override
+  String get reviewFootpath => '同步腳步俯視路徑（固定比例，公尺）';
+
+  @override
+  String get reviewNoFootpath => '沒有可顯示的資料（需使用 6 點校正）';
+
+  @override
+  String get reviewWaitingForVideo => '等待影片同步';
+
+  @override
+  String get reviewLeftFoot => '左腳';
+
+  @override
+  String get reviewRightFoot => '右腳';
+
+  @override
+  String reviewRunwayWidth(String width) {
+    return '寬 ${width}m';
+  }
+
+  @override
+  String get reviewNormalSpeedShort => '正常';
+
+  @override
+  String get reviewReplayShort => '重播';
+
+  @override
+  String get reviewPreviousFrameShortcut => '上一幀（,）';
+
+  @override
+  String get reviewNextFrameShortcut => '下一幀（.）';
+
+  @override
+  String get reviewShortcutsTooltip => '快捷鍵（?）';
+
+  @override
+  String get reviewPlaybackSpeed => '播放速度';
+
+  @override
+  String reviewResetCameraZoom(String number) {
+    return '還原縮放 Cam $number';
+  }
+
+  @override
+  String get reviewShortcutPlaySection => '播放';
+
+  @override
+  String get reviewSpaceKey => '空白鍵';
+
+  @override
+  String get reviewPlayPauseReplay => '播放 / 暫停（播完時重播）';
+
+  @override
+  String get reviewFrameSeekSection => '逐幀與跳轉';
+
+  @override
+  String get reviewPreviousNextFrame => '上一幀 / 下一幀';
+
+  @override
+  String get reviewSeekHalfSecond => '倒退 / 快轉 0.5 秒';
+
+  @override
+  String get reviewSeekPercent => '跳到 0% – 90% 的位置';
+
+  @override
+  String get reviewSeekBounds => '跳到開頭 / 結尾';
+
+  @override
+  String get reviewSpeedSection => '速度';
+
+  @override
+  String get reviewAdjustSpeed => '加速 / 減速';
+
+  @override
+  String get reviewOtherShortcuts => '其他';
+
+  @override
+  String get reviewShowShortcuts => '顯示這張快捷鍵表';
+
+  @override
+  String get reviewVideoShortcuts => '影片快捷鍵';
+
+  @override
+  String get reviewFocusShortcutTip => '先點一下頁面內容（影片、按鈕、圖表都可以）再按鍵。中文輸入法開著時字母鍵會被輸入法攔走，請先切到英文輸入。';
+
+  @override
+  String get reviewNormalSpeed => '正常速度';
+
+  @override
+  String get reviewNextFrameHint => '下一幀 ▶';
+
+  @override
+  String get reviewPreviousFrameHint => '◀ 上一幀';
+
+  @override
+  String get reviewSeekForwardHint => '快轉 0.5 秒 ▶▶';
+
+  @override
+  String get reviewSeekBackwardHint => '◀◀ 倒退 0.5 秒';
+
+  @override
+  String get reviewPlayHint => '▶ 播放';
+
+  @override
+  String get reviewPauseHint => '❚❚ 暫停';
+
+  @override
+  String get reviewStartHint => '開頭';
+
+  @override
+  String get reviewEndHint => '結尾';
+
+  @override
+  String get reviewTakeoffStep => '起跳步';
+
+  @override
+  String get reviewLeftAbbr => '左';
+
+  @override
+  String get reviewRightAbbr => '右';
+
+  @override
+  String get reviewLeftKnee => '左膝';
+
+  @override
+  String get reviewRightKnee => '右膝';
+
+  @override
+  String get reviewFeetSwapped => '左右腳在支撐期內被互換過';
+
+  @override
+  String get reviewContactUnverified => '著地點驗證未通過';
+
+  @override
+  String reviewPossibleSwap(String foot, String angle) {
+    return '著地時$foot比另一腳彎 $angle°，可能左右腳錯置';
+  }
+
+  @override
+  String get reviewTouchdownFlexion => '著地屈曲';
+
+  @override
+  String get reviewTouchdownKnee => '著地膝角';
+
+  @override
+  String get reviewMaxFlexion => '最大屈曲';
+
+  @override
+  String get reviewMinKnee => '最小膝角';
+
+  @override
+  String get reviewKneeFlexion => '屈曲量';
+
+  @override
+  String get reviewFlexionScale => '屈曲角（0°=伸直）';
+
+  @override
+  String get reviewKneeScale => '膝角（180°=伸直）';
+
+  @override
+  String get reviewKneeStanceTitle => '③ 最後三步膝角（3D，支撐腳）';
+
+  @override
+  String get reviewKneeCompareTitle => '③ 最後三步膝角（多次試跳）';
+
+  @override
+  String get reviewKneeTimeline => '最後三步膝角時間軸（點一下跳到該幀）';
+
+  @override
+  String get reviewKneeCurve => '最後三步膝角曲線（點曲線跳到該幀）';
+
+  @override
+  String get reviewNoKneeAngles => '沒有膝角資料';
+
+  @override
+  String get reviewToeOff => '離板';
+
+  @override
+  String get reviewKneeLegend => '色塊＝支撐期（顏色＝支撐腳） ○＝支撐期最小膝角 黑線＝影片目前位置';
+
+  @override
+  String get reviewShowAllKneeSteps => '顯示全部三步';
+
+  @override
+  String reviewOtherKnee(String angle) {
+    return '另一腳著地膝角 $angle';
+  }
+
+  @override
+  String reviewKneeFlexionValue(String angle) {
+    return '屈曲量 $angle';
+  }
+
+  @override
+  String reviewKneeReadFailed(String error) {
+    return '讀取失敗：$error';
+  }
+
+  @override
+  String get reviewKneeFormatFlexion => '格式：著地 / 最大屈曲（支撐期內）。';
+
+  @override
+  String get reviewKneeFormatAngle => '格式：著地 / 最小（支撐期內）。';
+
+  @override
+  String get reviewKneeSeekAndZoom => '點目前試跳的格子＝放大下方曲線並跳到該步著地。';
+
+  @override
+  String get reviewKneeSeek => '點目前試跳的格子＝影片跳到該步著地。';
+
+  @override
+  String get reviewKneeStanceNote => '⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。';
 }

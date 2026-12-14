@@ -141,8 +141,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   Future<void> _checkBoardLive() async {
     if (!mounted || _isCheckingBoard || !_isInitialized || _isUploading) return;
     final state = ref.read(recordControllerProvider);
-    if (!state.isLongJump || state.roomId == null) return;
-    if (state.status == RecordStatus.recording || state.status == RecordStatus.uploading) return;
+    if (!canSelectTakeoffBoard(state) || state.anchorResult?.takeoffLine != null) return;
     if (_controller?.value.isRecordingVideo ?? false) return;
     _isCheckingBoard = true;
     try {
@@ -164,7 +163,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     if (moved == null || !mounted) return;
     final state = ref.read(recordControllerProvider);
     if (state.myCameraIndex == null || state.roomId == null) return;
-    ref.read(recordControllerProvider.notifier).sendLevelAlert(moved);
+    final record = ref.read(recordControllerProvider.notifier);
+    if (isTakeoffBoardCamera(state)) record.invalidateCameraCalibration();
+    record.sendLevelAlert(moved);
     unawaited(_sendSnapshot());
   }
 
@@ -1078,8 +1079,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
               // 如果有錨點層，直接放在這裡，確保座標與影像 1:1 對應
               if (anchorOverlay != null) anchorOverlay,
               // 即時偵測到的白色踏板框（跳遠）
-              if (!isAnchorMode)
-                const Positioned.fill(child: IgnorePointer(child: TakeoffBoardBoxOverlay())),
+              if (!isAnchorMode) const Positioned.fill(child: TakeoffBoardBoxOverlay()),
               // 已儲存的錨點一直留在畫面上（只畫在手機畫面，不會錄進影片），手機被碰到時一眼看出錨點跑掉
               if (!isAnchorMode && state.anchorResult != null)
                 Positioned.fill(
@@ -1474,7 +1474,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
           ),
         // 白色踏板偵測結果（跳遠，錨點設定後），在錨點 badge 下方
         if (!isFullscreen)
-          const Positioned(top: 64, left: 16, child: TakeoffBoardBadge()),
+          Positioned(top: 64, left: 16, child: TakeoffBoardBadge(previewKey: _pagePreviewKey)),
       ],
     );
 
@@ -1539,6 +1539,8 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
   final _topCtrl = TextEditingController();
   final _botCtrl = TextEditingController();
   final _widthCtrl = TextEditingController();
+  // Long jump, pit camera: this site's take-off line to sand-pit distance (blank = 2.0 m).
+  final _boardCtrl = TextEditingController();
 
   // Snapshot taken when entering anchor mode (for magnifier)
   Uint8List? _snapshotBytes;
@@ -1556,6 +1558,7 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
       _topCtrl.text = existing.leftToMidDistanceM.toString();
       _botCtrl.text = existing.midToRightDistanceM.toString();
       _widthCtrl.text = existing.runwayWidthM.toString();
+      _boardCtrl.text = existing.boardOffsetM?.toString() ?? '';
       _selectedActivePointIdx = null;
 
       if (_pts.length == 6) {
@@ -1591,6 +1594,7 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
     _topCtrl.dispose();
     _botCtrl.dispose();
     _widthCtrl.dispose();
+    _boardCtrl.dispose();
     final controller = widget.cameraViewState._controller;
     if (controller != null && controller.value.isInitialized) {
       try {
@@ -1694,6 +1698,8 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
       text: _botCtrl.text.isNotEmpty ? _botCtrl.text : '10.0',
     );
     final widthTextCtrl = TextEditingController(text: _widthCtrl.text);
+    final boardTextCtrl = TextEditingController(text: _boardCtrl.text);
+    final asksBoardOffset = isTakeoffBoardCamera(ref.read(recordControllerProvider));
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1837,6 +1843,43 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
                       return null;
                     },
                   ),
+                  if (asksBoardOffset) ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: boardTextCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: l10n.boardOffsetDistance,
+                        labelStyle: const TextStyle(color: Colors.white70, fontSize: 12),
+                        hintText: '2.00',
+                        hintStyle: const TextStyle(color: Colors.white24),
+                        helperText: l10n.boardOffsetHint,
+                        helperMaxLines: 2,
+                        helperStyle: const TextStyle(color: Colors.white54, fontSize: 11),
+                        suffixText: 'm',
+                        suffixStyle: const TextStyle(color: Colors.white60),
+                        prefixIcon: const Icon(Icons.flag_outlined, size: 18, color: Colors.white),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.06),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Colors.white24),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Colors.white24),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: Color(0xFF00BFA5)),
+                        ),
+                      ),
+                      validator: (val) =>
+                          parseBoardOffsetM(val ?? '').valid ? null : l10n.boardOffsetInvalidPrompt,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1852,6 +1895,7 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
                   _topCtrl.text = topTextCtrl.text.trim();
                   _botCtrl.text = botTextCtrl.text.trim();
                   _widthCtrl.text = widthTextCtrl.text.trim();
+                  _boardCtrl.text = asksBoardOffset ? boardTextCtrl.text.trim() : '';
                   Navigator.of(dialogCtx).pop(true);
                 }
               },
@@ -1870,6 +1914,7 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
     topTextCtrl.dispose();
     botTextCtrl.dispose();
     widthTextCtrl.dispose();
+    boardTextCtrl.dispose();
 
     if (confirmed == true) {
       _saveAnchorResult();
@@ -1882,12 +1927,13 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
       leftToMidDistanceM: double.parse(_topCtrl.text),
       midToRightDistanceM: double.parse(_botCtrl.text),
       runwayWidthM: double.parse(_widthCtrl.text),
+      boardOffsetM: parseBoardOffsetM(_boardCtrl.text).metres,
     );
     ref.read(recordControllerProvider.notifier).setAnchor(result);
-    // the anchor photo is full resolution: check right away whether the analysis will find the
-    // white take-off board in this framing
-    final photo = _snapshotBytes;
-    if (photo != null) unawaited(checkTakeoffBoardOnAnchorPhoto(ref, photo));
+    // Look for candidates in the actual video framing after the preview has resumed.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(widget.cameraViewState._checkBoardLive());
+    });
     setState(() => _anchorMode = false);
     final controller = widget.cameraViewState._controller;
     if (controller != null && controller.value.isInitialized) {
@@ -1924,10 +1970,12 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
             _topCtrl.text = existing.leftToMidDistanceM.toString();
             _botCtrl.text = existing.midToRightDistanceM.toString();
             _widthCtrl.text = existing.runwayWidthM.toString();
+            _boardCtrl.text = existing.boardOffsetM?.toString() ?? '';
           } else {
             _topCtrl.clear();
             _botCtrl.clear();
             _widthCtrl.clear();
+            _boardCtrl.clear();
           }
           _snapshotBytes = bytes;
           _anchorMode = true;
@@ -2108,10 +2156,12 @@ class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog
                   )
                 : _buildAnchorToggleButton(),
           if (!_anchorMode)
-            const Positioned(
+            Positioned(
               top: 64,
               left: 16,
-              child: SafeArea(child: TakeoffBoardBadge()),
+              child: SafeArea(
+                child: TakeoffBoardBadge(previewKey: widget.cameraViewState._fullscreenPreviewKey),
+              ),
             ),
         ],
       ),

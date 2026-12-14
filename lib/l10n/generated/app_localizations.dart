@@ -645,6 +645,24 @@ abstract class AppLocalizations {
   /// **'跑道寬度 (m)'**
   String get runwayWidth;
 
+  /// No description provided for @boardOffsetDistance.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳線到沙坑距離 (m)'**
+  String get boardOffsetDistance;
+
+  /// No description provided for @boardOffsetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'選填：白色踏板靠沙坑的邊到沙坑前緣，留空用 2.0 m'**
+  String get boardOffsetHint;
+
+  /// No description provided for @boardOffsetInvalidPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'請輸入 0.5～10 之間的數值，或留空'**
+  String get boardOffsetInvalidPrompt;
+
   /// No description provided for @distanceInvalidPrompt.
   ///
   /// In zh, this message translates to:
@@ -2672,6 +2690,1578 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'這一趟失敗時，伺服器還沒有記錄失敗原因。可以按「重新分析」再試一次；如果又失敗，就會顯示原因。'**
   String get analysisFailedNoReason;
+
+  /// No description provided for @reviewWarningNoPitCalibration.
+  ///
+  /// In zh, this message translates to:
+  /// **'這次沒有沙坑標定，無法換算距離。'**
+  String get reviewWarningNoPitCalibration;
+
+  /// No description provided for @reviewWarningLandingBeforePitEdge.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點換算後在沙坑邊之前（應在沙坑內），沙坑標定可能有誤，進沙坑距離以 0 計。'**
+  String get reviewWarningLandingBeforePitEdge;
+
+  /// No description provided for @reviewWarningInvalidTimestamps.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片時間資訊異常，無法分析。'**
+  String get reviewWarningInvalidTimestamps;
+
+  /// No description provided for @reviewWarningLandingOutsideCalibration.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點在沙坑標定範圍外，距離可能不準。'**
+  String get reviewWarningLandingOutsideCalibration;
+
+  /// No description provided for @reviewWarningCalibrationInconsistent.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑標定點彼此不一致，請確認中間兩點有拉到量好的位置。'**
+  String get reviewWarningCalibrationInconsistent;
+
+  /// No description provided for @reviewWarningTakeoffToeOffBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'標定自我檢查沒通過：起跳點換算後不在踏板上（應在沙坑外約 2 m），沙坑點或尺寸可能標錯。'**
+  String get reviewWarningTakeoffToeOffBoard;
+
+  /// No description provided for @reviewWarningNoTakeoffToe.
+  ///
+  /// In zh, this message translates to:
+  /// **'離板時腳尖看不清楚，算不出起跳點。'**
+  String get reviewWarningNoTakeoffToe;
+
+  /// No description provided for @reviewWarningNoLandingHeel.
+  ///
+  /// In zh, this message translates to:
+  /// **'落沙時腳跟看不清楚，無法換算距離。'**
+  String get reviewWarningNoLandingHeel;
+
+  /// No description provided for @reviewWarningNoSandLanding.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有找到落沙的那一幀。'**
+  String get reviewWarningNoSandLanding;
+
+  /// No description provided for @reviewWarningTakeoffNearLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳腳尖距離起跳線不到 3 cm，在骨架點的誤差範圍內，建議看影片確認。'**
+  String get reviewWarningTakeoffNearLine;
+
+  /// No description provided for @reviewWarningBoardOffsetMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。'**
+  String get reviewWarningBoardOffsetMismatch;
+
+  /// No description provided for @reviewWarningSandMarkFarBehindHeel.
+  ///
+  /// In zh, this message translates to:
+  /// **'人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。'**
+  String get reviewWarningSandMarkFarBehindHeel;
+
+  /// No description provided for @reviewWarningSegmentationUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'伺服器沒有人物分割模型，落點只用腳跟計算。'**
+  String get reviewWarningSegmentationUnavailable;
+
+  /// No description provided for @reviewWarningSandTraceUnconfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙痕證據不足，距離暫用首次落沙的腳跟估計。'**
+  String get reviewWarningSandTraceUnconfirmed;
+
+  /// No description provided for @reviewWarningSandTraceOccluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙痕被遮擋，落點依連續影格的身體接觸位置推估。'**
+  String get reviewWarningSandTraceOccluded;
+
+  /// No description provided for @reviewWarningBoardPartlyCovered.
+  ///
+  /// In zh, this message translates to:
+  /// **'白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。'**
+  String get reviewWarningBoardPartlyCovered;
+
+  /// No description provided for @reviewWarningTooFewPoseFrames.
+  ///
+  /// In zh, this message translates to:
+  /// **'骨架幀數太少，無法分析。'**
+  String get reviewWarningTooFewPoseFrames;
+
+  /// No description provided for @reviewWarningRunDirectionMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。'**
+  String get reviewWarningRunDirectionMismatch;
+
+  /// No description provided for @reviewWarningApproachBoardStepNotSeenByRunwayCamera.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機沒有拍到踩板那一步，最後三步的步幅與助跑速度無法量測（沙坑機沒有助跑道的標定，不用它推算）。請讓助跑機拍到起跳板和板後約 2 公尺。'**
+  String get reviewWarningApproachBoardStepNotSeenByRunwayCamera;
+
+  /// No description provided for @reviewWarningApproachRunwayPartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。'**
+  String get reviewWarningApproachRunwayPartial;
+
+  /// No description provided for @reviewWarningApproachRunwayNoHomography.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機沒有標定（錨點），最後三步無法量測。'**
+  String get reviewWarningApproachRunwayNoHomography;
+
+  /// No description provided for @reviewWarningApproachRunwayNoPose.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機沒有追蹤到選手，最後三步無法量測。'**
+  String get reviewWarningApproachRunwayNoPose;
+
+  /// No description provided for @reviewWarningApproachFromBoardStepNotLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有偵測到起跳線，最後幾步的位置以踩板的腳尖為 0 點。'**
+  String get reviewWarningApproachFromBoardStepNotLine;
+
+  /// No description provided for @reviewTrackingUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'這次試跳無法分析（追蹤中斷或資料不足）'**
+  String get reviewTrackingUnavailable;
+
+  /// No description provided for @reviewFoulOverLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'犯規 · 越線'**
+  String get reviewFoulOverLine;
+
+  /// No description provided for @reviewPossibleFoul.
+  ///
+  /// In zh, this message translates to:
+  /// **'疑似超線'**
+  String get reviewPossibleFoul;
+
+  /// No description provided for @reviewLineNotJudged.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成試跳 · 未判踩線'**
+  String get reviewLineNotJudged;
+
+  /// No description provided for @reviewValidJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'有效試跳'**
+  String get reviewValidJump;
+
+  /// No description provided for @reviewNoTakeoff.
+  ///
+  /// In zh, this message translates to:
+  /// **'未起跳'**
+  String get reviewNoTakeoff;
+
+  /// No description provided for @reviewCannotAnalyze.
+  ///
+  /// In zh, this message translates to:
+  /// **'無法分析'**
+  String get reviewCannotAnalyze;
+
+  /// No description provided for @reviewLongJumpAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳遠分析'**
+  String get reviewLongJumpAnalysis;
+
+  /// No description provided for @reviewGoodData.
+  ///
+  /// In zh, this message translates to:
+  /// **'資料品質良好'**
+  String get reviewGoodData;
+
+  /// No description provided for @reviewBoardNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片中找不到白色踏板，未判定是否踩線'**
+  String get reviewBoardNotFound;
+
+  /// No description provided for @reviewPersonSegmentation.
+  ///
+  /// In zh, this message translates to:
+  /// **'人物分割估計'**
+  String get reviewPersonSegmentation;
+
+  /// No description provided for @reviewKeypointEstimate.
+  ///
+  /// In zh, this message translates to:
+  /// **'關鍵點估計'**
+  String get reviewKeypointEstimate;
+
+  /// No description provided for @reviewTakeoffEvidence.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳檢查（判定依據）'**
+  String get reviewTakeoffEvidence;
+
+  /// No description provided for @reviewFoulPartialCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'黃框＝輔助板旁露出的白色踏板；紅線＝由它推出的起跳線；圓圈＝起跳腳尖；以沙坑標定換算'**
+  String get reviewFoulPartialCaption;
+
+  /// No description provided for @reviewFoulCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'紅線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖；以國際標準踏板寬 20 cm 換算'**
+  String get reviewFoulCaption;
+
+  /// No description provided for @reviewOfficialResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式成績'**
+  String get reviewOfficialResult;
+
+  /// No description provided for @reviewOverLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線'**
+  String get reviewOverLine;
+
+  /// No description provided for @reviewToeCrossedLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖超過起跳線'**
+  String get reviewToeCrossedLine;
+
+  /// No description provided for @reviewFlightTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'騰空時間'**
+  String get reviewFlightTime;
+
+  /// No description provided for @reviewToeOffToSand.
+  ///
+  /// In zh, this message translates to:
+  /// **'離板 → 落沙'**
+  String get reviewToeOffToSand;
+
+  /// No description provided for @reviewBoardContactTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'觸板時間'**
+  String get reviewBoardContactTime;
+
+  /// No description provided for @reviewTouchdownToToeOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'踩板 → 離板'**
+  String get reviewTouchdownToToeOff;
+
+  /// No description provided for @reviewApproachSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑速度'**
+  String get reviewApproachSpeed;
+
+  /// No description provided for @reviewOverLineShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'超線'**
+  String get reviewOverLineShort;
+
+  /// No description provided for @reviewSuspectedFoul.
+  ///
+  /// In zh, this message translates to:
+  /// **'疑似犯規'**
+  String get reviewSuspectedFoul;
+
+  /// No description provided for @reviewBoardLoss.
+  ///
+  /// In zh, this message translates to:
+  /// **'踏板損失'**
+  String get reviewBoardLoss;
+
+  /// No description provided for @reviewPointToLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳點到起跳線'**
+  String get reviewPointToLine;
+
+  /// No description provided for @reviewTakeoffImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳檢查圖'**
+  String get reviewTakeoffImage;
+
+  /// No description provided for @reviewPartialCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）'**
+  String get reviewPartialCaption;
+
+  /// No description provided for @reviewBoardCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）'**
+  String get reviewBoardCaption;
+
+  /// No description provided for @reviewLandingImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點檢查圖'**
+  String get reviewLandingImage;
+
+  /// No description provided for @reviewLandingCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'黃線每 1 m；紅圈＝量距落點'**
+  String get reviewLandingCaption;
+
+  /// No description provided for @reviewActualFromToe.
+  ///
+  /// In zh, this message translates to:
+  /// **'實際跳距（從起跳腳尖量）'**
+  String get reviewActualFromToe;
+
+  /// No description provided for @reviewOfficialFromLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式量法（從起跳線量）'**
+  String get reviewOfficialFromLine;
+
+  /// No description provided for @reviewToeReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖位置依據'**
+  String get reviewToeReference;
+
+  /// No description provided for @reviewPitScaleNoBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑標定換算（影片中沒有踏板可對照）'**
+  String get reviewPitScaleNoBoard;
+
+  /// No description provided for @reviewBoardScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'對照踏板（板寬 20 cm）、踏板在沙坑前 2 m'**
+  String get reviewBoardScale;
+
+  /// No description provided for @reviewDistanceIntoPit.
+  ///
+  /// In zh, this message translates to:
+  /// **'進沙坑距離'**
+  String get reviewDistanceIntoPit;
+
+  /// No description provided for @reviewBoardToPit.
+  ///
+  /// In zh, this message translates to:
+  /// **'踏板到沙坑'**
+  String get reviewBoardToPit;
+
+  /// No description provided for @reviewToeDistanceBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖到起跳線（踏板寬換算）'**
+  String get reviewToeDistanceBoard;
+
+  /// No description provided for @reviewToeDistancePit.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖到起跳線（沙坑標定換算）'**
+  String get reviewToeDistancePit;
+
+  /// No description provided for @reviewLineReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳線依據'**
+  String get reviewLineReference;
+
+  /// No description provided for @reviewVisibleBoardStrip.
+  ///
+  /// In zh, this message translates to:
+  /// **'輔助板旁露出的白色踏板'**
+  String get reviewVisibleBoardStrip;
+
+  /// No description provided for @reviewDetectedBoardToPit.
+  ///
+  /// In zh, this message translates to:
+  /// **'偵測到的踏板離沙坑'**
+  String get reviewDetectedBoardToPit;
+
+  /// No description provided for @reviewLandingReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點依據'**
+  String get reviewLandingReference;
+
+  /// No description provided for @reviewContactFoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳部'**
+  String get reviewContactFoot;
+
+  /// No description provided for @reviewContactButtocks.
+  ///
+  /// In zh, this message translates to:
+  /// **'臀部'**
+  String get reviewContactButtocks;
+
+  /// No description provided for @reviewContactHand.
+  ///
+  /// In zh, this message translates to:
+  /// **'手部'**
+  String get reviewContactHand;
+
+  /// No description provided for @reviewContactKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'膝部'**
+  String get reviewContactKnee;
+
+  /// No description provided for @reviewContactElbow.
+  ///
+  /// In zh, this message translates to:
+  /// **'手肘'**
+  String get reviewContactElbow;
+
+  /// No description provided for @reviewContactShoulder.
+  ///
+  /// In zh, this message translates to:
+  /// **'肩部'**
+  String get reviewContactShoulder;
+
+  /// No description provided for @reviewContactUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'部位未確認'**
+  String get reviewContactUnknown;
+
+  /// No description provided for @reviewLandingBodyPart.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點接觸部位'**
+  String get reviewLandingBodyPart;
+
+  /// No description provided for @reviewDistanceFromLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳遠距離（從起跳線量）'**
+  String get reviewDistanceFromLine;
+
+  /// No description provided for @reviewFoulBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'犯規 · 踩線'**
+  String get reviewFoulBoard;
+
+  /// No description provided for @reviewFootCrossedLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳腳越過起跳線'**
+  String get reviewFootCrossedLine;
+
+  /// No description provided for @reviewFoulNoResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式比賽中踩線犯規不計成績'**
+  String get reviewFoulNoResult;
+
+  /// No description provided for @reviewNearLineCaution.
+  ///
+  /// In zh, this message translates to:
+  /// **'差距在骨架點誤差範圍內（< 3 cm），建議看影片確認'**
+  String get reviewNearLineCaution;
+
+  /// No description provided for @reviewImageFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'檢查圖載入失敗'**
+  String get reviewImageFailed;
+
+  /// No description provided for @reviewAttemptResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'試跳結果'**
+  String get reviewAttemptResult;
+
+  /// No description provided for @reviewLongestAirborne.
+  ///
+  /// In zh, this message translates to:
+  /// **'最長離地'**
+  String get reviewLongestAirborne;
+
+  /// No description provided for @reviewFinalStepClearance.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後一步離線'**
+  String get reviewFinalStepClearance;
+
+  /// No description provided for @reviewFinalContactBeforeLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線前最後著地'**
+  String get reviewFinalContactBeforeLine;
+
+  /// No description provided for @reviewPastLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線後'**
+  String get reviewPastLine;
+
+  /// No description provided for @reviewStepUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'步'**
+  String get reviewStepUnit;
+
+  /// No description provided for @reviewContinuedIntoPit.
+  ///
+  /// In zh, this message translates to:
+  /// **'在沙坑裡繼續跑'**
+  String get reviewContinuedIntoPit;
+
+  /// No description provided for @reviewApproachBeforeLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線前最後幾步'**
+  String get reviewApproachBeforeLine;
+
+  /// No description provided for @reviewNoPitOrBoard.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有沙坑標定也沒找到踏板，無法判斷起跳線位置。'**
+  String get reviewNoPitOrBoard;
+
+  /// No description provided for @reviewLineCrossingImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'過線檢查圖'**
+  String get reviewLineCrossingImage;
+
+  /// No description provided for @reviewLineCrossingCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地'**
+  String get reviewLineCrossingCaption;
+
+  /// No description provided for @reviewCrossedLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'經過起跳線'**
+  String get reviewCrossedLine;
+
+  /// No description provided for @reviewLastStepBeforeLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後一步（線前）'**
+  String get reviewLastStepBeforeLine;
+
+  /// No description provided for @reviewLastStride.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後一步'**
+  String get reviewLastStride;
+
+  /// No description provided for @reviewLastStrides.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後幾步步幅'**
+  String get reviewLastStrides;
+
+  /// No description provided for @reviewTypicalRhythm.
+  ///
+  /// In zh, this message translates to:
+  /// **'倒數第二步長、最後一步短：典型起跳節奏'**
+  String get reviewTypicalRhythm;
+
+  /// No description provided for @reviewFinalStepNotShorter.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後一步沒有縮短'**
+  String get reviewFinalStepNotShorter;
+
+  /// No description provided for @reviewTakeoffPhases.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳階段'**
+  String get reviewTakeoffPhases;
+
+  /// No description provided for @reviewDetailsAndImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'詳細數據與檢查圖'**
+  String get reviewDetailsAndImages;
+
+  /// No description provided for @reviewRunway.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑道'**
+  String get reviewRunway;
+
+  /// No description provided for @reviewSandpit.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑'**
+  String get reviewSandpit;
+
+  /// No description provided for @reviewTakeoffLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳線'**
+  String get reviewTakeoffLine;
+
+  /// No description provided for @reviewTakeoff.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳'**
+  String get reviewTakeoff;
+
+  /// No description provided for @reviewLanding.
+  ///
+  /// In zh, this message translates to:
+  /// **'落點'**
+  String get reviewLanding;
+
+  /// No description provided for @reviewPassedWithoutJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線後繼續跑進沙坑，沒有起跳'**
+  String get reviewPassedWithoutJump;
+
+  /// No description provided for @reviewJumpDiagram.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳躍示意圖'**
+  String get reviewJumpDiagram;
+
+  /// No description provided for @reviewDiagramSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'與影片同方向 · 以起跳線為 0 m'**
+  String get reviewDiagramSubtitle;
+
+  /// No description provided for @reviewFoulTouchdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'踩板 TD · 犯規'**
+  String get reviewFoulTouchdown;
+
+  /// No description provided for @reviewTouchdownEvent.
+  ///
+  /// In zh, this message translates to:
+  /// **'踩板 TD'**
+  String get reviewTouchdownEvent;
+
+  /// No description provided for @reviewToeOffEvent.
+  ///
+  /// In zh, this message translates to:
+  /// **'離板 TO'**
+  String get reviewToeOffEvent;
+
+  /// No description provided for @reviewSandContact.
+  ///
+  /// In zh, this message translates to:
+  /// **'落沙'**
+  String get reviewSandContact;
+
+  /// No description provided for @reviewLossDiagramScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'示意圖：損失那一段放大畫，其他照比例'**
+  String get reviewLossDiagramScale;
+
+  /// No description provided for @reviewOfficialFromLineFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式成績（從起跳線量）'**
+  String get reviewOfficialFromLineFull;
+
+  /// No description provided for @reviewLossDifference.
+  ///
+  /// In zh, this message translates to:
+  /// **'踏板損失（實際 − 正式）'**
+  String get reviewLossDifference;
+
+  /// No description provided for @reviewToe.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖'**
+  String get reviewToe;
+
+  /// No description provided for @reviewCannotMeasure.
+  ///
+  /// In zh, this message translates to:
+  /// **'無法量測'**
+  String get reviewCannotMeasure;
+
+  /// No description provided for @reviewLastThreeAverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後三步平均'**
+  String get reviewLastThreeAverage;
+
+  /// No description provided for @reviewLastStepsAverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後 {steps} 步平均'**
+  String reviewLastStepsAverage(int steps);
+
+  /// No description provided for @reviewIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'需確認 {count} 項'**
+  String reviewIssues(int count);
+
+  /// No description provided for @reviewToePastDistance.
+  ///
+  /// In zh, this message translates to:
+  /// **'腳尖超過起跳線 {distance}'**
+  String reviewToePastDistance(String distance);
+
+  /// No description provided for @reviewAccurateTakeoff.
+  ///
+  /// In zh, this message translates to:
+  /// **'踩板精準，線後僅 {distance}'**
+  String reviewAccurateTakeoff(String distance);
+
+  /// No description provided for @reviewTakeoffBehind.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳點在線後 {distance}'**
+  String reviewTakeoffBehind(String distance);
+
+  /// No description provided for @reviewFlightSeconds.
+  ///
+  /// In zh, this message translates to:
+  /// **'騰空 {time} 秒'**
+  String reviewFlightSeconds(String time);
+
+  /// No description provided for @reviewEstimatedPart.
+  ///
+  /// In zh, this message translates to:
+  /// **'{part}（推定）'**
+  String reviewEstimatedPart(String part);
+
+  /// No description provided for @reviewPastBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線 {distance}'**
+  String reviewPastBy(String distance);
+
+  /// No description provided for @reviewBehindBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'線後 {distance}'**
+  String reviewBehindBy(String distance);
+
+  /// No description provided for @reviewToeCrossedBy.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳腳尖越過起跳線 {distance} cm'**
+  String reviewToeCrossedBy(String distance);
+
+  /// No description provided for @reviewActualDistanceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'實際跳距（從腳尖量）{distance} m'**
+  String reviewActualDistanceLabel(String distance);
+
+  /// No description provided for @reviewNoTakeoffLastStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後一步在起跳線前 {distance}，下一步直接越線，沒有騰空'**
+  String reviewNoTakeoffLastStep(String distance);
+
+  /// No description provided for @reviewNoTakeoffAirborne.
+  ///
+  /// In zh, this message translates to:
+  /// **'經過踏板時沒有騰空（最長離地 {time} 秒）'**
+  String reviewNoTakeoffAirborne(String time);
+
+  /// No description provided for @reviewAirborneRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳需 ≥ {time} s'**
+  String reviewAirborneRequired(String time);
+
+  /// No description provided for @reviewTimeAndFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'{time} s（第 {frame} 幀）'**
+  String reviewTimeAndFrame(String time, int frame);
+
+  /// No description provided for @reviewPhaseContact.
+  ///
+  /// In zh, this message translates to:
+  /// **'觸板 {time} s'**
+  String reviewPhaseContact(String time);
+
+  /// No description provided for @reviewPhaseFlight.
+  ///
+  /// In zh, this message translates to:
+  /// **'騰空 {time} s'**
+  String reviewPhaseFlight(String time);
+
+  /// No description provided for @reviewPhaseTd.
+  ///
+  /// In zh, this message translates to:
+  /// **'踩板 {time}'**
+  String reviewPhaseTd(String time);
+
+  /// No description provided for @reviewPhaseTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'▲ 離板 {time}'**
+  String reviewPhaseTo(String time);
+
+  /// No description provided for @reviewPhaseLanding.
+  ///
+  /// In zh, this message translates to:
+  /// **'落沙 {time}'**
+  String reviewPhaseLanding(String time);
+
+  /// No description provided for @reviewLineToLandingFoul.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳線 → 落點  {distance} m（犯規）'**
+  String reviewLineToLandingFoul(String distance);
+
+  /// No description provided for @reviewLineToLanding.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳線 → 落點  {distance} m'**
+  String reviewLineToLanding(String distance);
+
+  /// No description provided for @reviewDiagramOverLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'越線 {distance} cm'**
+  String reviewDiagramOverLine(String distance);
+
+  /// No description provided for @reviewBoardLossStatement.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式成績從起跳線量；你的腳尖在線後 {distance} cm 起跳，這段不算進成績。'**
+  String reviewBoardLossStatement(String distance);
+
+  /// No description provided for @reviewBoardLossExample.
+  ///
+  /// In zh, this message translates to:
+  /// **'同樣這一跳，如果腳尖剛好踩在起跳線上，成績約 {distance} m（多 {loss} cm）。'**
+  String reviewBoardLossExample(String distance, String loss);
+
+  /// No description provided for @reviewLossDistance.
+  ///
+  /// In zh, this message translates to:
+  /// **'損失 {distance} cm'**
+  String reviewLossDistance(String distance);
+
+  /// No description provided for @reviewLossActual.
+  ///
+  /// In zh, this message translates to:
+  /// **'實際跳距 {distance} m'**
+  String reviewLossActual(String distance);
+
+  /// No description provided for @reviewLossOfficial.
+  ///
+  /// In zh, this message translates to:
+  /// **'正式成績 {distance} m'**
+  String reviewLossOfficial(String distance);
+
+  /// No description provided for @reviewNthLastStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'{number, select, 2{倒數第二步} 3{倒數第三步} 4{倒數第四步} 5{倒數第五步} 6{倒數第六步} other{倒數第 {number} 步}}'**
+  String reviewNthLastStep(String number);
+
+  /// No description provided for @reviewBoardEvidenceCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）'**
+  String get reviewBoardEvidenceCaption;
+
+  /// No description provided for @navTrialReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'賽事回顧'**
+  String get navTrialReview;
+
+  /// No description provided for @reviewReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新載入賽事資料'**
+  String get reviewReload;
+
+  /// No description provided for @reviewSelectTrialPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'請先選擇選手與試跳紀錄'**
+  String get reviewSelectTrialPrompt;
+
+  /// No description provided for @reviewTrial.
+  ///
+  /// In zh, this message translates to:
+  /// **'試跳'**
+  String get reviewTrial;
+
+  /// No description provided for @reviewJumpDistance.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳遠成績'**
+  String get reviewJumpDistance;
+
+  /// No description provided for @reviewAvgStepLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'平均步幅'**
+  String get reviewAvgStepLength;
+
+  /// No description provided for @reviewAvgCadence.
+  ///
+  /// In zh, this message translates to:
+  /// **'平均步頻'**
+  String get reviewAvgCadence;
+
+  /// No description provided for @reviewCamerasLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'相機'**
+  String get reviewCamerasLabel;
+
+  /// No description provided for @reviewFoul.
+  ///
+  /// In zh, this message translates to:
+  /// **'犯規'**
+  String get reviewFoul;
+
+  /// No description provided for @reviewFoulSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'犯規（越線 {distance} cm）'**
+  String reviewFoulSummary(String distance);
+
+  /// No description provided for @reviewCameraUnits.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台'**
+  String reviewCameraUnits(int count);
+
+  /// No description provided for @reviewHistoryCameraCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 相機'**
+  String reviewHistoryCameraCount(int count);
+
+  /// No description provided for @reviewPitCameraOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只看沙坑機畫面'**
+  String get reviewPitCameraOnly;
+
+  /// No description provided for @reviewShowApproachCamera.
+  ///
+  /// In zh, this message translates to:
+  /// **'顯示助跑機原始畫面'**
+  String get reviewShowApproachCamera;
+
+  /// No description provided for @reviewSequentialHandoff.
+  ///
+  /// In zh, this message translates to:
+  /// **'連續播放（離板切換鏡頭）'**
+  String get reviewSequentialHandoff;
+
+  /// No description provided for @reviewLoopInOrder.
+  ///
+  /// In zh, this message translates to:
+  /// **'依序循環'**
+  String get reviewLoopInOrder;
+
+  /// No description provided for @reviewPauseAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部暫停'**
+  String get reviewPauseAll;
+
+  /// No description provided for @reviewOpenTopdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看動態俯視回放'**
+  String get reviewOpenTopdown;
+
+  /// No description provided for @reviewTopdownReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'動態俯視回放'**
+  String get reviewTopdownReplay;
+
+  /// No description provided for @reviewTopdownFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'俯視影片載入失敗'**
+  String get reviewTopdownFailed;
+
+  /// No description provided for @reviewRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重試'**
+  String get reviewRetry;
+
+  /// No description provided for @reviewReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新播放'**
+  String get reviewReplay;
+
+  /// No description provided for @reviewAutoReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'1.5 秒後自動重播'**
+  String get reviewAutoReplay;
+
+  /// No description provided for @reviewPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暫停'**
+  String get reviewPause;
+
+  /// No description provided for @reviewPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get reviewPlay;
+
+  /// No description provided for @reviewReplayFromStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'從頭播放'**
+  String get reviewReplayFromStart;
+
+  /// No description provided for @reviewCompareOtherTrials.
+  ///
+  /// In zh, this message translates to:
+  /// **'比較其他試跳'**
+  String get reviewCompareOtherTrials;
+
+  /// No description provided for @reviewNoOtherTrials.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有其他可比較的試跳'**
+  String get reviewNoOtherTrials;
+
+  /// No description provided for @reviewRetryingData.
+  ///
+  /// In zh, this message translates to:
+  /// **'暫時無法載入賽事資料，系統會自動重試'**
+  String get reviewRetryingData;
+
+  /// No description provided for @reviewRetryNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即重試'**
+  String get reviewRetryNow;
+
+  /// No description provided for @reviewCurrentTrial.
+  ///
+  /// In zh, this message translates to:
+  /// **'目前試跳'**
+  String get reviewCurrentTrial;
+
+  /// No description provided for @reviewStepLengthCadence.
+  ///
+  /// In zh, this message translates to:
+  /// **'步幅 + 步頻'**
+  String get reviewStepLengthCadence;
+
+  /// No description provided for @reviewNoStepData.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有步幅/步頻資料'**
+  String get reviewNoStepData;
+
+  /// No description provided for @reviewStepLengthCadenceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'步幅 + 步頻（第幾步，越右越接近起跳板）'**
+  String get reviewStepLengthCadenceTitle;
+
+  /// No description provided for @reviewStepLengthAxis.
+  ///
+  /// In zh, this message translates to:
+  /// **'步幅 (m)'**
+  String get reviewStepLengthAxis;
+
+  /// No description provided for @reviewCadenceAxis.
+  ///
+  /// In zh, this message translates to:
+  /// **'步頻 (spm)'**
+  String get reviewCadenceAxis;
+
+  /// No description provided for @reviewStepLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'步幅'**
+  String get reviewStepLength;
+
+  /// No description provided for @reviewCadence.
+  ///
+  /// In zh, this message translates to:
+  /// **'步頻'**
+  String get reviewCadence;
+
+  /// No description provided for @reviewCompareStepLength.
+  ///
+  /// In zh, this message translates to:
+  /// **'多次試跳步幅比較'**
+  String get reviewCompareStepLength;
+
+  /// No description provided for @reviewNoComparableSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有有效步幅可供比較'**
+  String get reviewNoComparableSteps;
+
+  /// No description provided for @reviewCompareStepLengthTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'多次試跳步幅比較（第幾步，越右越接近起跳板）'**
+  String get reviewCompareStepLengthTitle;
+
+  /// No description provided for @reviewSelectCharts.
+  ///
+  /// In zh, this message translates to:
+  /// **'選擇要顯示的圖表'**
+  String get reviewSelectCharts;
+
+  /// No description provided for @reviewStepLengthCadenceMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'①步幅＋步頻'**
+  String get reviewStepLengthCadenceMenu;
+
+  /// No description provided for @reviewStepPathMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'②同步腳步俯視路徑'**
+  String get reviewStepPathMenu;
+
+  /// No description provided for @reviewKneeMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'③最後三步膝角'**
+  String get reviewKneeMenu;
+
+  /// No description provided for @reviewCompareStepsMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'④多次試跳步幅比較'**
+  String get reviewCompareStepsMenu;
+
+  /// No description provided for @reviewFootpath.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步腳步俯視路徑（固定比例，公尺）'**
+  String get reviewFootpath;
+
+  /// No description provided for @reviewNoFootpath.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有可顯示的資料（需使用 6 點校正）'**
+  String get reviewNoFootpath;
+
+  /// No description provided for @reviewWaitingForVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待影片同步'**
+  String get reviewWaitingForVideo;
+
+  /// No description provided for @reviewLeftFoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'左腳'**
+  String get reviewLeftFoot;
+
+  /// No description provided for @reviewRightFoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'右腳'**
+  String get reviewRightFoot;
+
+  /// No description provided for @reviewRunwayWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'寬 {width}m'**
+  String reviewRunwayWidth(String width);
+
+  /// No description provided for @reviewNormalSpeedShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'正常'**
+  String get reviewNormalSpeedShort;
+
+  /// No description provided for @reviewReplayShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'重播'**
+  String get reviewReplayShort;
+
+  /// No description provided for @reviewPreviousFrameShortcut.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一幀（,）'**
+  String get reviewPreviousFrameShortcut;
+
+  /// No description provided for @reviewNextFrameShortcut.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一幀（.）'**
+  String get reviewNextFrameShortcut;
+
+  /// No description provided for @reviewShortcutsTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷鍵（?）'**
+  String get reviewShortcutsTooltip;
+
+  /// No description provided for @reviewPlaybackSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放速度'**
+  String get reviewPlaybackSpeed;
+
+  /// No description provided for @reviewResetCameraZoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'還原縮放 Cam {number}'**
+  String reviewResetCameraZoom(String number);
+
+  /// No description provided for @reviewShortcutPlaySection.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get reviewShortcutPlaySection;
+
+  /// No description provided for @reviewSpaceKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'空白鍵'**
+  String get reviewSpaceKey;
+
+  /// No description provided for @reviewPlayPauseReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放 / 暫停（播完時重播）'**
+  String get reviewPlayPauseReplay;
+
+  /// No description provided for @reviewFrameSeekSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐幀與跳轉'**
+  String get reviewFrameSeekSection;
+
+  /// No description provided for @reviewPreviousNextFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一幀 / 下一幀'**
+  String get reviewPreviousNextFrame;
+
+  /// No description provided for @reviewSeekHalfSecond.
+  ///
+  /// In zh, this message translates to:
+  /// **'倒退 / 快轉 0.5 秒'**
+  String get reviewSeekHalfSecond;
+
+  /// No description provided for @reviewSeekPercent.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳到 0% – 90% 的位置'**
+  String get reviewSeekPercent;
+
+  /// No description provided for @reviewSeekBounds.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳到開頭 / 結尾'**
+  String get reviewSeekBounds;
+
+  /// No description provided for @reviewSpeedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'速度'**
+  String get reviewSpeedSection;
+
+  /// No description provided for @reviewAdjustSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加速 / 減速'**
+  String get reviewAdjustSpeed;
+
+  /// No description provided for @reviewOtherShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他'**
+  String get reviewOtherShortcuts;
+
+  /// No description provided for @reviewShowShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'顯示這張快捷鍵表'**
+  String get reviewShowShortcuts;
+
+  /// No description provided for @reviewVideoShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片快捷鍵'**
+  String get reviewVideoShortcuts;
+
+  /// No description provided for @reviewFocusShortcutTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'先點一下頁面內容（影片、按鈕、圖表都可以）再按鍵。中文輸入法開著時字母鍵會被輸入法攔走，請先切到英文輸入。'**
+  String get reviewFocusShortcutTip;
+
+  /// No description provided for @reviewNormalSpeed.
+  ///
+  /// In zh, this message translates to:
+  /// **'正常速度'**
+  String get reviewNormalSpeed;
+
+  /// No description provided for @reviewNextFrameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一幀 ▶'**
+  String get reviewNextFrameHint;
+
+  /// No description provided for @reviewPreviousFrameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'◀ 上一幀'**
+  String get reviewPreviousFrameHint;
+
+  /// No description provided for @reviewSeekForwardHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'快轉 0.5 秒 ▶▶'**
+  String get reviewSeekForwardHint;
+
+  /// No description provided for @reviewSeekBackwardHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'◀◀ 倒退 0.5 秒'**
+  String get reviewSeekBackwardHint;
+
+  /// No description provided for @reviewPlayHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'▶ 播放'**
+  String get reviewPlayHint;
+
+  /// No description provided for @reviewPauseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'❚❚ 暫停'**
+  String get reviewPauseHint;
+
+  /// No description provided for @reviewStartHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'開頭'**
+  String get reviewStartHint;
+
+  /// No description provided for @reviewEndHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'結尾'**
+  String get reviewEndHint;
+
+  /// No description provided for @reviewTakeoffStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳步'**
+  String get reviewTakeoffStep;
+
+  /// No description provided for @reviewLeftAbbr.
+  ///
+  /// In zh, this message translates to:
+  /// **'左'**
+  String get reviewLeftAbbr;
+
+  /// No description provided for @reviewRightAbbr.
+  ///
+  /// In zh, this message translates to:
+  /// **'右'**
+  String get reviewRightAbbr;
+
+  /// No description provided for @reviewLeftKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'左膝'**
+  String get reviewLeftKnee;
+
+  /// No description provided for @reviewRightKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'右膝'**
+  String get reviewRightKnee;
+
+  /// No description provided for @reviewFeetSwapped.
+  ///
+  /// In zh, this message translates to:
+  /// **'左右腳在支撐期內被互換過'**
+  String get reviewFeetSwapped;
+
+  /// No description provided for @reviewContactUnverified.
+  ///
+  /// In zh, this message translates to:
+  /// **'著地點驗證未通過'**
+  String get reviewContactUnverified;
+
+  /// No description provided for @reviewPossibleSwap.
+  ///
+  /// In zh, this message translates to:
+  /// **'著地時{foot}比另一腳彎 {angle}°，可能左右腳錯置'**
+  String reviewPossibleSwap(String foot, String angle);
+
+  /// No description provided for @reviewTouchdownFlexion.
+  ///
+  /// In zh, this message translates to:
+  /// **'著地屈曲'**
+  String get reviewTouchdownFlexion;
+
+  /// No description provided for @reviewTouchdownKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'著地膝角'**
+  String get reviewTouchdownKnee;
+
+  /// No description provided for @reviewMaxFlexion.
+  ///
+  /// In zh, this message translates to:
+  /// **'最大屈曲'**
+  String get reviewMaxFlexion;
+
+  /// No description provided for @reviewMinKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'最小膝角'**
+  String get reviewMinKnee;
+
+  /// No description provided for @reviewKneeFlexion.
+  ///
+  /// In zh, this message translates to:
+  /// **'屈曲量'**
+  String get reviewKneeFlexion;
+
+  /// No description provided for @reviewFlexionScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'屈曲角（0°=伸直）'**
+  String get reviewFlexionScale;
+
+  /// No description provided for @reviewKneeScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'膝角（180°=伸直）'**
+  String get reviewKneeScale;
+
+  /// No description provided for @reviewKneeStanceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'③ 最後三步膝角（3D，支撐腳）'**
+  String get reviewKneeStanceTitle;
+
+  /// No description provided for @reviewKneeCompareTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'③ 最後三步膝角（多次試跳）'**
+  String get reviewKneeCompareTitle;
+
+  /// No description provided for @reviewKneeTimeline.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後三步膝角時間軸（點一下跳到該幀）'**
+  String get reviewKneeTimeline;
+
+  /// No description provided for @reviewKneeCurve.
+  ///
+  /// In zh, this message translates to:
+  /// **'最後三步膝角曲線（點曲線跳到該幀）'**
+  String get reviewKneeCurve;
+
+  /// No description provided for @reviewNoKneeAngles.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有膝角資料'**
+  String get reviewNoKneeAngles;
+
+  /// No description provided for @reviewToeOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'離板'**
+  String get reviewToeOff;
+
+  /// No description provided for @reviewKneeLegend.
+  ///
+  /// In zh, this message translates to:
+  /// **'色塊＝支撐期（顏色＝支撐腳） ○＝支撐期最小膝角 黑線＝影片目前位置'**
+  String get reviewKneeLegend;
+
+  /// No description provided for @reviewShowAllKneeSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'顯示全部三步'**
+  String get reviewShowAllKneeSteps;
+
+  /// No description provided for @reviewOtherKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'另一腳著地膝角 {angle}'**
+  String reviewOtherKnee(String angle);
+
+  /// No description provided for @reviewKneeFlexionValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'屈曲量 {angle}'**
+  String reviewKneeFlexionValue(String angle);
+
+  /// No description provided for @reviewKneeReadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'讀取失敗：{error}'**
+  String reviewKneeReadFailed(String error);
+
+  /// No description provided for @reviewKneeFormatFlexion.
+  ///
+  /// In zh, this message translates to:
+  /// **'格式：著地 / 最大屈曲（支撐期內）。'**
+  String get reviewKneeFormatFlexion;
+
+  /// No description provided for @reviewKneeFormatAngle.
+  ///
+  /// In zh, this message translates to:
+  /// **'格式：著地 / 最小（支撐期內）。'**
+  String get reviewKneeFormatAngle;
+
+  /// No description provided for @reviewKneeSeekAndZoom.
+  ///
+  /// In zh, this message translates to:
+  /// **'點目前試跳的格子＝放大下方曲線並跳到該步著地。'**
+  String get reviewKneeSeekAndZoom;
+
+  /// No description provided for @reviewKneeSeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'點目前試跳的格子＝影片跳到該步著地。'**
+  String get reviewKneeSeek;
+
+  /// No description provided for @reviewKneeStanceNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。'**
+  String get reviewKneeStanceNote;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
