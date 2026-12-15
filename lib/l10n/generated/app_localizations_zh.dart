@@ -1502,6 +1502,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewApproachSpeed => '助跑速度';
 
   @override
+  String get reviewRunUpNotMeasured => '單機拍攝無法量測助跑速度與步幅，請加一台助跑機。';
+
+  @override
   String get reviewOverLineShort => '超線';
 
   @override

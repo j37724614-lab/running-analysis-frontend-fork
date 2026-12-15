@@ -1584,6 +1584,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewApproachSpeed => 'Approach speed';
 
   @override
+  String get reviewRunUpNotMeasured =>
+      'Approach speed and strides cannot be measured with one camera. Add a runway camera.';
+
+  @override
   String get reviewOverLineShort => 'Over the line';
 
   @override

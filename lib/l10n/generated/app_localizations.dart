@@ -2967,6 +2967,12 @@ abstract class AppLocalizations {
   /// **'助跑速度'**
   String get reviewApproachSpeed;
 
+  /// No description provided for @reviewRunUpNotMeasured.
+  ///
+  /// In zh, this message translates to:
+  /// **'單機拍攝無法量測助跑速度與步幅，請加一台助跑機。'**
+  String get reviewRunUpNotMeasured;
+
   /// No description provided for @reviewOverLineShort.
   ///
   /// In zh, this message translates to:

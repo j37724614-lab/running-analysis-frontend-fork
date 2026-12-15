@@ -18,6 +18,9 @@ class LongJumpEvent {
   }
 }
 
+/// The run-up is not measured with one camera: it only sees the calibrated pit.
+bool _runUpNotMeasured(Map json) => json['unavailable_reason'] == 'single_camera';
+
 /// A foot contact positioned along the run, in metres from the take-off line
 /// (negative = before the line, positive = past it / in the pit).
 class LongJumpFootMark {
@@ -49,8 +52,15 @@ class LongJumpApproach {
   final List<double> strideLengthsM;
   final double? speedMps;
   final double? takeoffFromLineM;
+  final bool notMeasured;
 
-  const LongJumpApproach({required this.contacts, required this.strideLengthsM, this.speedMps, this.takeoffFromLineM});
+  const LongJumpApproach({
+    required this.contacts,
+    required this.strideLengthsM,
+    this.speedMps,
+    this.takeoffFromLineM,
+    this.notMeasured = false,
+  });
 
   static LongJumpApproach? fromJson(dynamic json) {
     if (json is! Map) return null;
@@ -59,6 +69,7 @@ class LongJumpApproach {
       strideLengthsM: _numbers(json['stride_lengths_m']),
       speedMps: _num(json['speed_mps']),
       takeoffFromLineM: _num(json['takeoff_from_line_m']),
+      notMeasured: _runUpNotMeasured(json),
     );
   }
 }
@@ -106,6 +117,7 @@ class LongJumpFailure {
   final List<double> approachStrideLengthsM;
   final String? takeoffLineSource;
   final List<LongJumpFootMark> contacts;
+  final bool runUpNotMeasured;
 
   const LongJumpFailure({
     required this.longestAirborneS,
@@ -118,6 +130,7 @@ class LongJumpFailure {
     this.approachStrideLengthsM = const [],
     this.takeoffLineSource,
     this.contacts = const [],
+    this.runUpNotMeasured = false,
   });
 
   static LongJumpFailure? fromJson(dynamic json) {
@@ -133,6 +146,7 @@ class LongJumpFailure {
       approachStrideLengthsM: _numbers(json['approach_stride_lengths_m']),
       takeoffLineSource: json['takeoff_line_source'] as String?,
       contacts: LongJumpFootMark.listFromJson(json['contacts']),
+      runUpNotMeasured: _runUpNotMeasured(json),
     );
   }
 }

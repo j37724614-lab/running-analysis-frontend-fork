@@ -542,6 +542,7 @@
   "reviewBoardContactTime": "Board contact time",
   "reviewTouchdownToToeOff": "Touchdown → Toe-off",
   "reviewApproachSpeed": "Approach speed",
+  "reviewRunUpNotMeasured": "Approach speed and strides cannot be measured with one camera. Add a runway camera.",
   "reviewOverLineShort": "Over the line",
   "reviewSuspectedFoul": "Possible foul",
   "reviewBoardLoss": "Board loss",

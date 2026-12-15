@@ -580,6 +580,7 @@
   "reviewBoardContactTime": "觸板時間",
   "reviewTouchdownToToeOff": "踩板 → 離板",
   "reviewApproachSpeed": "助跑速度",
+  "reviewRunUpNotMeasured": "單機拍攝無法量測助跑速度與步幅，請加一台助跑機。",
   "reviewOverLineShort": "超線",
   "reviewSuspectedFoul": "疑似犯規",
   "reviewBoardLoss": "踏板損失",

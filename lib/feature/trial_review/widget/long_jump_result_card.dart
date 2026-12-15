@@ -342,6 +342,7 @@ class _JumpView extends StatelessWidget {
     final r = result;
     final behind = r.takeoffBehindLineM;
     final strides = r.approach?.strideLengthsM ?? const <double>[];
+    final runUpNotMeasured = r.approach?.notMeasured ?? false;
     final verdict = <String>[
       if (behind != null)
         behind < 0
@@ -411,12 +412,13 @@ class _JumpView extends StatelessWidget {
               unit: 's',
               note: context.l10n.reviewTouchdownToToeOff,
             ),
-            _Kpi(
-              label: context.l10n.reviewApproachSpeed,
-              value: _s(r.approach?.speedMps),
-              unit: 'm/s',
-              note: _approachNote(context.l10n, strides),
-            ),
+            if (!runUpNotMeasured)
+              _Kpi(
+                label: context.l10n.reviewApproachSpeed,
+                value: _s(r.approach?.speedMps),
+                unit: 'm/s',
+                note: _approachNote(context.l10n, strides),
+              ),
             if (!r.isFoul) ...[
               if (behind != null && behind < 0)
                 _Kpi(
@@ -439,6 +441,7 @@ class _JumpView extends StatelessWidget {
             ],
           ],
         ),
+        if (runUpNotMeasured) const _RunUpNotMeasured(),
         if (strides.any((v) => v > 0)) ...[
           const SizedBox(height: 14),
           _StrideRhythm(strides: strides),
@@ -818,14 +821,16 @@ class _FailureView extends StatelessWidget {
               unit: context.l10n.reviewStepUnit,
               note: context.l10n.reviewContinuedIntoPit,
             ),
-            _Kpi(
-              label: context.l10n.reviewApproachSpeed,
-              value: _s(f.approachSpeedMps),
-              unit: 'm/s',
-              note: context.l10n.reviewApproachBeforeLine,
-            ),
+            if (!f.runUpNotMeasured)
+              _Kpi(
+                label: context.l10n.reviewApproachSpeed,
+                value: _s(f.approachSpeedMps),
+                unit: 'm/s',
+                note: context.l10n.reviewApproachBeforeLine,
+              ),
           ],
         ),
+        if (f.runUpNotMeasured) const _RunUpNotMeasured(),
         if (f.approachStrideLengthsM.any((v) => v > 0)) ...[
           const SizedBox(height: 14),
           _StrideRhythm(strides: f.approachStrideLengthsM, judge: false),
@@ -864,6 +869,17 @@ class _FailureView extends StatelessWidget {
 }
 
 // ── Building blocks ──────────────────────────────────────────
+
+/// Why a single-camera jump shows no approach speed or strides.
+class _RunUpNotMeasured extends StatelessWidget {
+  const _RunUpNotMeasured();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Text(context.l10n.reviewRunUpNotMeasured, style: TextStyle(fontSize: 12, color: _ink2)),
+  );
+}
 
 class _Hero extends StatelessWidget {
   final String label;
