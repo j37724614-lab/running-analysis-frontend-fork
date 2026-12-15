@@ -385,6 +385,7 @@ class AnchorMagnifier extends StatelessWidget {
   });
 
   static const _zoom = 2.8;
+  static const _borderWidth = 2.5;
 
   final List<Offset> points;
   final int dragged;
@@ -406,8 +407,9 @@ class AnchorMagnifier extends StatelessWidget {
       points[dragged].dx * pictureSize.width,
       points[dragged].dy * pictureSize.height,
     );
-    // where the enlarged picture goes to have the finger's place in the middle
-    final shift = Offset(radius, radius) - finger * _zoom;
+    // where the enlarged picture goes, inside the border, to have the finger's place in the middle
+    const border = Offset(_borderWidth, _borderWidth);
+    final shift = Offset(radius, radius) - border - finger * _zoom;
 
     return Positioned(
       left: (finger.dx - radius).clamp(0.0, pictureSize.width - radius * 2),
@@ -417,7 +419,7 @@ class AnchorMagnifier extends StatelessWidget {
         height: radius * 2,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: color, width: 2.5),
+          border: Border.all(color: color, width: _borderWidth),
           boxShadow: [
             BoxShadow(
               color: color.withValues(alpha: look.magnifierGlow),

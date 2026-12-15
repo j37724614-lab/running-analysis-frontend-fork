@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/entities/anchor_result.dart';
+import 'package:frontend/feature/anchor/anchor_widgets.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 
 import 'helpers/anchor_screens.dart';
@@ -118,6 +119,24 @@ void main() {
     expect(screen.points, hasLength(6));
     await screen.press(screen.l10n.clear);
     expect(screen.points, isEmpty);
+  });
+
+  _testBothScreens('the magnifier has its cross exactly on the dragged point', (screen) async {
+    await screen.open(anchors: _saved);
+    await screen.drag(
+      const Offset(0.8, 0.3),
+      const Offset(0.6, 0.5),
+      midway: () async {
+        Finder inMagnifier(Type type) =>
+            find.descendant(of: find.byType(AnchorMagnifier), matching: find.byType(type));
+        final enlarged = screen.tester.getRect(inMagnifier(Image));
+        final cross = screen.tester.getCenter(inMagnifier(CustomPaint));
+        final point = screen.points[1];
+        final enlargedPoint =
+            enlarged.topLeft + Offset(point.dx * enlarged.width, point.dy * enlarged.height);
+        expect((cross - enlargedPoint).distance, lessThan(0.01));
+      },
+    );
   });
 
   testWidgets(
