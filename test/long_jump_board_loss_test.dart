@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/entities/long_jump_result.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/board_loss_detail.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_result_card.dart';
 
 LongJumpResult _jump({double? toeToLine = 0.185}) => LongJumpResult.fromJson({
   'status': 'jump',
@@ -31,7 +32,7 @@ Future<void> _pump(WidgetTester tester, LongJumpResult result) async {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: SingleChildScrollView(child: LongJumpResultView(result: result, showDiagram: false)),
+        body: SingleChildScrollView(child: LongJumpResultView(result: result)),
       ),
     ),
   );

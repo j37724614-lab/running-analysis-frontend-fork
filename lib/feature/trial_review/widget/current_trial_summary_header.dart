@@ -3,7 +3,6 @@ import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
 import 'package:intl/intl.dart';
 
 /// Compact "which trial am I looking at" summary shown next to the runner

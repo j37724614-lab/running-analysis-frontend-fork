@@ -21,7 +21,7 @@ cd /home/jeter/running-analysis-frontend/running-analysis-frontend
 | 目錄 | 內容 |
 |---|---|
 | `lib/feature/upload/` | 上傳流程、沙坑校正點標記（`widget/anchor_point_dialog.dart`） |
-| `lib/feature/trial_review/` | 單次試跳結果頁（`widget/long_jump_result_card.dart`） |
+| `lib/feature/trial_review/` | 單次試跳結果頁（`widget/long_jump/`） |
 | `lib/feature/record/` | 手機錄影 |
 | `lib/feature/analysis/`、`playback/` | 分析進度、影片播放 |
 | `lib/feature/auth/`、`guide/`、`splash/`、`policy/`、`support/` | 登入、新手導覽、啟動畫面、條款、說明 |

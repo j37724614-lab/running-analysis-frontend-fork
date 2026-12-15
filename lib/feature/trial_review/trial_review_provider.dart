@@ -8,8 +8,9 @@ import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
+import 'package:frontend/utils/api.dart';
 import 'package:frontend/utils/api_retry.dart';
+import 'package:frontend/utils/net_utils.dart';
 
 final trialReviewSelectedRunnerIdProvider = StateProvider<String?>((ref) => null);
 
@@ -73,6 +74,22 @@ final topdownReviewCameraIndicesProvider = FutureProvider.autoDispose.family<Lis
 ) {
   final backend = ref.watch(backendProvider);
   return backend.getTopdownReviewCameraIndices(runSessionId);
+}, retry: apiRetry);
+
+/// New long-jump result of a trial; null when the trial has none (not a long-jump trial, or analysed
+/// before the long-jump step existed -- the backend then answers `null`). Network or server errors are
+/// errors (retried / refreshable), not "no result". Refetched when the session's status changes, so a
+/// trial opened while still processing shows its result once done.
+final longJumpResultProvider = FutureProvider.autoDispose.family<LongJumpResult?, String>((
+  ref,
+  runSessionId,
+) async {
+  ref.watch(videoInfoProvider(runSessionId).select((info) => info.value?.status));
+  final response = await NetUtils().reqeustData<dynamic>(
+    API.getRunSessionLongJump(runSessionId)[1],
+  );
+  if (response is! Map) return null;
+  return LongJumpResult.fromJson(Map<String, dynamic>.from(response));
 }, retry: apiRetry);
 
 final trialVideoControllerProvider = FutureProvider.autoDispose.family<TrialVideoPlaybackController, String>((

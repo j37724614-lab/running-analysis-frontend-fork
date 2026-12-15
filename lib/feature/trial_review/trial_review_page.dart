@@ -13,7 +13,9 @@ import 'package:frontend/feature/trial_review/widget/topdown_review_panel.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/widget/async_value_widget.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_diagram_card.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_event_bar.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_result_card.dart';
 import 'package:frontend/feature/trial_review/widget/video_shortcuts.dart';
 
 class TrialReviewPage extends ConsumerStatefulWidget {
@@ -175,7 +177,6 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                     final scoreCard = LongJumpResultCard(
                       key: ValueKey('long-jump-$id'),
                       runSessionId: id,
-                      showDiagram: false,
                     );
                     final metricsPanel = MetricsPanel(
                       key: ValueKey('metrics-$id'),

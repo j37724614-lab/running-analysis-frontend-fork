@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/entities/long_jump_result.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump_result_card.dart';
+import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_result_card.dart';
 
 const _note = '單機拍攝無法量測助跑速度與步幅，請加一台助跑機。';
 const _blank = {'unavailable_reason': 'single_camera', 'speed_mps': null, 'stride_lengths_m': []};
@@ -34,7 +34,7 @@ Future<void> _pump(WidgetTester tester, Map<String, dynamic> json, double width)
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: SingleChildScrollView(
-          child: LongJumpResultView(result: LongJumpResult.fromJson(json), showDiagram: false),
+          child: LongJumpResultView(result: LongJumpResult.fromJson(json)),
         ),
       ),
     ),

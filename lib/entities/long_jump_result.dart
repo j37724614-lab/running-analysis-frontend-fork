@@ -346,6 +346,12 @@ class LongJumpResult {
     this.headlineM,
   });
 
+  /// The warnings to show next to the result. An attempt without a take-off has it as its result.
+  List<String> get issues => warnings.where((w) => w != 'no_takeoff_run_through').toList();
+
+  /// The run goes to the left in the pit camera video.
+  bool get runsLeft => runDirection == 'left';
+
   /// Valid jump (measured).
   bool get isJump => status == 'jump';
 
