@@ -256,6 +256,7 @@
   "legendRight": "Right",
   "longJumpMode": "Long-jump mode",
   "longJumpModeDescription": "Detect takeoff, the longest flight, and landing using anchor geometry and pre-takeoff footsteps; anchors must cover the runway and sand pit",
+  "longJumpServerOnly": "Long jump is analysed by the Server only.",
   "viewUploadedVideo": "View video",
   "runningDirection": "Running direction",
   "runningDirectionAuto": "Detect automatically",

@@ -3,6 +3,7 @@ import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
@@ -53,10 +54,15 @@ RecordState readyHost() => RecordState(
 /// The recording page's camera on a fake phone, in a room whose state the test sets; with
 /// [showsRoom] the whole page of the room around it.
 class RecordCameraPage {
-  RecordCameraPage(this.tester, {FakeCamera? camera, this.showsRoom = false})
-    : camera = camera ?? FakeCamera(kTestPicture, maxZoom: 5, hasUltraWide: true);
+  RecordCameraPage(
+    this.tester, {
+    FakeCamera? camera,
+    this.showsRoom = false,
+    this.overrides = const [],
+  }) : camera = camera ?? FakeCamera(kTestPicture, maxZoom: 5, hasUltraWide: true);
 
   final bool showsRoom;
+  final List<Override> overrides;
 
   final WidgetTester tester;
   final FakeCamera camera;
@@ -76,7 +82,9 @@ class RecordCameraPage {
     };
     CameraPlatform.instance = camera;
     fakePhonePlugins(tester);
-    room = RecordHarness(overrides: [backendProvider.overrideWithValue(FakeBackendRepo())]);
+    room = RecordHarness(
+      overrides: [backendProvider.overrideWithValue(FakeBackendRepo()), ...overrides],
+    );
     state = initial;
     l10n = await AppLocalizations.delegate.load(const Locale('zh'));
     await tester.pumpWidget(

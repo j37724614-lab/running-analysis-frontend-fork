@@ -737,6 +737,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Detect takeoff, the longest flight, and landing using anchor geometry and pre-takeoff footsteps; anchors must cover the runway and sand pit';
 
   @override
+  String get longJumpServerOnly => 'Long jump is analysed by the Server only.';
+
+  @override
   String get viewUploadedVideo => 'View video';
 
   @override

@@ -726,6 +726,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get longJumpModeDescription => '使用錨點幾何與起跳前腳步校正偵測起跳、最長騰空及落地；錨點範圍須涵蓋跑道與沙坑';
 
   @override
+  String get longJumpServerOnly => '跳遠目前只支援 Server 分析。';
+
+  @override
   String get viewUploadedVideo => '查看影片';
 
   @override

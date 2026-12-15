@@ -256,7 +256,14 @@ class RecordController extends StateNotifier<RecordState> {
         state = state.copyWith(pendingControlRequestFrom: msg.data['requesterId']);
         break;
       case RecordMessageType.controlGranted:
-        state = state.copyWith(role: RecordRole.master, isWaitingForControlApproval: false);
+        state = state.copyWith(
+          role: RecordRole.master,
+          isWaitingForControlApproval: false,
+          // the last take left the former host's mode here, which this phone may not offer
+          analysisMode: _ref.read(localAnalysisFeatureEnabledProvider)
+              ? state.analysisMode
+              : AnalysisMode.server,
+        );
         break;
       case RecordMessageType.controlRevoked:
         unawaited(LastHostRoomStore.clear());
@@ -944,6 +951,10 @@ class RecordController extends StateNotifier<RecordState> {
 
   void startRecording() {
     if (state.role != RecordRole.master) return;
+    if (!state.analysisMode.canAnalyze(isLongJump: state.isLongJump)) {
+      state = state.copyWith(error: 'longJumpServerOnly');
+      return;
+    }
     if (state.analysisMode == AnalysisMode.local) {
       final recordingMembers = state.members.where((member) => member.cameraIndex != null).toList();
       if (state.expectedCameraCount != 1 ||

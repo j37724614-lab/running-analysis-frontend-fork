@@ -132,7 +132,11 @@ class AnalysisRunController extends StateNotifier<AnalysisRunState> {
     _retryLocalSync(executor as AnalysisSyncRetryExecutor, pending.request, pending.bundlePath);
   }
 
+  /// Throws a [StateError], leaving any current run alone, when [mode] cannot analyse [request].
   Future<void> start(AnalysisMode mode, AnalysisRequest request) async {
+    if (!mode.canAnalyze(isLongJump: request.isLongJump)) {
+      throw StateError('A long jump can only be analysed by the server, not in ${mode.name} mode.');
+    }
     await _serverSubscription?.cancel();
     await _localSubscription?.cancel();
 

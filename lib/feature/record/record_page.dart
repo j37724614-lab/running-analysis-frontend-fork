@@ -191,6 +191,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         final String errorMsg;
         if (next == 'controlDenied') {
           errorMsg = l10n.controlDenied;
+        } else if (next == 'longJumpServerOnly') {
+          errorMsg = l10n.longJumpServerOnly;
         } else if (isKicked) {
           errorMsg = l10n.kickedByHost;
         } else if (isMissingCameras) {
@@ -1285,6 +1287,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     final l10n = context.l10n;
     final runners = ref.watch(uploadRunnerListProvider);
     final localEnabled = ref.watch(localAnalysisFeatureEnabledProvider);
+    final longJumpAllowed = state.analysisMode.canAnalyze(isLongJump: true);
     final analysisState = ref.watch(analysisRunControllerProvider);
 
     return Container(
@@ -1308,7 +1311,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 ButtonSegment(
                   value: AnalysisMode.local,
                   label: const Text('Local'),
-                  enabled: state.expectedCameraCount == 1,
+                  enabled:
+                      state.expectedCameraCount == 1 &&
+                      AnalysisMode.local.canAnalyze(isLongJump: state.isLongJump),
                 ),
               ],
               selected: {state.analysisMode},
@@ -1325,6 +1330,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                 color: state.expectedCameraCount == 1 ? Colors.black54 : Colors.orange[800],
               ),
             ),
+            if (state.isLongJump || !longJumpAllowed)
+              Text(l10n.longJumpServerOnly, textAlign: TextAlign.center),
           ],
           Wrap(
             spacing: 16,
@@ -1521,7 +1528,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   ),
                   subtitle: Text(l10n.longJumpModeDescription),
                   value: state.isLongJump,
-                  onChanged: controller.setLongJump,
+                  // always possible to switch off, whatever the last host left here
+                  onChanged: longJumpAllowed || state.isLongJump ? controller.setLongJump : null,
                 ),
               ),
             ],

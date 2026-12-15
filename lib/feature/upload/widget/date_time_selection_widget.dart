@@ -33,7 +33,9 @@ class DateTimeSelectionWidget extends StatelessWidget {
   final String note;
   final Function(String) onNoteSelected;
   final bool isLongJump;
-  final ValueChanged<bool> onLongJumpChanged;
+
+  /// Null when the chosen analysis cannot measure a long jump: the switch is then disabled.
+  final ValueChanged<bool>? onLongJumpChanged;
   final String runningDirection;
   final ValueChanged<String> onRunningDirectionChanged;
 
