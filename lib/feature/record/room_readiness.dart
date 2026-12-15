@@ -27,6 +27,8 @@ class RoomReadiness {
       if (_cameras.where((camera) => camera.cameraIndex == index).length > 1) index,
   ];
 
+  bool isDuplicated(int? cameraIndex) => duplicatedIndexes.contains(cameraIndex);
+
   bool get _hostFilms => _state.isRecordingEnabled && _state.myCameraIndex != null;
 
   /// This phone films and is not held sideways, or has no anchors.

@@ -6,112 +6,129 @@ import 'package:frontend/feature/record/record_state.dart';
 
 import 'helpers/record_camera_page.dart';
 
+/// copyWith cannot clear the runner.
+RecordState _withoutRunner(RecordState host) => RecordState(
+  role: host.role,
+  status: host.status,
+  roomId: host.roomId,
+  expectedCameraCount: host.expectedCameraCount,
+  isRecordingEnabled: host.isRecordingEnabled,
+  myCameraIndex: host.myCameraIndex,
+  isPhysicallyReady: host.isPhysicallyReady,
+  anchorResult: host.anchorResult,
+  members: host.members,
+);
+
 void main() {
   void testPage(
     String description,
     Future<void> Function(RecordCameraPage page) body, {
     Size size = const Size(1200, 700),
+    bool showsRoom = false,
   }) {
     testWidgets(description, (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final page = RecordCameraPage(tester);
-      await body(page);
-      await page.close();
+      final page = RecordCameraPage(tester, showsRoom: showsRoom);
+      try {
+        await body(page);
+      } finally {
+        await page.close(); // a notice left open would hide those of the next test
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
-  Future<void> pressStart(RecordCameraPage page) => page.tap(find.text(page.l10n.startRecording));
   int started(RecordCameraPage page) =>
       page.room.channels.isEmpty ? 0 : page.room.channel.sentData('startRecording').length;
 
-  group('the host presses start in full screen', () {
-    testPage('a ready room starts the take', (page) async {
-      await page.open(readyHost());
-      await page.enterFullScreen();
-      await pressStart(page);
-      expect(started(page), 1);
-    });
-
-    final problems =
-        <String, (RecordState Function(RecordState), String Function(RecordCameraPage))>{
-          'two phones at the same camera': (
-            (s) => s.copyWith(
-              members: [
-                ...s.members,
-                RecordMember(id: 'x', cameraIndex: 1, isReady: true),
-              ],
-            ),
-            (page) => page.l10n.duplicateCameraPositionError('${page.l10n.camera} 2'),
-          ),
-          'a camera not connected': (
-            (s) => s.copyWith(members: [s.members.first]),
-            (page) => page.l10n.camerasNotAllConnected(1, 2),
-          ),
-          'another camera not ready': (
-            (s) => s.copyWith(
-              members: [
-                s.members.first,
-                RecordMember(id: 'cam', cameraIndex: 1),
-              ],
-            ),
-            (page) => page.l10n.slavesNotReadyWarning('${page.l10n.camera} 2'),
-          ),
-          'its own anchors missing': (
-            (s) => s.copyWith(clearAnchor: true),
-            (page) => page.l10n.pleaseSetAnchorFullscreen,
-          ),
-          'the server has not heard yet that it is ready': (
-            (s) => s.copyWith(
-              members: [
-                RecordMember(id: 'host', cameraIndex: 0, isMaster: true),
-                s.members.last,
-              ],
-            ),
-            (page) => page.l10n.pleaseSetAnchorFullscreen,
-          ),
-          'held upright, without anchors, another camera not ready': (
-            (s) => s.copyWith(
-              clearAnchor: true,
-              isPhysicallyReady: false,
-              members: [
-                s.members.first,
-                RecordMember(id: 'cam', cameraIndex: 1),
-              ],
-            ),
-            (page) =>
-                '${page.l10n.orientationLandscapeRequired}\n${page.l10n.pleaseSetAnchorFullscreen}\n'
-                '${page.l10n.slavesNotReadyWarning('${page.l10n.camera} 2')}',
-          ),
-        };
-    problems.forEach((name, problem) {
-      testPage('$name: says so and does not start', (page) async {
-        await page.open(problem.$1(readyHost()));
-        await page.enterFullScreen();
-        await pressStart(page);
-        expect(find.text(problem.$2(page)), findsOneWidget);
-        expect(started(page), 0);
-      });
-    });
-
-    testPage('no runner chosen: says so and does not start', (page) async {
-      final host = readyHost();
-      await page.open(
-        RecordState(
-          role: host.role,
-          status: host.status,
-          roomId: host.roomId,
-          expectedCameraCount: 2,
-          members: host.members,
-        ),
+  // The host can start a take in the room page and in full screen, with the same checks.
+  for (final inFullScreen in [false, true]) {
+    void testStart(
+      String description,
+      RecordState Function(RecordState) change,
+      String Function(RecordCameraPage page)? problem, {
+      Size size = const Size(1200, 700),
+    }) {
+      final where = inFullScreen ? 'full screen' : 'room page';
+      testPage(
+        '$where, start pressed: $description',
+        (page) async {
+          await page.open(change(readyHost()));
+          if (inFullScreen) await page.enterFullScreen();
+          final button = find.text(
+            inFullScreen ? page.l10n.startRecording : page.l10n.startSyncRecording,
+          );
+          await page.tester.ensureVisible(button);
+          await page.tap(button);
+          if (problem == null) {
+            expect(started(page), 1);
+          } else {
+            expect(find.text(problem(page)), findsOneWidget);
+            expect(started(page), 0);
+          }
+        },
+        size: size,
+        showsRoom: !inFullScreen,
       );
-      await page.enterFullScreen();
-      await pressStart(page);
-      expect(find.text(page.l10n.pleaseSelectRunnerToRecord), findsOneWidget);
-      expect(started(page), 0);
+    }
+
+    testStart('a ready room starts the take', (s) => s, null);
+    testStart('no runner chosen', (s) => _withoutRunner(s), (page) {
+      return inFullScreen ? page.l10n.pleaseSelectRunnerToRecord : page.l10n.selectRunnerRequired;
     });
-  });
+    testStart(
+      'two phones at the same camera',
+      (s) => s.copyWith(
+        members: [
+          ...s.members,
+          RecordMember(id: 'x', cameraIndex: 1, isReady: true),
+        ],
+      ),
+      (page) => page.l10n.duplicateCameraPositionError('${page.l10n.camera} 2'),
+    );
+    testStart('a camera not connected', (s) => s.copyWith(members: [s.members.first]), (page) {
+      return inFullScreen
+          ? page.l10n.camerasNotAllConnected(1, 2)
+          : '${page.l10n.cameraNotAssigned} (1/2)';
+    });
+    testStart(
+      'another camera not ready',
+      (s) => s.copyWith(
+        members: [
+          s.members.first,
+          RecordMember(id: 'cam', cameraIndex: 1),
+        ],
+      ),
+      (page) => page.l10n.slavesNotReadyWarning('${page.l10n.camera} 2'),
+    );
+    testStart(
+      'held upright, without anchors, another camera not ready',
+      (s) => s.copyWith(
+        clearAnchor: true,
+        isPhysicallyReady: false,
+        members: [
+          s.members.first,
+          RecordMember(id: 'cam', cameraIndex: 1),
+        ],
+      ),
+      (page) =>
+          '${page.l10n.orientationLandscapeRequired}\n${page.l10n.pleaseSetAnchorFullscreen}\n'
+          '${page.l10n.slavesNotReadyWarning('${page.l10n.camera} 2')}',
+      // the room page looks at the screen itself to see how the phone is held
+      size: inFullScreen ? const Size(1200, 700) : const Size(500, 900),
+    );
+    testStart(
+      'the server has not heard yet that this phone is ready',
+      (s) => s.copyWith(
+        members: [
+          RecordMember(id: 'host', cameraIndex: 0, isMaster: true),
+          s.members.last,
+        ],
+      ),
+      (page) => page.l10n.pleaseSetAnchorFullscreen,
+    );
+  }
 
   testPage('only the host has the start button, and only in full screen', (page) async {
     await page.open(readyHost());

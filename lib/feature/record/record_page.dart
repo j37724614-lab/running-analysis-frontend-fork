@@ -17,6 +17,8 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/leave_room_warning.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/room_readiness.dart';
+import 'package:frontend/feature/record/start_take.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
@@ -596,38 +598,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   Widget _buildRoomView(RecordState state, RecordController controller, {bool isTourDemo = false}) {
     final l10n = context.l10n;
     final analysisState = ref.watch(analysisRunControllerProvider);
-    final connectedCameraIndexes = state.members
-        .map((m) => m.cameraIndex)
-        .whereType<int>()
-        .where((i) => i >= 0 && i < state.expectedCameraCount)
-        .toSet();
-    final areAllCamerasConnected =
-        state.expectedCameraCount > 0 &&
-        List.generate(
-          state.expectedCameraCount,
-          (i) => i,
-        ).every((i) => connectedCameraIndexes.contains(i));
-
-    final participatingMembers = state.members.where(
-      (m) =>
-          m.cameraIndex != null &&
-          m.cameraIndex! >= 0 &&
-          m.cameraIndex! < state.expectedCameraCount,
-    );
-    final isMasterCamera = state.isRecordingEnabled && state.myCameraIndex != null;
-    final isMasterReady = !isMasterCamera || (state.isPhysicallyReady && state.anchorIsSet);
-    final areAllParticipatingReady = isMasterReady && participatingMembers.every((m) => m.isReady);
-
-    final Map<int, int> cameraIndexCounts = {};
-    for (final m in participatingMembers) {
-      final idx = m.cameraIndex!;
-      cameraIndexCounts[idx] = (cameraIndexCounts[idx] ?? 0) + 1;
-    }
-    final duplicateCameraIndexes =
-        cameraIndexCounts.entries.where((e) => e.value > 1).map((e) => e.key).toList()..sort();
-    final hasDuplicateCameras = duplicateCameraIndexes.isNotEmpty;
-    final isMyCameraDuplicated =
-        state.myCameraIndex != null && (cameraIndexCounts[state.myCameraIndex!] ?? 0) > 1;
+    final room = RoomReadiness(state);
+    final isMyCameraDuplicated = room.isDuplicated(state.myCameraIndex);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -951,9 +923,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                       member.cameraIndex != null &&
                                       member.cameraIndex! >= 0 &&
                                       member.cameraIndex! < state.expectedCameraCount;
-                                  final isDuplicateCamera =
-                                      hasCamera &&
-                                      (cameraIndexCounts[member.cameraIndex!] ?? 0) > 1;
+                                  final isDuplicateCamera = room.isDuplicated(member.cameraIndex);
                                   // A host that is not recording needs no camera; everyone else
                                   // needs a unique, valid position and to report ready.
                                   final isMemberReady = member.isMaster && !hasCamera
@@ -1231,104 +1201,14 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 borderRadius: BorderRadius.circular(30),
                               ),
                             ),
-                            onPressed: () {
-                              if (state.runnerId == null) {
-                                toastification.show(
-                                  context: context,
-                                  title: const Text(
-                                    'Error',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  description: Text(l10n.selectRunnerRequired),
-                                  type: ToastificationType.error,
-                                  style: ToastificationStyle.minimal,
-                                  alignment: Alignment.bottomCenter,
-                                  autoCloseDuration: const Duration(seconds: 4),
-                                );
-                                return;
-                              }
-                              if (hasDuplicateCameras) {
-                                final duplicateNames = duplicateCameraIndexes
-                                    .map((i) => '${l10n.camera} ${i + 1}')
-                                    .join('、');
-                                toastification.show(
-                                  context: context,
-                                  title: const Text(
-                                    'Error',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  description: Text(
-                                    l10n.duplicateCameraPositionError(duplicateNames),
-                                  ),
-                                  type: ToastificationType.error,
-                                  style: ToastificationStyle.minimal,
-                                  alignment: Alignment.bottomCenter,
-                                  autoCloseDuration: const Duration(seconds: 4),
-                                );
-                                return;
-                              }
-                              if (!areAllCamerasConnected) {
-                                toastification.show(
-                                  context: context,
-                                  title: const Text(
-                                    'Error',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  description: Text(
-                                    '${l10n.cameraNotAssigned} (${connectedCameraIndexes.length}/${state.expectedCameraCount})',
-                                  ),
-                                  type: ToastificationType.error,
-                                  style: ToastificationStyle.minimal,
-                                  alignment: Alignment.bottomCenter,
-                                  autoCloseDuration: const Duration(seconds: 4),
-                                );
-                                return;
-                              }
-
-                              if (!areAllParticipatingReady) {
-                                final isMasterNotReady =
-                                    isMasterCamera &&
-                                    (!state.isPhysicallyReady || !state.anchorIsSet);
-                                final notReadySlaves = participatingMembers
-                                    .where((m) => !m.isReady && !(m.isMaster && isMasterCamera))
-                                    .toList();
-                                final masterNotReadyMsg =
-                                    !state.isPhysicallyReady && !state.anchorIsSet
-                                    ? '${l10n.orientationLandscapeRequired}\n${l10n.pleaseSetAnchorFullscreen}'
-                                    : (!state.isPhysicallyReady
-                                          ? l10n.orientationLandscapeRequired
-                                          : l10n.pleaseSetAnchorFullscreen);
-
-                                final String warningMsg;
-                                if (notReadySlaves.isNotEmpty) {
-                                  final cameraNames = notReadySlaves
-                                      .map((m) => '${l10n.camera} ${(m.cameraIndex ?? 0) + 1}')
-                                      .join('、');
-                                  warningMsg = isMasterNotReady
-                                      ? '$masterNotReadyMsg\n${l10n.slavesNotReadyWarning(cameraNames)}'
-                                      : l10n.slavesNotReadyWarning(cameraNames);
-                                } else {
-                                  warningMsg = masterNotReadyMsg;
-                                }
-
-                                controller.notifyNotReady();
-
-                                toastification.show(
-                                  context: context,
-                                  title: const Text(
-                                    'Warning',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  description: Text(warningMsg),
-                                  alignment: Alignment.bottomCenter,
-                                  type: ToastificationType.warning,
-                                  style: ToastificationStyle.minimal,
-                                  autoCloseDuration: const Duration(seconds: 4),
-                                );
-                                return;
-                              }
-                              controller.startRecording();
-                            },
+                            onPressed: () => startTakeIfReady(
+                              context,
+                              state: state,
+                              controller: controller,
+                              noRunnerNotice: l10n.selectRunnerRequired,
+                              notConnectedNotice: (connected, total) =>
+                                  '${l10n.cameraNotAssigned} ($connected/$total)',
+                            ),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
@@ -1743,7 +1623,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
               ),
             ],
           ),
-          if (state.analysisMode == AnalysisMode.server) _buildSlowNetworkControls(state, controller),
+          if (state.analysisMode == AnalysisMode.server)
+            _buildSlowNetworkControls(state, controller),
         ],
       ),
     );

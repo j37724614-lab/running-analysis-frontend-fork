@@ -1,10 +1,14 @@
 // ignore_for_file: depend_on_referenced_packages, invalid_use_of_protected_member
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/record_page.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
@@ -46,10 +50,13 @@ RecordState readyHost() => RecordState(
   ],
 );
 
-/// The recording page's camera on a fake phone, in a room whose state the test sets.
+/// The recording page's camera on a fake phone, in a room whose state the test sets; with
+/// [showsRoom] the whole page of the room around it.
 class RecordCameraPage {
-  RecordCameraPage(this.tester, {FakeCamera? camera})
+  RecordCameraPage(this.tester, {FakeCamera? camera, this.showsRoom = false})
     : camera = camera ?? FakeCamera(kTestPicture, maxZoom: 5, hasUltraWide: true);
+
+  final bool showsRoom;
 
   final WidgetTester tester;
   final FakeCamera camera;
@@ -59,10 +66,17 @@ class RecordCameraPage {
   RecordState get state => room.state;
   set state(RecordState state) => room.controller.state = state;
 
+  FlutterExceptionHandler? _report;
+
   Future<void> open(RecordState initial) async {
+    _report = FlutterError.onError;
+    // The room page has list tiles on coloured boxes, which only Flutter's debug mode minds.
+    FlutterError.onError = (details) {
+      if (!'${details.exception}'.startsWith('ListTile background color')) _report?.call(details);
+    };
     CameraPlatform.instance = camera;
     fakePhonePlugins(tester);
-    room = RecordHarness();
+    room = RecordHarness(overrides: [backendProvider.overrideWithValue(FakeBackendRepo())]);
     state = initial;
     l10n = await AppLocalizations.delegate.load(const Locale('zh'));
     await tester.pumpWidget(
@@ -73,7 +87,12 @@ class RecordCameraPage {
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const Scaffold(body: Center(child: RecordCameraView())),
+            home: Scaffold(
+              body: showsRoom
+                  // of the room it is in, so the page neither joins it again nor starts its tour
+                  ? RecordPage(initialRoomId: initial.roomId)
+                  : const Center(child: RecordCameraView()),
+            ),
           ),
         ),
       ),
@@ -109,6 +128,7 @@ class RecordCameraPage {
   Future<void> close() async {
     await tester.pumpWidget(const SizedBox());
     room.container.dispose();
+    FlutterError.onError = _report;
     await tester.pump(const Duration(seconds: 10));
   }
 }

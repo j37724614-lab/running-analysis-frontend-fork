@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/auth/auth_state.dart';
 import 'package:frontend/feature/record/record_controller.dart';
@@ -86,9 +87,10 @@ class RecordHarness {
   int? freeStorageBytes;
   late final ProviderContainer container;
 
-  RecordHarness() {
+  RecordHarness({List<Override> overrides = const []}) {
     container = ProviderContainer(
       overrides: [
+        ...overrides,
         authProvider.overrideWith(_TestAuthNotifier.new),
         recordControllerProvider.overrideWith(
           (ref) => RecordController(
