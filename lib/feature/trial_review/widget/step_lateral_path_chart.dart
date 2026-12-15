@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:frontend/l10n/generated/app_localizations.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/chart_card.dart';
@@ -41,18 +43,19 @@ class StepLateralPathChart extends StatelessWidget {
     final allPoints = _buildPoints(chronologicalSteps(data));
 
     if (allPoints.isEmpty) {
-      return const ChartCard(
-        title: '同步腳步俯視路徑（固定比例，公尺）',
-        child: Center(child: Text('沒有可顯示的資料（需使用 6 點校正）')),
+      return ChartCard(
+        title: context.l10n.reviewFootpath,
+        child: Center(child: Text(context.l10n.reviewNoFootpath)),
       );
     }
 
     final controller = playbackController;
     if (controller == null || controller.managers.isEmpty) {
       return _buildChart(
+        context,
         allPoints: allPoints,
         visiblePoints: allPoints,
-        syncLabel: '等待影片同步',
+        syncLabel: context.l10n.reviewWaitingForVideo,
         runwayWidthM: _anyRunwayWidthM(data.runwayWidthByCam),
       );
     }
@@ -82,10 +85,13 @@ class StepLateralPathChart extends StatelessWidget {
                 ? _buildPoints(visibleSteps)
                 : _buildPoints(visibleSteps.where((s) => s.cam == activeIndex));
             return _buildChart(
+              context,
               allPoints: scalePoints,
               visiblePoints: visiblePoints,
-              syncLabel: 'Cam ${activeIndex + 1} · ${_formatDuration(videoController.value.position)}',
-              runwayWidthM: data.runwayWidthByCam?[activeIndex] ?? _anyRunwayWidthM(data.runwayWidthByCam),
+              syncLabel:
+                  'Cam ${activeIndex + 1} · ${_formatDuration(videoController.value.position)}',
+              runwayWidthM:
+                  data.runwayWidthByCam?[activeIndex] ?? _anyRunwayWidthM(data.runwayWidthByCam),
             );
           },
         );
@@ -97,16 +103,18 @@ class StepLateralPathChart extends StatelessWidget {
   /// camera) or as a fallback when the active camera's own anchors are
   /// missing -- every camera calibrates the same physical lane, so any
   /// entry is the operator's real measurement, not a guess.
-  double? _anyRunwayWidthM(Map<int, double>? byCam) => byCam == null || byCam.isEmpty ? null : byCam.values.first;
+  double? _anyRunwayWidthM(Map<int, double>? byCam) =>
+      byCam == null || byCam.isEmpty ? null : byCam.values.first;
 
-  Widget _buildChart({
+  Widget _buildChart(
+    BuildContext context, {
     required List<_LandingPoint> allPoints,
     required List<_LandingPoint> visiblePoints,
     required String syncLabel,
     double? runwayWidthM,
   }) {
     return ChartCard(
-      title: '同步腳步俯視路徑（固定比例，公尺）',
+      title: context.l10n.reviewFootpath,
       legend: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -114,10 +122,10 @@ class StepLateralPathChart extends StatelessWidget {
         runSpacing: 4,
         children: [
           legendDot(_kLeftFootColor),
-          const Text('左腳', style: TextStyle(fontSize: 12)),
+          Text(context.l10n.reviewLeftFoot, style: TextStyle(fontSize: 12)),
           const SizedBox(width: 10),
           legendDot(_kRightFootColor),
-          const Text('右腳', style: TextStyle(fontSize: 12)),
+          Text(context.l10n.reviewRightFoot, style: TextStyle(fontSize: 12)),
           const SizedBox(width: 10),
           const Icon(Icons.sync, size: 14),
           Text(syncLabel, style: const TextStyle(fontSize: 12)),
@@ -126,7 +134,12 @@ class StepLateralPathChart extends StatelessWidget {
       height: 240,
       child: CustomPaint(
         size: Size.infinite,
-        painter: _FootprintTrailPainter(allPoints: allPoints, visiblePoints: visiblePoints, runwayWidthM: runwayWidthM),
+        painter: _FootprintTrailPainter(
+          l10n: context.l10n,
+          allPoints: allPoints,
+          visiblePoints: visiblePoints,
+          runwayWidthM: runwayWidthM,
+        ),
       ),
     );
   }
@@ -213,11 +226,17 @@ String _formatMeters(double valueM) {
 }
 
 class _FootprintTrailPainter extends CustomPainter {
+  final AppLocalizations l10n;
   final List<_LandingPoint> allPoints;
   final List<_LandingPoint> visiblePoints;
   final double? runwayWidthM;
 
-  _FootprintTrailPainter({required this.allPoints, required this.visiblePoints, this.runwayWidthM});
+  _FootprintTrailPainter({
+    required this.l10n,
+    required this.allPoints,
+    required this.visiblePoints,
+    this.runwayWidthM,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -264,14 +283,19 @@ class _FootprintTrailPainter extends CustomPainter {
     // Equal scale on both axes -- like the reference video, the runway is
     // never stretched. Whichever axis is the tighter fit sets the scale;
     // the plot area is then centered within the looser axis's slack.
-    final pxPerMeter = (availWidth / spanX < availHeight / spanY) ? availWidth / spanX : availHeight / spanY;
+    final pxPerMeter = (availWidth / spanX < availHeight / spanY)
+        ? availWidth / spanX
+        : availHeight / spanY;
     final plotWidth = spanX * pxPerMeter;
     final plotHeight = spanY * pxPerMeter;
     final plotLeft = leftGutter + (availWidth - plotWidth) / 2;
     final plotTop = topPadding + (availHeight - plotHeight) / 2;
 
     Offset toCanvas(double worldX, double worldY) {
-      return Offset(plotLeft + (worldX - minX) * pxPerMeter, plotTop + (worldY - minY) * pxPerMeter);
+      return Offset(
+        plotLeft + (worldX - minX) * pxPerMeter,
+        plotTop + (worldY - minY) * pxPerMeter,
+      );
     }
 
     void drawText(
@@ -378,7 +402,7 @@ class _FootprintTrailPainter extends CustomPainter {
       }
       final label = TextPainter(
         text: TextSpan(
-          text: '寬 ${width.toStringAsFixed(2)}m',
+          text: l10n.reviewRunwayWidth(width.toStringAsFixed(2)),
           style: const TextStyle(color: _kAxisLabelColor, fontSize: 9),
         ),
         textDirection: TextDirection.ltr,
@@ -473,6 +497,7 @@ class _FootprintTrailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FootprintTrailPainter old) =>
+      old.l10n != l10n ||
       old.allPoints != allPoints ||
       old.visiblePoints.length != visiblePoints.length ||
       old.runwayWidthM != runwayWidthM;

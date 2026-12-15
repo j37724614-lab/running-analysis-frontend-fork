@@ -56,6 +56,15 @@ final videoInfoProvider = FutureProvider.autoDispose.family<RunSessionInfo, Stri
   return info;
 }, retry: apiRetry);
 
+List<RunSessionInfo> newestSessionsFirst(List<RunSessionInfo> sessions) {
+  final indexed = sessions.indexed.toList()
+    ..sort((a, b) {
+      final byDate = b.$2.date.compareTo(a.$2.date);
+      return byDate == 0 ? a.$1.compareTo(b.$1) : byDate;
+    });
+  return indexed.map((entry) => entry.$2).toList();
+}
+
 final runnerHistoryProvider = FutureProvider.autoDispose.family<List<RunSessionInfo>, String>((
   ref,
   runnerId,
@@ -75,7 +84,7 @@ final runnerHistoryProvider = FutureProvider.autoDispose.family<List<RunSessionI
     ref.onDispose(timer.cancel);
   }
 
-  return history;
+  return newestSessionsFirst(history);
 }, retry: apiRetry);
 
 final runnerUnanalyzedHistoryProvider = FutureProvider.autoDispose

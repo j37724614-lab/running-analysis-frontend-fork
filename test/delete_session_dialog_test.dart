@@ -20,7 +20,7 @@ RunSessionInfo _session(String id) => RunSessionInfo(
   progress: 0,
 );
 
-/// Keeps one runner's history in memory, oldest first like the production backend.
+/// Keeps one runner's history in the backend's original order.
 class _HistoryBackend extends FakeBackendRepo {
   _HistoryBackend(List<String> ids) : history = ids.map(_session).toList();
 
@@ -93,6 +93,16 @@ void main() {
     await _confirm(tester);
 
     expect(container.read(playbackSelectedRunSessionIdProvider), 'b');
+  });
+
+  testWidgets('deleting uses the adjacent record in the displayed date order', (tester) async {
+    final backend = _HistoryBackend(['old', 'new', 'middle']);
+    backend.history[0].date = DateTime(2026, 12, 7);
+    backend.history[1].date = DateTime(2026, 12, 9);
+    final container = await _pump(tester, backend, 'middle');
+    await _confirm(tester);
+
+    expect(container.read(playbackSelectedRunSessionIdProvider), 'old');
   });
 
   testWidgets('deleting the only session clears the selection', (tester) async {

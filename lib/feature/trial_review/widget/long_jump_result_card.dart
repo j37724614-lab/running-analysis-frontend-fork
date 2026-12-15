@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:frontend/l10n/generated/app_localizations.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/utils/api_retry.dart';
@@ -15,9 +17,14 @@ import 'package:frontend/utils/net_utils.dart';
 /// before the long-jump step existed -- the backend then answers `null`). Network or server errors are
 /// errors (retried / refreshable), not "no result". Refetched when the session's status changes, so a
 /// trial opened while still processing shows its result once done.
-final longJumpResultProvider = FutureProvider.autoDispose.family<LongJumpResult?, String>((ref, runSessionId) async {
+final longJumpResultProvider = FutureProvider.autoDispose.family<LongJumpResult?, String>((
+  ref,
+  runSessionId,
+) async {
   ref.watch(videoInfoProvider(runSessionId).select((info) => info.value?.status));
-  final response = await NetUtils().reqeustData<dynamic>(API.getRunSessionLongJump(runSessionId)[1]);
+  final response = await NetUtils().reqeustData<dynamic>(
+    API.getRunSessionLongJump(runSessionId)[1],
+  );
   if (response is! Map) return null;
   return LongJumpResult.fromJson(Map<String, dynamic>.from(response));
 }, retry: apiRetry);
@@ -37,41 +44,43 @@ const _sand = Color(0xFFF1E3C4);
 const _landing = Color(0xFF1D4ED8);
 const _tabular = [ui.FontFeature.tabularFigures()];
 
-const _warningText = {
-  'no_pit_calibration': '這次沒有沙坑標定，無法換算距離。',
-  'landing_before_pit_edge': '落點換算後在沙坑邊之前（應在沙坑內），沙坑標定可能有誤，進沙坑距離以 0 計。',
-  'invalid_timestamps': '影片時間資訊異常，無法分析。',
-  'landing_outside_calibration': '落點在沙坑標定範圍外，距離可能不準。',
-  'calibration_inconsistent': '沙坑標定點彼此不一致，請確認中間兩點有拉到量好的位置。',
-  'takeoff_toe_off_board': '標定自我檢查沒通過：起跳點換算後不在踏板上（應在沙坑外約 2 m），沙坑點或尺寸可能標錯。',
-  'no_takeoff_toe': '離板時腳尖看不清楚，算不出起跳點。',
-  'no_landing_heel': '落沙時腳跟看不清楚，無法換算距離。',
-  'no_sand_landing': '沒有找到落沙的那一幀。',
-  'takeoff_near_line': '起跳腳尖距離起跳線不到 3 cm，在骨架點的誤差範圍內，建議看影片確認。',
-  'board_offset_mismatch': '影片中偵測到的踏板位置，和沙坑標定換算的「踏板在沙坑前 2 m」對不起來，請確認沙坑尺寸或標定點。',
-  'sand_mark_far_behind_heel': '人物分割找到的沙坑痕跡離腳跟太遠，判定為分割錯誤，改用腳跟計算。',
-  'segmentation_unavailable': '伺服器沒有人物分割模型，落點只用腳跟計算。',
-  'sand_trace_unconfirmed': '沙痕證據不足，距離暫用首次落沙的腳跟估計。',
-  'sand_trace_occluded': '沙痕被遮擋，落點依連續影格的身體接觸位置推估。',
-  'board_partly_covered': '白色踏板被輔助板蓋住，起跳線由露出的一小段白板推算；起跳腳若踩在輔助板上（比地面高），離線距離可能偏差約 10–20 cm。',
-  'too_few_pose_frames': '骨架幀數太少，無法分析。',
-  'run_direction_mismatch': '有相機偵測到的跑步方向與設定相反，已依實際方向分析；請確認「跑步方向」設定，或那台相機是否架在跑道另一側。',
-  'approach_board_step_not_seen_by_runway_camera':
-      '助跑機沒有拍到踩板那一步，最後三步的步幅與助跑速度無法量測（沙坑機沒有助跑道的標定，不用它推算）。請讓助跑機拍到起跳板和板後約 2 公尺。',
-  'approach_runway_partial': '助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。',
-  'approach_runway_no_homography': '助跑機沒有標定（錨點），最後三步無法量測。',
-  'approach_runway_no_pose': '助跑機沒有追蹤到選手，最後三步無法量測。',
-  'approach_from_board_step_not_line': '沒有偵測到起跳線，最後幾步的位置以踩板的腳尖為 0 點。',
+String _warningText(AppLocalizations l10n, String code) => switch (code) {
+  'no_pit_calibration' => l10n.reviewWarningNoPitCalibration,
+  'landing_before_pit_edge' => l10n.reviewWarningLandingBeforePitEdge,
+  'invalid_timestamps' => l10n.reviewWarningInvalidTimestamps,
+  'landing_outside_calibration' => l10n.reviewWarningLandingOutsideCalibration,
+  'calibration_inconsistent' => l10n.reviewWarningCalibrationInconsistent,
+  'takeoff_toe_off_board' => l10n.reviewWarningTakeoffToeOffBoard,
+  'no_takeoff_toe' => l10n.reviewWarningNoTakeoffToe,
+  'no_landing_heel' => l10n.reviewWarningNoLandingHeel,
+  'no_sand_landing' => l10n.reviewWarningNoSandLanding,
+  'takeoff_near_line' => l10n.reviewWarningTakeoffNearLine,
+  'board_offset_mismatch' => l10n.reviewWarningBoardOffsetMismatch,
+  'sand_mark_far_behind_heel' => l10n.reviewWarningSandMarkFarBehindHeel,
+  'segmentation_unavailable' => l10n.reviewWarningSegmentationUnavailable,
+  'sand_trace_unconfirmed' => l10n.reviewWarningSandTraceUnconfirmed,
+  'sand_trace_occluded' => l10n.reviewWarningSandTraceOccluded,
+  'board_partly_covered' => l10n.reviewWarningBoardPartlyCovered,
+  'too_few_pose_frames' => l10n.reviewWarningTooFewPoseFrames,
+  'run_direction_mismatch' => l10n.reviewWarningRunDirectionMismatch,
+  'approach_board_step_not_seen_by_runway_camera' =>
+    l10n.reviewWarningApproachBoardStepNotSeenByRunwayCamera,
+  'approach_runway_partial' => l10n.reviewWarningApproachRunwayPartial,
+  'approach_runway_no_homography' => l10n.reviewWarningApproachRunwayNoHomography,
+  'approach_runway_no_pose' => l10n.reviewWarningApproachRunwayNoPose,
+  'approach_from_board_step_not_line' => l10n.reviewWarningApproachFromBoardStepNotLine,
+  _ => code,
 };
 
 String _cm(double m) => '${(m.abs() * 100).round()} cm';
 
 /// Approach-speed caption: how many of the last three strides were measured.
-String _approachNote(List<double> strides) {
+String _approachNote(AppLocalizations l10n, List<double> strides) {
   final n = strides.where((v) => v > 0).length;
-  if (n == 0) return '無法量測';
-  return n >= 3 ? '最後三步平均' : '最後 $n 步平均';
+  if (n == 0) return l10n.reviewCannotMeasure;
+  return n >= 3 ? l10n.reviewLastThreeAverage : l10n.reviewLastStepsAverage(n);
 }
+
 String _s(double? v) => v == null ? '—' : v.toStringAsFixed(2);
 
 // ── Card ─────────────────────────────────────────────────────
@@ -144,18 +153,30 @@ class LongJumpResultView extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _line),
-        boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))],
+        boxShadow: const [
+          BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4)),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(result: result, issueCount: issues.length, onTap: onToggleIssues, expanded: showIssues),
+            _Header(
+              result: result,
+              issueCount: issues.length,
+              onTap: onToggleIssues,
+              expanded: showIssues,
+            ),
             if (showIssues && issues.isNotEmpty) _IssueList(issues: issues),
             const SizedBox(height: 14),
             if (result.jumped)
-              _JumpView(result: result, imageUrl: imageUrl, takeoffImageUrl: takeoffImageUrl, showDiagram: showDiagram)
+              _JumpView(
+                result: result,
+                imageUrl: imageUrl,
+                takeoffImageUrl: takeoffImageUrl,
+                showDiagram: showDiagram,
+              )
             else if (result.failure != null)
               _FailureView(
                 failure: result.failure!,
@@ -164,7 +185,7 @@ class LongJumpResultView extends StatelessWidget {
                 mirror: result.runDirection == 'left',
               )
             else
-              const Text('這次試跳無法分析（追蹤中斷或資料不足）', style: TextStyle(color: _ink2)),
+              Text(context.l10n.reviewTrackingUnavailable, style: TextStyle(color: _ink2)),
           ],
         ),
       ),
@@ -178,7 +199,12 @@ class _Header extends StatelessWidget {
   final VoidCallback? onTap;
   final bool expanded;
 
-  const _Header({required this.result, required this.issueCount, this.onTap, required this.expanded});
+  const _Header({
+    required this.result,
+    required this.issueCount,
+    this.onTap,
+    required this.expanded,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -186,31 +212,44 @@ class _Header extends StatelessWidget {
     // without a detected board the line position is only estimated from the pit calibration
     final suspected = result.isJump && result.takeoff == null && behind != null && behind < 0;
     final (label, icon, color) = switch (result.status) {
-      'foul' => ('犯規 · 越線', Icons.flag, _bad),
-      'jump' when suspected => ('疑似超線', Icons.flag_outlined, _warn),
-      'jump' when result.takeoff == null => ('完成試跳 · 未判踩線', Icons.check_circle_outline, _ink2),
-      'jump' => ('有效試跳', Icons.check_circle, _good),
-      'no_takeoff' => ('未起跳', Icons.do_not_disturb_on, _warn),
-      'tracking_lost' => ('無法分析', Icons.help, _muted),
-      _ => ('分析失敗', Icons.error, _muted),
+      'foul' => (context.l10n.reviewFoulOverLine, Icons.flag, _bad),
+      'jump' when suspected => (context.l10n.reviewPossibleFoul, Icons.flag_outlined, _warn),
+      'jump' when result.takeoff == null => (
+        context.l10n.reviewLineNotJudged,
+        Icons.check_circle_outline,
+        _ink2,
+      ),
+      'jump' => (context.l10n.reviewValidJump, Icons.check_circle, _good),
+      'no_takeoff' => (context.l10n.reviewNoTakeoff, Icons.do_not_disturb_on, _warn),
+      'tracking_lost' => (context.l10n.reviewCannotAnalyze, Icons.help, _muted),
+      _ => (context.l10n.analysisFailedTitle, Icons.error, _muted),
     };
-    return Row(
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 10,
+      runSpacing: 6,
       children: [
-        const Text(
-          '跳遠分析',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              context.l10n.reviewLongJumpAnalysis,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _ink),
+            ),
+            _Pill(label: label, icon: icon, color: color, filled: true),
+          ],
         ),
-        const SizedBox(width: 10),
-        _Pill(label: label, icon: icon, color: color, filled: true),
-        const Spacer(),
         if (issueCount == 0)
-          const _Pill(label: '資料品質良好', icon: Icons.verified, color: _good)
+          _Pill(label: context.l10n.reviewGoodData, icon: Icons.verified, color: _good)
         else
           InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(20),
             child: _Pill(
-              label: '需確認 $issueCount 項',
+              label: context.l10n.reviewIssues(issueCount),
               icon: expanded ? Icons.expand_less : Icons.expand_more,
               color: _warn,
             ),
@@ -262,7 +301,10 @@ class _IssueList extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFFFFFBEB), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -270,7 +312,7 @@ class _IssueList extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
-                '• ${_warningText[issue] ?? issue}',
+                '• ${_warningText(context.l10n, issue)}',
                 style: const TextStyle(fontSize: 12, color: Color(0xFF78350F), height: 1.4),
               ),
             ),
@@ -288,7 +330,12 @@ class _JumpView extends StatelessWidget {
   final String? takeoffImageUrl;
   final bool showDiagram;
 
-  const _JumpView({required this.result, this.imageUrl, this.takeoffImageUrl, this.showDiagram = true});
+  const _JumpView({
+    required this.result,
+    this.imageUrl,
+    this.takeoffImageUrl,
+    this.showDiagram = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -298,16 +345,16 @@ class _JumpView extends StatelessWidget {
     final verdict = <String>[
       if (behind != null)
         behind < 0
-            ? '腳尖超過起跳線 ${_cm(behind)}'
+            ? context.l10n.reviewToePastDistance(_cm(behind))
             : behind <= 0.10
-            ? '踩板精準，線後僅 ${_cm(behind)}'
-            : '起跳點在線後 ${_cm(behind)}',
-      if (r.flightTimeS != null) '騰空 ${_s(r.flightTimeS)} 秒',
-      if (r.takeoff == null) '影片中找不到白色踏板，未判定是否踩線',
+            ? context.l10n.reviewAccurateTakeoff(_cm(behind))
+            : context.l10n.reviewTakeoffBehind(_cm(behind)),
+      if (r.flightTimeS != null) context.l10n.reviewFlightSeconds(_s(r.flightTimeS)),
+      if (r.takeoff == null) context.l10n.reviewBoardNotFound,
     ].join('　·　');
     final landingMethod = switch (r.landingSource) {
-      'segmentation' => '人物分割估計',
-      'heel' => '關鍵點估計',
+      'segmentation' => context.l10n.reviewPersonSegmentation,
+      'heel' => context.l10n.reviewKeypointEstimate,
       _ => null,
     };
     final contactTrial = r.contactPartTrial;
@@ -320,16 +367,16 @@ class _JumpView extends StatelessWidget {
           if (takeoffImageUrl != null) ...[
             const SizedBox(height: 12),
             _Evidence(
-              title: '起跳檢查（判定依據）',
+              title: context.l10n.reviewTakeoffEvidence,
               caption: r.takeoff?.partialBoard ?? false
-                  ? '黃框＝輔助板旁露出的白色踏板；紅線＝由它推出的起跳線；圓圈＝起跳腳尖；以沙坑標定換算'
-                  : '紅線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖；以國際標準踏板寬 20 cm 換算',
+                  ? context.l10n.reviewFoulPartialCaption
+                  : context.l10n.reviewFoulCaption,
               imageUrl: takeoffImageUrl!,
             ),
           ],
         ] else
           _Hero(
-            label: '正式成績',
+            label: context.l10n.reviewOfficialResult,
             value: r.officialM == null ? '—' : r.officialM!.toStringAsFixed(2),
             unit: r.officialM == null ? '' : 'm',
             caption: verdict,
@@ -345,25 +392,46 @@ class _JumpView extends StatelessWidget {
           tiles: [
             if (r.isFoul) ...[
               _Kpi(
-                label: '越線',
+                label: context.l10n.reviewOverLine,
                 value: behind == null || behind >= 0 ? '—' : '${(behind.abs() * 100).round()}',
                 unit: 'cm',
-                note: '腳尖超過起跳線',
+                note: context.l10n.reviewToeCrossedLine,
                 color: _bad,
               ),
             ],
-            _Kpi(label: '騰空時間', value: _s(r.flightTimeS), unit: 's', note: '離板 → 落沙'),
-            _Kpi(label: '觸板時間', value: _s(r.contactTimeS), unit: 's', note: '踩板 → 離板'),
-            _Kpi(label: '助跑速度', value: _s(r.approach?.speedMps), unit: 'm/s', note: _approachNote(strides)),
+            _Kpi(
+              label: context.l10n.reviewFlightTime,
+              value: _s(r.flightTimeS),
+              unit: 's',
+              note: context.l10n.reviewToeOffToSand,
+            ),
+            _Kpi(
+              label: context.l10n.reviewBoardContactTime,
+              value: _s(r.contactTimeS),
+              unit: 's',
+              note: context.l10n.reviewTouchdownToToeOff,
+            ),
+            _Kpi(
+              label: context.l10n.reviewApproachSpeed,
+              value: _s(r.approach?.speedMps),
+              unit: 'm/s',
+              note: _approachNote(context.l10n, strides),
+            ),
             if (!r.isFoul) ...[
               if (behind != null && behind < 0)
-                _Kpi(label: '超線', value: '${(behind.abs() * 100).round()}', unit: 'cm', note: '疑似犯規', color: _warn)
+                _Kpi(
+                  label: context.l10n.reviewOverLineShort,
+                  value: '${(behind.abs() * 100).round()}',
+                  unit: 'cm',
+                  note: context.l10n.reviewSuspectedFoul,
+                  color: _warn,
+                )
               else
                 _Kpi(
-                  label: '踏板損失',
+                  label: context.l10n.reviewBoardLoss,
                   value: behind == null ? '—' : '${(behind * 100).round()}',
                   unit: 'cm',
-                  note: '起跳點到起跳線',
+                  note: context.l10n.reviewPointToLine,
                   onTap: behind == null || r.officialM == null
                       ? null
                       : () => showBoardLossDetail(context, r, takeoffImageUrl: takeoffImageUrl),
@@ -371,9 +439,15 @@ class _JumpView extends StatelessWidget {
             ],
           ],
         ),
-        if (strides.any((v) => v > 0)) ...[const SizedBox(height: 14), _StrideRhythm(strides: strides)],
+        if (strides.any((v) => v > 0)) ...[
+          const SizedBox(height: 14),
+          _StrideRhythm(strides: strides),
+        ],
         // both phases must be real durations for a to-scale bar
-        if (r.contactTimeS != null && r.flightTimeS != null && r.contactTimeS! >= 0 && r.flightTimeS! > 0) ...[
+        if (r.contactTimeS != null &&
+            r.flightTimeS != null &&
+            r.contactTimeS! >= 0 &&
+            r.flightTimeS! > 0) ...[
           const SizedBox(height: 14),
           _PhaseBar(
             contactS: r.contactTimeS!,
@@ -388,28 +462,56 @@ class _JumpView extends StatelessWidget {
             images: [
               if (!r.isFoul && takeoffImageUrl != null)
                 (
-                  '起跳檢查圖',
+                  context.l10n.reviewTakeoffImage,
                   r.takeoff?.partialBoard ?? false
-                      ? '黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）'
-                      : '線＝起跳線；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）',
+                      ? context.l10n.reviewPartialCaption
+                      : context.l10n.reviewBoardCaption,
                   takeoffImageUrl!,
                 ),
-              ('落點檢查圖', '黃線每 1 m；紅圈＝量距落點', imageUrl!),
+              (context.l10n.reviewLandingImage, context.l10n.reviewLandingCaption, imageUrl!),
             ],
             rows: [
-              ('實際跳距（從起跳腳尖量）', r.actualM == null ? '—' : '${r.actualM!.toStringAsFixed(2)} m'),
-              ('正式量法（從起跳線量）', r.officialM == null ? '—' : '${r.officialM!.toStringAsFixed(2)} m'),
+              (
+                context.l10n.reviewActualFromToe,
+                r.actualM == null ? '—' : '${r.actualM!.toStringAsFixed(2)} m',
+              ),
+              (
+                context.l10n.reviewOfficialFromLine,
+                r.officialM == null ? '—' : '${r.officialM!.toStringAsFixed(2)} m',
+              ),
               if (r.actualSource != null)
-                ('腳尖位置依據', r.actualSource == 'pit_homography' ? '沙坑標定換算（影片中沒有踏板可對照）' : '對照踏板（板寬 20 cm）、踏板在沙坑前 2 m'),
-              ('進沙坑距離', r.landingIntoPitM == null ? '—' : '${r.landingIntoPitM!.toStringAsFixed(2)} m'),
-              ('踏板到沙坑', r.boardOffsetM == null ? '—' : '${r.boardOffsetM!.toStringAsFixed(2)} m'),
+                (
+                  context.l10n.reviewToeReference,
+                  r.actualSource == 'pit_homography'
+                      ? context.l10n.reviewPitScaleNoBoard
+                      : context.l10n.reviewBoardScale,
+                ),
+              (
+                context.l10n.reviewDistanceIntoPit,
+                r.landingIntoPitM == null ? '—' : '${r.landingIntoPitM!.toStringAsFixed(2)} m',
+              ),
+              (
+                context.l10n.reviewBoardToPit,
+                r.boardOffsetM == null ? '—' : '${r.boardOffsetM!.toStringAsFixed(2)} m',
+              ),
               if (r.takeoff?.toeToLineM != null && !r.takeoff!.partialBoard)
-                ('腳尖到起跳線（踏板寬換算）', _signedCm(r.takeoff!.toeToLineM!)),
-              if (r.takeoff?.toeToLineMPit != null) ('腳尖到起跳線（沙坑標定換算）', _signedCm(r.takeoff!.toeToLineMPit!)),
-              if (r.takeoff?.partialBoard ?? false) ('起跳線依據', '輔助板旁露出的白色踏板'),
+                (
+                  context.l10n.reviewToeDistanceBoard,
+                  _signedCm(context.l10n, r.takeoff!.toeToLineM!),
+                ),
+              if (r.takeoff?.toeToLineMPit != null)
+                (
+                  context.l10n.reviewToeDistancePit,
+                  _signedCm(context.l10n, r.takeoff!.toeToLineMPit!),
+                ),
+              if (r.takeoff?.partialBoard ?? false)
+                (context.l10n.reviewLineReference, context.l10n.reviewVisibleBoardStrip),
               if (r.takeoff?.boardLineToPitEdgeM != null)
-                ('偵測到的踏板離沙坑', '${r.takeoff!.boardLineToPitEdgeM!.toStringAsFixed(2)} m'),
-              if (landingMethod != null) ('落點依據', landingMethod),
+                (
+                  context.l10n.reviewDetectedBoardToPit,
+                  '${r.takeoff!.boardLineToPitEdgeM!.toStringAsFixed(2)} m',
+                ),
+              if (landingMethod != null) (context.l10n.reviewLandingReference, landingMethod),
             ],
           ),
       ],
@@ -425,15 +527,17 @@ class _LandingContactTrialSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final part = switch (trial.bodyPart) {
-      'foot' => '腳部',
-      'buttocks' => '臀部',
-      'hand' => '手部',
-      'knee' => '膝部',
-      'elbow' => '手肘',
-      'shoulder' => '肩部',
-      _ => '部位未確認',
+      'foot' => context.l10n.reviewContactFoot,
+      'buttocks' => context.l10n.reviewContactButtocks,
+      'hand' => context.l10n.reviewContactHand,
+      'knee' => context.l10n.reviewContactKnee,
+      'elbow' => context.l10n.reviewContactElbow,
+      'shoulder' => context.l10n.reviewContactShoulder,
+      _ => context.l10n.reviewContactUnknown,
     };
-    final shownPart = trial.evidence == 'tracked_contact' ? '$part（推定）' : part;
+    final shownPart = trial.evidence == 'tracked_contact'
+        ? context.l10n.reviewEstimatedPart(part)
+        : part;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(10)),
@@ -441,7 +545,10 @@ class _LandingContactTrialSummary extends StatelessWidget {
         spacing: 10,
         runSpacing: 4,
         children: [
-          const Text('落點接觸部位', style: TextStyle(fontWeight: FontWeight.w700, color: _ink2)),
+          Text(
+            context.l10n.reviewLandingBodyPart,
+            style: TextStyle(fontWeight: FontWeight.w700, color: _ink2),
+          ),
           Text(shownPart, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),
@@ -449,7 +556,8 @@ class _LandingContactTrialSummary extends StatelessWidget {
   }
 }
 
-String _signedCm(double m) => m < 0 ? '越線 ${_cm(m)}' : '線後 ${_cm(m)}';
+String _signedCm(AppLocalizations l10n, double m) =>
+    m < 0 ? l10n.reviewPastBy(_cm(m)) : l10n.reviewBehindBy(_cm(m));
 
 /// A foul: the measured distance stays the headline, flagged by the red judge's flag and how far past the line.
 class _FoulBanner extends StatelessWidget {
@@ -480,7 +588,10 @@ class _FoulBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('跳遠距離（從起跳線量）', style: TextStyle(fontSize: 12, color: _ink2, letterSpacing: 0.5)),
+                Text(
+                  context.l10n.reviewDistanceFromLine,
+                  style: TextStyle(fontSize: 12, color: _ink2, letterSpacing: 0.5),
+                ),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 12,
@@ -505,38 +616,52 @@ class _FoulBanner extends StatelessWidget {
                           const SizedBox(width: 6),
                           const Text(
                             'm',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: _ink2),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: _ink2,
+                            ),
                           ),
                         ],
                       ],
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(color: _bad, borderRadius: BorderRadius.circular(20)),
-                      child: const Text(
-                        '犯規 · 踩線',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                      decoration: BoxDecoration(
+                        color: _bad,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        context.l10n.reviewFoulBoard,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  cm == null ? '起跳腳越過起跳線' : '起跳腳尖越過起跳線 $cm cm',
+                  cm == null
+                      ? context.l10n.reviewFootCrossedLine
+                      : context.l10n.reviewToeCrossedBy(cm.toString()),
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: _bad),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   [
-                    if (result.actualM != null) '實際跳距（從腳尖量）${result.actualM!.toStringAsFixed(2)} m',
-                    '正式比賽中踩線犯規不計成績',
+                    if (result.actualM != null)
+                      context.l10n.reviewActualDistanceLabel(result.actualM!.toStringAsFixed(2)),
+                    context.l10n.reviewFoulNoResult,
                   ].join(' · '),
                   style: const TextStyle(fontSize: 12, color: _ink2),
                 ),
                 if (result.takeoff?.uncertain ?? false) ...[
                   const SizedBox(height: 4),
-                  const Text(
-                    '差距在骨架點誤差範圍內（< 3 cm），建議看影片確認',
+                  Text(
+                    context.l10n.reviewNearLineCaution,
                     style: TextStyle(fontSize: 12, color: _warn, fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -567,7 +692,14 @@ class _JudgeFlagPainter extends CustomPainter {
       ..moveTo(7, 4)
       ..cubicTo(7 + w * 0.35, 0, 7 + w * 0.65, 10, 7 + w, 5)
       ..lineTo(7 + w, 5 + size.height * 0.42)
-      ..cubicTo(7 + w * 0.65, 10 + size.height * 0.42, 7 + w * 0.35, size.height * 0.42, 7, 4 + size.height * 0.44)
+      ..cubicTo(
+        7 + w * 0.65,
+        10 + size.height * 0.42,
+        7 + w * 0.35,
+        size.height * 0.42,
+        7,
+        4 + size.height * 0.44,
+      )
       ..close();
     canvas.drawPath(flag, Paint()..color = color);
     canvas.drawPath(
@@ -610,7 +742,10 @@ class _Evidence extends StatelessWidget {
               height: 60,
               alignment: Alignment.center,
               color: _tile,
-              child: const Text('檢查圖載入失敗', style: TextStyle(fontSize: 12, color: _muted)),
+              child: Text(
+                context.l10n.reviewImageFailed,
+                style: TextStyle(fontSize: 12, color: _muted),
+              ),
             ),
           ),
         ),
@@ -629,7 +764,12 @@ class _FailureView extends StatelessWidget {
   final bool showDiagram;
   final bool mirror;
 
-  const _FailureView({required this.failure, this.imageUrl, this.showDiagram = true, this.mirror = false});
+  const _FailureView({
+    required this.failure,
+    this.imageUrl,
+    this.showDiagram = true,
+    this.mirror = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -639,13 +779,19 @@ class _FailureView extends StatelessWidget {
     String dist(LongJumpContact c) =>
         c.inMetres ? '${c.distance.toStringAsFixed(2)} m' : '${c.distance.toStringAsFixed(0)} px';
     final caption = last != null
-        ? '最後一步在起跳線前 ${dist(last)}，下一步直接越線，沒有騰空'
-        : '經過踏板時沒有騰空（最長離地 ${_s(f.longestAirborneS)} 秒）';
+        ? context.l10n.reviewNoTakeoffLastStep(dist(last))
+        : context.l10n.reviewNoTakeoffAirborne(_s(f.longestAirborneS));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Hero(label: '試跳結果', value: '未起跳', unit: '', caption: caption, color: _warn),
+        _Hero(
+          label: context.l10n.reviewAttemptResult,
+          value: context.l10n.reviewNoTakeoff,
+          unit: '',
+          caption: caption,
+          color: _warn,
+        ),
         if (showDiagram && f.contacts.isNotEmpty) ...[
           const SizedBox(height: 14),
           _JumpDiagram.forFailure(f, mirror: mirror),
@@ -654,20 +800,30 @@ class _FailureView extends StatelessWidget {
         _KpiGrid(
           tiles: [
             _Kpi(
-              label: '最長離地',
+              label: context.l10n.reviewLongestAirborne,
               value: _s(f.longestAirborneS),
               unit: 's',
-              note: '起跳需 ≥ ${_s(f.requiredAirborneS)} s',
+              note: context.l10n.reviewAirborneRequired(_s(f.requiredAirborneS)),
               color: _warn,
             ),
             _Kpi(
-              label: '最後一步離線',
+              label: context.l10n.reviewFinalStepClearance,
               value: last == null ? '—' : last.distance.toStringAsFixed(metres ? 2 : 0),
               unit: metres ? 'm' : 'px',
-              note: '越線前最後著地',
+              note: context.l10n.reviewFinalContactBeforeLine,
             ),
-            _Kpi(label: '越線後', value: f.contactsPastLine?.toString() ?? '—', unit: '步', note: '在沙坑裡繼續跑'),
-            _Kpi(label: '助跑速度', value: _s(f.approachSpeedMps), unit: 'm/s', note: '越線前最後幾步'),
+            _Kpi(
+              label: context.l10n.reviewPastLine,
+              value: f.contactsPastLine?.toString() ?? '—',
+              unit: context.l10n.reviewStepUnit,
+              note: context.l10n.reviewContinuedIntoPit,
+            ),
+            _Kpi(
+              label: context.l10n.reviewApproachSpeed,
+              value: _s(f.approachSpeedMps),
+              unit: 'm/s',
+              note: context.l10n.reviewApproachBeforeLine,
+            ),
           ],
         ),
         if (f.approachStrideLengthsM.any((v) => v > 0)) ...[
@@ -676,14 +832,30 @@ class _FailureView extends StatelessWidget {
         ],
         if (f.takeoffLineSource == null) ...[
           const SizedBox(height: 10),
-          const Text('沒有沙坑標定也沒找到踏板，無法判斷起跳線位置。', style: TextStyle(fontSize: 12, color: _ink2)),
+          Text(context.l10n.reviewNoPitOrBoard, style: TextStyle(fontSize: 12, color: _ink2)),
         ],
         if (imageUrl != null && f.lineCrossing != null && f.takeoffLineSource == 'pit_calibration')
           _Details(
-            images: [('過線檢查圖', '紅線＝起跳線；綠圈＝線前著地，紅圈＝越線後著地', imageUrl!)],
+            images: [
+              (
+                context.l10n.reviewLineCrossingImage,
+                context.l10n.reviewLineCrossingCaption,
+                imageUrl!,
+              ),
+            ],
             rows: [
-              ('經過起跳線', '${f.lineCrossing!.timeS.toStringAsFixed(2)} s（第 ${f.lineCrossing!.frame} 幀）'),
-              if (last != null) ('最後一步（線前）', '${last.timeS.toStringAsFixed(2)} s（第 ${last.frame} 幀）'),
+              (
+                context.l10n.reviewCrossedLine,
+                context.l10n.reviewTimeAndFrame(
+                  f.lineCrossing!.timeS.toStringAsFixed(2),
+                  f.lineCrossing!.frame,
+                ),
+              ),
+              if (last != null)
+                (
+                  context.l10n.reviewLastStepBeforeLine,
+                  context.l10n.reviewTimeAndFrame(last.timeS.toStringAsFixed(2), last.frame),
+                ),
             ],
           ),
       ],
@@ -813,7 +985,9 @@ class _KpiTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(tile.label, style: const TextStyle(fontSize: 12, color: _ink2))),
+              Expanded(
+                child: Text(tile.label, style: const TextStyle(fontSize: 12, color: _ink2)),
+              ),
               if (tile.onTap != null) const Icon(Icons.chevron_right, size: 16, color: _muted),
             ],
           ),
@@ -824,7 +998,12 @@ class _KpiTile extends StatelessWidget {
             children: [
               Text(
                 tile.value,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: tile.color, fontFeatures: _tabular),
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: tile.color,
+                  fontFeatures: _tabular,
+                ),
               ),
               const SizedBox(width: 3),
               Text(tile.unit, style: const TextStyle(fontSize: 12, color: _ink2)),
@@ -854,7 +1033,9 @@ class _StrideRhythm extends StatelessWidget {
     final n = strides.length;
     final labels = [
       for (var i = 0; i < n; i++)
-        i == n - 1 ? '最後一步' : '倒數第${const ['', '一', '二', '三', '四', '五', '六'][math.min(n - i, 6)]}步',
+        i == n - 1
+            ? context.l10n.reviewLastStride
+            : context.l10n.reviewNthLastStep(math.min(n - i, 6).toString()),
     ];
     final maxStride = math.max(strides.reduce(math.max), 1e-6);
     final rhythm = judge && n >= 2 && strides[n - 2] > strides[n - 1];
@@ -862,56 +1043,65 @@ class _StrideRhythm extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '最後幾步步幅',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink),
+            Text(
+              context.l10n.reviewLastStrides,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink),
             ),
-            const Spacer(),
-            if (judge && n >= 2)
-              Text(
-                rhythm ? '倒數第二步長、最後一步短：典型起跳節奏' : '最後一步沒有縮短',
-                style: TextStyle(fontSize: 11, color: rhythm ? _good : _ink2),
+            if (judge && n >= 2) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  rhythm
+                      ? context.l10n.reviewTypicalRhythm
+                      : context.l10n.reviewFinalStepNotShorter,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 11, color: rhythm ? _good : _ink2),
+                ),
               ),
+            ],
           ],
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 86,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < n; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${strides[i].toStringAsFixed(2)} m',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _ink,
-                          fontFeatures: _tabular,
-                        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < n; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${strides[i].toStringAsFixed(2)} m',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                        fontFeatures: _tabular,
                       ),
-                      const SizedBox(height: 3),
-                      Container(
-                        height: 42 * strides[i] / maxStride,
-                        decoration: BoxDecoration(
-                          color: i == n - 1 ? const Color(0xFF64748B) : const Color(0xFFCBD5E1),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                        ),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      height: 42 * strides[i] / maxStride,
+                      decoration: BoxDecoration(
+                        color: i == n - 1 ? const Color(0xFF64748B) : const Color(0xFFCBD5E1),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                       ),
-                      const SizedBox(height: 3),
-                      Text(labels[i], style: const TextStyle(fontSize: 11, color: _muted)),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: _muted),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ],
     );
@@ -937,8 +1127,8 @@ class _PhaseBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          '起跳階段',
+        Text(
+          context.l10n.reviewTakeoffPhases,
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _ink),
         ),
         const SizedBox(height: 8),
@@ -954,9 +1144,20 @@ class _PhaseBar extends StatelessWidget {
                     color: const Color(0xFF475569),
                     alignment: Alignment.center,
                     child: contactS / total > 0.12
-                        ? Text(
-                            '觸板 ${contactS.toStringAsFixed(2)} s',
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                context.l10n.reviewPhaseContact(contactS.toStringAsFixed(2)),
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           )
                         : null,
                   ),
@@ -968,8 +1169,12 @@ class _PhaseBar extends StatelessWidget {
                     color: const Color(0xFFDBEAFE),
                     alignment: Alignment.center,
                     child: Text(
-                      '騰空 ${flightS.toStringAsFixed(2)} s',
-                      style: const TextStyle(fontSize: 11, color: _landing, fontWeight: FontWeight.w700),
+                      context.l10n.reviewPhaseFlight(flightS.toStringAsFixed(2)),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _landing,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -986,12 +1191,15 @@ class _PhaseBar extends StatelessWidget {
               height: 16,
               child: Stack(
                 children: [
-                  Positioned(left: 0, child: Text('踩板 ${t(td)}', style: style)),
+                  Positioned(left: 0, child: Text(context.l10n.reviewPhaseTd(t(td)), style: style)),
                   Positioned(
                     left: math.max(boundary - 4, 78),
-                    child: Text('▲ 離板 ${t(to)}', style: style),
+                    child: Text(context.l10n.reviewPhaseTo(t(to)), style: style),
                   ),
-                  Positioned(right: 0, child: Text('落沙 ${t(landing)}', style: style)),
+                  Positioned(
+                    right: 0,
+                    child: Text(context.l10n.reviewPhaseLanding(t(landing)), style: style),
+                  ),
                 ],
               ),
             );
@@ -1017,8 +1225,8 @@ class _Details extends StatelessWidget {
         child: ExpansionTile(
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(bottom: 4),
-          title: const Text(
-            '詳細數據與檢查圖',
+          title: Text(
+            context.l10n.reviewDetailsAndImages,
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
           ),
           children: [
@@ -1026,12 +1234,18 @@ class _Details extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: const TextStyle(fontSize: 12, color: _ink2)),
-                    const Spacer(),
-                    Text(
-                      value,
-                      style: const TextStyle(fontSize: 12, color: _ink, fontFeatures: _tabular),
+                    Expanded(
+                      child: Text(label, style: const TextStyle(fontSize: 12, color: _ink2)),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        value,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 12, color: _ink, fontFeatures: _tabular),
+                      ),
                     ),
                   ],
                 ),
@@ -1040,12 +1254,19 @@ class _Details extends StatelessWidget {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text('$title：$caption', style: const TextStyle(fontSize: 11, color: _muted)),
+                child: Text(
+                  '$title · $caption',
+                  style: const TextStyle(fontSize: 11, color: _muted),
+                ),
               ),
               const SizedBox(height: 4),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ],
           ],
@@ -1118,6 +1339,7 @@ class _JumpDiagram extends StatelessWidget {
       ),
       child: CustomPaint(
         painter: _JumpDiagramPainter(
+          l10n: context.l10n,
           approach: approach,
           strides: strides,
           takeoffX: takeoffX,
@@ -1134,6 +1356,7 @@ class _JumpDiagram extends StatelessWidget {
 }
 
 class _JumpDiagramPainter extends CustomPainter {
+  final AppLocalizations l10n;
   final List<double> approach;
   final List<double> strides;
   final double? takeoffX;
@@ -1144,6 +1367,7 @@ class _JumpDiagramPainter extends CustomPainter {
   final bool foul;
 
   _JumpDiagramPainter({
+    required this.l10n,
     required this.approach,
     required this.strides,
     required this.takeoffX,
@@ -1156,13 +1380,23 @@ class _JumpDiagramPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final marks = [...approach, ...failedMarks, if (takeoffX != null) takeoffX!, if (landingX != null) landingX!];
-    final xMin = math.min(-4.0, (marks.isEmpty ? -4.0 : marks.reduce(math.min)) - 0.6).floorToDouble();
-    final xMax = math.max(boardOffsetM + 3.0, (marks.isEmpty ? 4.0 : marks.reduce(math.max)) + 0.8).ceilToDouble();
+    final marks = [
+      ...approach,
+      ...failedMarks,
+      if (takeoffX != null) takeoffX!,
+      if (landingX != null) landingX!,
+    ];
+    final xMin = math
+        .min(-4.0, (marks.isEmpty ? -4.0 : marks.reduce(math.min)) - 0.6)
+        .floorToDouble();
+    final xMax = math
+        .max(boardOffsetM + 3.0, (marks.isEmpty ? 4.0 : marks.reduce(math.max)) + 0.8)
+        .ceilToDouble();
     const padX = 14.0;
     final scale = (size.width - 2 * padX) / (xMax - xMin);
     // mirror: draw the run toward the left, like the athlete in the pit camera video
-    double px(double x) => mirror ? size.width - padX - (x - xMin) * scale : padX + (x - xMin) * scale;
+    double px(double x) =>
+        mirror ? size.width - padX - (x - xMin) * scale : padX + (x - xMin) * scale;
     final groundTop = size.height * 0.62;
     const band = 14.0;
     final bandMid = groundTop + band / 2;
@@ -1180,13 +1414,36 @@ class _JumpDiagramPainter extends CustomPainter {
     );
     final firstMark = marks.isEmpty ? xMax : marks.reduce(math.min);
     if (firstMark - xMin > 1.6) {
-      _inward(canvas, '助跑道', px(xMin), groundTop + 1.5, 9.5, const Color(0xFF7C2D12), fromLeft: !mirror, bold: true);
+      _inward(
+        canvas,
+        l10n.reviewRunway,
+        px(xMin),
+        groundTop + 1.5,
+        9.5,
+        const Color(0xFF7C2D12),
+        fromLeft: !mirror,
+        bold: true,
+      );
     }
-    _inward(canvas, '沙坑', px(xMax), groundTop - 14, 9.5, const Color(0xFF92400E), fromLeft: mirror, bold: true);
+    _inward(
+      canvas,
+      l10n.reviewSandpit,
+      px(xMax),
+      groundTop - 14,
+      9.5,
+      const Color(0xFF92400E),
+      fromLeft: mirror,
+      bold: true,
+    );
 
     // board and take-off line
     canvas.drawRect(
-      Rect.fromLTRB(math.min(px(-0.2), px(0)), groundTop + 1, math.max(px(-0.2), px(0)), groundTop + band - 1),
+      Rect.fromLTRB(
+        math.min(px(-0.2), px(0)),
+        groundTop + 1,
+        math.max(px(-0.2), px(0)),
+        groundTop + band - 1,
+      ),
       Paint()..color = Colors.white,
     );
     final failed = failedMarks.isNotEmpty;
@@ -1210,18 +1467,37 @@ class _JumpDiagramPainter extends CustomPainter {
         ..style = PaintingStyle.stroke,
     );
     if (failed || landingX == null) {
-      _text(canvas, '起跳線', Offset(px(0), dimY - 16), 10.5, lineColor, center: true, bold: true);
+      _text(
+        canvas,
+        l10n.reviewTakeoffLine,
+        Offset(px(0), dimY - 16),
+        10.5,
+        lineColor,
+        center: true,
+        bold: true,
+      );
     }
 
     // metre ticks
     for (var x = xMin; x <= xMax + 1e-6; x += 1) {
       final tickX = px(x);
-      canvas.drawLine(Offset(tickX, groundTop + band), Offset(tickX, groundTop + band + 4), Paint()..color = _muted);
+      canvas.drawLine(
+        Offset(tickX, groundTop + band),
+        Offset(tickX, groundTop + band + 4),
+        Paint()..color = _muted,
+      );
       final last = x + 1 > xMax + 1e-6;
       if (last || x.round() % (scale < 28 ? 2 : 1) == 0) {
         final label = last ? '${x.toStringAsFixed(0)} m' : x.toStringAsFixed(0);
         final shift = last ? (mirror ? 8.0 : -8.0) : 0.0;
-        _text(canvas, label, Offset(tickX + shift, groundTop + band + 5), 9.5, _muted, center: true);
+        _text(
+          canvas,
+          label,
+          Offset(tickX + shift, groundTop + band + 5),
+          9.5,
+          _muted,
+          center: true,
+        );
       }
     }
 
@@ -1231,19 +1507,30 @@ class _JumpDiagramPainter extends CustomPainter {
       canvas.drawCircle(Offset(px(approach[i]), bandMid), 4.2, dot);
       if (i > 0 && i - 1 < strides.length) {
         final mid = (px(approach[i - 1]) + px(approach[i])) / 2;
-        _text(canvas, strides[i - 1].toStringAsFixed(2), Offset(mid, groundTop - 14), 9.5, _ink2, center: true);
+        _text(
+          canvas,
+          strides[i - 1].toStringAsFixed(2),
+          Offset(mid, groundTop - 14),
+          9.5,
+          _ink2,
+          center: true,
+        );
       }
     }
 
     // failed attempt: contacts before the line grey, past the line red
     for (final x in failedMarks) {
-      canvas.drawCircle(Offset(px(x), bandMid), 4.2, Paint()..color = x > 0 ? _bad : const Color(0xFF64748B));
+      canvas.drawCircle(
+        Offset(px(x), bandMid),
+        4.2,
+        Paint()..color = x > 0 ? _bad : const Color(0xFF64748B),
+      );
     }
     if (failedMarks.any((x) => x > 0)) {
       final firstPast = failedMarks.where((x) => x > 0).reduce(math.min);
       _inward(
         canvas,
-        mirror ? '← 越線後繼續跑進沙坑，沒有起跳' : '越線後繼續跑進沙坑，沒有起跳 →',
+        mirror ? '← ${l10n.reviewPassedWithoutJump}' : '${l10n.reviewPassedWithoutJump} →',
         px(math.max(0.3, firstPast)),
         groundTop - 26,
         11,
@@ -1288,12 +1575,28 @@ class _JumpDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5,
       );
-      _text(canvas, '起跳', Offset(start.dx, groundTop + band + 18), 10, foul ? _bad : _good, center: true, bold: true);
-      _text(canvas, '落點', Offset(end.dx, groundTop + band + 18), 10, _landing, center: true, bold: true);
+      _text(
+        canvas,
+        l10n.reviewTakeoff,
+        Offset(start.dx, groundTop + band + 18),
+        10,
+        foul ? _bad : _good,
+        center: true,
+        bold: true,
+      );
+      _text(
+        canvas,
+        l10n.reviewLanding,
+        Offset(end.dx, groundTop + band + 18),
+        10,
+        _landing,
+        center: true,
+        bold: true,
+      );
       if (foul && takeoffX! > 0) {
         _text(
           canvas,
-          '越線 ${(takeoffX! * 100).round()} cm',
+          l10n.reviewDiagramOverLine((takeoffX! * 100).round().toString()),
           Offset(start.dx, groundTop - 30),
           10.5,
           _bad,
@@ -1311,13 +1614,17 @@ class _JumpDiagramPainter extends CustomPainter {
       canvas.drawLine(Offset(from, dimY - 5), Offset(from, dimY + 5), dim);
       canvas.drawLine(Offset(end.dx, dimY - 5), Offset(end.dx, dimY + 5), dim);
       final label = foul
-          ? '起跳線 → 落點  ${landingX!.toStringAsFixed(2)} m（犯規）'
-          : '起跳線 → 落點  ${landingX!.toStringAsFixed(2)} m';
+          ? l10n.reviewLineToLandingFoul(landingX!.toStringAsFixed(2))
+          : l10n.reviewLineToLanding(landingX!.toStringAsFixed(2));
       final painter = _layout(label, 12, foul ? _bad : _ink, bold: true);
       final labelCenter = Offset((from + end.dx) / 2, dimY);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: labelCenter, width: painter.width + 12, height: painter.height + 4),
+          Rect.fromCenter(
+            center: labelCenter,
+            width: painter.width + 12,
+            height: painter.height + 4,
+          ),
           const Radius.circular(6),
         ),
         Paint()..color = Colors.white,
@@ -1330,7 +1637,11 @@ class _JumpDiagramPainter extends CustomPainter {
     return TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontSize: size, color: color, fontWeight: bold ? FontWeight.w700 : FontWeight.w400),
+        style: TextStyle(
+          fontSize: size,
+          color: color,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -1376,6 +1687,7 @@ class _JumpDiagramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JumpDiagramPainter old) =>
+      old.l10n != l10n ||
       old.approach != approach ||
       old.takeoffX != takeoffX ||
       old.landingX != landingX ||
@@ -1415,12 +1727,15 @@ class LongJumpDiagramCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Text(
-                '跳躍示意圖',
+              Text(
+                context.l10n.reviewJumpDiagram,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink),
               ),
               const Spacer(),
-              Text('與影片同方向 · 以起跳線為 0 m', style: const TextStyle(fontSize: 11, color: _muted)),
+              Text(
+                context.l10n.reviewDiagramSubtitle,
+                style: const TextStyle(fontSize: 11, color: _muted),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -1474,11 +1789,19 @@ class LongJumpEventBar extends ConsumerWidget {
                       children: [
                         Text(
                           label,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _ink,
+                          ),
                         ),
                         Text(
                           sub,
-                          style: const TextStyle(fontSize: 11, color: _muted, fontFeatures: _tabular),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: _muted,
+                            fontFeatures: _tabular,
+                          ),
                         ),
                       ],
                     ),
@@ -1497,18 +1820,30 @@ class LongJumpEventBar extends ConsumerWidget {
       child: Row(
         children: [
           chip(
-            r.isFoul ? '踩板 TD · 犯規' : '踩板 TD',
+            r.isFoul ? context.l10n.reviewFoulTouchdown : context.l10n.reviewTouchdownEvent,
             r.isFoul && (r.takeoffBehindLineM ?? 0) < 0
-                ? '${at(r.boardContact)} · 越線 ${_cm(r.takeoffBehindLineM!)}'
+                ? '${at(r.boardContact)} · ${_signedCm(context.l10n, r.takeoffBehindLineM!)}'
                 : at(r.boardContact),
             times.boardContactS,
             r.isFoul ? _bad : const Color(0xFF475569),
             r.isFoul ? Icons.flag : Icons.directions_run,
           ),
           const SizedBox(width: 8),
-          chip('離板 TO', at(r.toeOff), times.toeOffS, _good, Icons.flight_takeoff),
+          chip(
+            context.l10n.reviewToeOffEvent,
+            at(r.toeOff),
+            times.toeOffS,
+            _good,
+            Icons.flight_takeoff,
+          ),
           const SizedBox(width: 8),
-          chip('落沙', at(r.sandLanding), times.sandLandingS, _landing, Icons.flight_land),
+          chip(
+            context.l10n.reviewSandContact,
+            at(r.sandLanding),
+            times.sandLandingS,
+            _landing,
+            Icons.flight_land,
+          ),
         ],
       ),
     );
@@ -1519,7 +1854,11 @@ class LongJumpEventBar extends ConsumerWidget {
 
 /// Opens the 踏板損失 detail: where the toe left the ground, the take-off line, and the official
 /// result against the distance actually jumped from the toe.
-Future<void> showBoardLossDetail(BuildContext context, LongJumpResult r, {String? takeoffImageUrl}) {
+Future<void> showBoardLossDetail(
+  BuildContext context,
+  LongJumpResult r, {
+  String? takeoffImageUrl,
+}) {
   return showDialog<void>(
     context: context,
     builder: (context) => Dialog(
@@ -1557,52 +1896,57 @@ class BoardLossDetail extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text('踏板損失', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _ink)),
+            Expanded(
+              child: Text(
+                context.l10n.reviewBoardLoss,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _ink),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.close, size: 20),
               onPressed: () => Navigator.of(context).maybePop(),
-              tooltip: '關閉',
+              tooltip: context.l10n.close,
             ),
           ],
         ),
         Text(
-          '正式成績從起跳線量；你的腳尖在線後 $lossCm cm 起跳，這段不算進成績。',
+          context.l10n.reviewBoardLossStatement(lossCm.toString()),
           style: const TextStyle(fontSize: 13, color: _ink2, height: 1.4),
         ),
         const SizedBox(height: 14),
         SizedBox(
           height: 150,
           child: CustomPaint(
-            painter: _BoardLossPainter(officialM: official, actualM: actual, lossM: loss),
+            painter: _BoardLossPainter(
+              l10n: context.l10n,
+              officialM: official,
+              actualM: actual,
+              lossM: loss,
+            ),
             size: Size.infinite,
           ),
         ),
-        const Text(
-          '示意圖：損失那一段放大畫，其他照比例',
-          style: TextStyle(fontSize: 11, color: _muted),
-        ),
+        Text(context.l10n.reviewLossDiagramScale, style: TextStyle(fontSize: 11, color: _muted)),
         const SizedBox(height: 12),
-        _lossRow('實際跳距（從起跳腳尖量）', '${actual.toStringAsFixed(2)} m', _ink2),
-        _lossRow('正式成績（從起跳線量）', '${official.toStringAsFixed(2)} m', _ink),
+        _lossRow(context.l10n.reviewActualFromToe, '${actual.toStringAsFixed(2)} m', _ink2),
+        _lossRow(context.l10n.reviewOfficialFromLineFull, '${official.toStringAsFixed(2)} m', _ink),
         const Divider(height: 18, color: _line),
-        _lossRow('踏板損失（實際 − 正式）', '$lossCm cm', _warn, bold: true),
+        _lossRow(context.l10n.reviewLossDifference, '$lossCm cm', _warn, bold: true),
         if (lossCm > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              '同樣這一跳，如果腳尖剛好踩在起跳線上，成績約 ${actual.toStringAsFixed(2)} m（多 $lossCm cm）。',
+              context.l10n.reviewBoardLossExample(actual.toStringAsFixed(2), lossCm.toString()),
               style: const TextStyle(fontSize: 12, color: _ink2, height: 1.4),
             ),
           ),
         if (takeoffImageUrl != null) ...[
           const SizedBox(height: 16),
           _Evidence(
-            title: '起跳檢查圖',
+            title: context.l10n.reviewTakeoffImage,
             caption: r.takeoff?.partialBoard ?? false
-                ? '黃框＝露出的白色踏板；線＝推出的起跳線；圓圈＝起跳腳尖（以沙坑標定換算）'
-                : '線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）',
+                ? context.l10n.reviewPartialCaption
+                : context.l10n.reviewBoardEvidenceCaption,
             imageUrl: takeoffImageUrl!,
           ),
         ],
@@ -1614,7 +1958,9 @@ class BoardLossDetail extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 13, color: _ink2))),
+        Expanded(
+          child: Text(label, style: const TextStyle(fontSize: 13, color: _ink2)),
+        ),
         Text(
           value,
           style: TextStyle(
@@ -1633,11 +1979,17 @@ class BoardLossDetail extends StatelessWidget {
 /// (actual from the toe above, official from the line below).  The loss segment is drawn wider than
 /// its scale so a 10–20 cm gap stays visible next to a 5 m jump.
 class _BoardLossPainter extends CustomPainter {
+  final AppLocalizations l10n;
   final double officialM;
   final double actualM;
   final double lossM;
 
-  _BoardLossPainter({required this.officialM, required this.actualM, required this.lossM});
+  _BoardLossPainter({
+    required this.l10n,
+    required this.officialM,
+    required this.actualM,
+    required this.lossM,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1657,7 +2009,10 @@ class _BoardLossPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTRB(left, groundY, pitX, groundY + 14), runway);
     canvas.drawRect(Rect.fromLTRB(pitX, groundY, left + w, groundY + 14), sand);
     final boardW = lossM > 0 ? math.min(lossW * 0.20 / lossM, lossW + 6) : 10.0;
-    canvas.drawRect(Rect.fromLTRB(lineX - boardW, groundY, lineX, groundY + 14), Paint()..color = Colors.white);
+    canvas.drawRect(
+      Rect.fromLTRB(lineX - boardW, groundY, lineX, groundY + 14),
+      Paint()..color = Colors.white,
+    );
 
     // loss segment
     final lossPaint = Paint()
@@ -1677,14 +2032,33 @@ class _BoardLossPainter extends CustomPainter {
     canvas.drawCircle(Offset(toeX, groundY), 5, Paint()..color = _warn);
     canvas.drawCircle(Offset(landX, groundY + 7), 5, Paint()..color = _landing);
 
-    _label(canvas, '腳尖', Offset(toeX, groundY + 20), _warn, align: TextAlign.left);
-    _label(canvas, '起跳線', Offset(lineX, groundY + 26), _bad);
-    _label(canvas, '落點', Offset(landX, groundY + 20), _landing, align: TextAlign.right);
-    _label(canvas, '損失 ${(lossM * 100).round()} cm', Offset((toeX + lineX) / 2, groundY - 22), _warn, bold: true);
+    _label(canvas, l10n.reviewToe, Offset(toeX, groundY + 20), _warn, align: TextAlign.left);
+    _label(canvas, l10n.reviewTakeoffLine, Offset(lineX, groundY + 26), _bad);
+    _label(
+      canvas,
+      l10n.reviewLanding,
+      Offset(landX, groundY + 20),
+      _landing,
+      align: TextAlign.right,
+    );
+    _label(
+      canvas,
+      l10n.reviewLossDistance((lossM * 100).round().toString()),
+      Offset((toeX + lineX) / 2, groundY - 22),
+      _warn,
+      bold: true,
+    );
 
     // brackets: actual (toe → landing) on top, official (line → landing) below the ground
-    _bracket(canvas, toeX, landX, 16, '實際跳距 ${actualM.toStringAsFixed(2)} m', _ink2);
-    _bracket(canvas, lineX, landX, groundY + 46, '正式成績 ${officialM.toStringAsFixed(2)} m', _ink);
+    _bracket(canvas, toeX, landX, 16, l10n.reviewLossActual(actualM.toStringAsFixed(2)), _ink2);
+    _bracket(
+      canvas,
+      lineX,
+      landX,
+      groundY + 46,
+      l10n.reviewLossOfficial(officialM.toStringAsFixed(2)),
+      _ink,
+    );
   }
 
   void _bracket(Canvas canvas, double a, double b, double y, String text, Color color) {
@@ -1727,5 +2101,8 @@ class _BoardLossPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BoardLossPainter old) =>
-      old.officialM != officialM || old.actualM != actualM || old.lossM != lossM;
+      old.l10n != l10n ||
+      old.officialM != officialM ||
+      old.actualM != actualM ||
+      old.lossM != lossM;
 }

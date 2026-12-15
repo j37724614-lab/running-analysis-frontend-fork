@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
@@ -80,13 +79,19 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
     final selectedRunSessionId = ref.watch(trialReviewSelectedRunSessionIdProvider);
     final runnerSelector = AsyncValueWidget(
       value: runners,
-      loading: const SizedBox(height: 50, width: 160, child: Center(child: CircularProgressIndicator())),
+      loading: const SizedBox(
+        height: 50,
+        width: 160,
+        child: Center(child: CircularProgressIndicator()),
+      ),
       data: (List<RunnerInfo> items) {
         return DropdownButtonHideUnderline(
           child: DropdownButton2<String>(
             isExpanded: false,
-            hint: const Text('選擇選手'),
-            items: items.map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name))).toList(),
+            hint: Text(l10n.selectRunner),
+            items: items
+                .map((item) => DropdownMenuItem<String>(value: item.id, child: Text(item.name)))
+                .toList(),
             value: selectedRunnerId,
             onChanged: (value) {
               ref.read(trialReviewSelectedRunnerIdProvider.notifier).state = value;
@@ -112,16 +117,23 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
       children: [
         runnerSelector,
         const SizedBox(width: 8),
-        IconButton.filledTonal(tooltip: '重新載入賽事資料', onPressed: _retryTrialReview, icon: const Icon(Icons.refresh)),
+        IconButton.filledTonal(
+          tooltip: context.l10n.reviewReload,
+          onPressed: _retryTrialReview,
+          icon: const Icon(Icons.refresh),
+        ),
       ],
     );
 
     final body = Expanded(
       child: selectedRunSessionId == null || selectedRunSessionId.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('請先選擇選手與試跳紀錄', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  context.l10n.reviewSelectTrialPrompt,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
             )
           : Padding(
@@ -136,24 +148,47 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                     // TripleVideoPanel's matching "< 3 cameras" case. Only
                     // known once videoInfoProvider resolves; the flex:3
                     // split is used as the safe default until then.
-                    final cameraCount = ref.watch(videoInfoProvider(selectedRunSessionId)).value?.cameraCount;
+                    final cameraCount = ref
+                        .watch(videoInfoProvider(selectedRunSessionId))
+                        .value
+                        ?.cameraCount;
                     final isCompact = cameraCount != null && cameraCount < 3;
                     final id = selectedRunSessionId;
-                    final videoPanel = TripleVideoPanel(key: ValueKey('video-$id'), runSessionId: id);
+                    final videoPanel = TripleVideoPanel(
+                      key: ValueKey('video-$id'),
+                      runSessionId: id,
+                    );
                     // Long-jump pieces collapse to nothing for other trials.
-                    final eventBar = LongJumpEventBar(key: ValueKey('lj-events-$id'), runSessionId: id);
-                    final diagramCard = LongJumpDiagramCard(key: ValueKey('lj-diagram-$id'), runSessionId: id);
+                    final eventBar = LongJumpEventBar(
+                      key: ValueKey('lj-events-$id'),
+                      runSessionId: id,
+                    );
+                    final diagramCard = LongJumpDiagramCard(
+                      key: ValueKey('lj-diagram-$id'),
+                      runSessionId: id,
+                    );
                     // Top-down replay is optional and opens in a dialog.
-                    final topdown = TopdownReviewPanel(key: ValueKey('topdown-$id'), runSessionId: id);
+                    final topdown = TopdownReviewPanel(
+                      key: ValueKey('topdown-$id'),
+                      runSessionId: id,
+                    );
                     final scoreCard = LongJumpResultCard(
                       key: ValueKey('long-jump-$id'),
                       runSessionId: id,
                       showDiagram: false,
                     );
-                    final metricsPanel = MetricsPanel(key: ValueKey('metrics-$id'), runSessionId: id);
+                    final metricsPanel = MetricsPanel(
+                      key: ValueKey('metrics-$id'),
+                      runSessionId: id,
+                    );
 
                     // Left: what happened (video + where it happened). Right: how good it was.
-                    final watchChildren = <Widget>[eventBar, diagramCard, const SizedBox(height: 8), topdown];
+                    final watchChildren = <Widget>[
+                      eventBar,
+                      diagramCard,
+                      const SizedBox(height: 8),
+                      topdown,
+                    ];
                     // 1-2 cameras size themselves; 3 stacked cameras get most of the column height (at least
                     // 480 px, scrolling below that) so short windows cannot overflow.
                     final watchColumn = LayoutBuilder(
@@ -168,7 +203,9 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                                 videoPanel
                               else
                                 SizedBox(
-                                  height: box.maxHeight.isFinite ? math.max(480.0, box.maxHeight - 72) : 640,
+                                  height: box.maxHeight.isFinite
+                                      ? math.max(480.0, box.maxHeight - 72)
+                                      : 640,
                                   child: videoPanel,
                                 ),
                               ...watchChildren,
@@ -238,7 +275,11 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
               );
 
         final sidebarToggle = IconButton(
-          icon: Icon(_isSidebarExpanded ? Icons.keyboard_double_arrow_left : Icons.keyboard_double_arrow_right),
+          icon: Icon(
+            _isSidebarExpanded
+                ? Icons.keyboard_double_arrow_left
+                : Icons.keyboard_double_arrow_right,
+          ),
           onPressed: () {
             setState(() => _isSidebarExpanded = !_isSidebarExpanded);
           },
@@ -293,7 +334,10 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                       color: Theme.of(context).primaryColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                       border: _isSidebarExpanded
-                          ? Border.all(color: Theme.of(context).primaryColor.withValues(alpha: 0.3), width: 1.5)
+                          ? Border.all(
+                              color: Theme.of(context).primaryColor.withValues(alpha: 0.3),
+                              width: 1.5,
+                            )
                           : null,
                     ),
                     child: SizedBox(
@@ -305,7 +349,11 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                             padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
                             child: Text(
                               l10n.analysisHistory,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black54),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black54,
+                              ),
                             ),
                           ),
                           const Expanded(child: TrialHistoryView()),
@@ -335,7 +383,9 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
         onTap: () {
           showModalBottomSheet(
             context: context,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
             builder: (context) => Container(
               padding: const EdgeInsets.only(top: 16),
               height: MediaQuery.of(context).size.height * 0.6,
@@ -350,7 +400,9 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                     ),
                   ),
                   const Divider(),
-                  Expanded(child: TrialHistoryView(onSessionSelected: () => Navigator.of(context).pop())),
+                  Expanded(
+                    child: TrialHistoryView(onSessionSelected: () => Navigator.of(context).pop()),
+                  ),
                 ],
               ),
             ),
@@ -370,9 +422,16 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(l10n.analysisHistory, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                child: Text(
+                  l10n.analysisHistory,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                ),
               ),
-              Icon(Icons.arrow_drop_down_circle_outlined, color: Theme.of(context).primaryColor, size: 20),
+              Icon(
+                Icons.arrow_drop_down_circle_outlined,
+                color: Theme.of(context).primaryColor,
+                size: 20,
+              ),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
@@ -37,25 +38,48 @@ class CurrentTrialSummaryHeader extends ConsumerWidget {
       children: [
         Text(
           '${info.runnerName}　${DateFormat('yyyy/MM/dd HH:mm').format(info.date)}',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF111827)),
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF111827),
+          ),
         ),
         if (isNoTakeoff)
-          _chip('試跳', '未起跳', const Color(0xFFB45309))
+          _chip(context.l10n.reviewTrial, context.l10n.reviewNoTakeoff, const Color(0xFFB45309))
         else if (isFoul)
           _chip(
-            '跳遠成績',
+            context.l10n.reviewJumpDistance,
             [
               if (distance != null) '${distance.toStringAsFixed(2)} m',
-              overLine != null && overLine < 0 ? '犯規（越線 ${(overLine.abs() * 100).round()} cm）' : '犯規',
+              overLine != null && overLine < 0
+                  ? context.l10n.reviewFoulSummary((overLine.abs() * 100).round().toString())
+                  : context.l10n.reviewFoul,
             ].join(' · '),
             const Color(0xFFB91C1C),
           )
         else if (distance != null)
-          _chip('跳遠成績', '${distance.toStringAsFixed(2)} m', const Color(0xFF15803D)),
-        if (info.avgStepLength != null) _chip('平均步幅', '${info.avgStepLength!.toStringAsFixed(2)} m', null),
+          _chip(
+            context.l10n.reviewJumpDistance,
+            '${distance.toStringAsFixed(2)} m',
+            const Color(0xFF15803D),
+          ),
+        if (info.avgStepLength != null)
+          _chip(
+            context.l10n.reviewAvgStepLength,
+            '${info.avgStepLength!.toStringAsFixed(2)} m',
+            null,
+          ),
         if (longJump == null && steps?.avgCadenceSpm != null)
-          _chip('平均步頻', '${steps!.avgCadenceSpm!.toStringAsFixed(2)} spm', null),
-        _chip('相機', '${info.cameraCount} 台', null),
+          _chip(
+            context.l10n.reviewAvgCadence,
+            '${steps!.avgCadenceSpm!.toStringAsFixed(2)} spm',
+            null,
+          ),
+        _chip(
+          context.l10n.reviewCamerasLabel,
+          context.l10n.reviewCameraUnits(info.cameraCount),
+          null,
+        ),
       ],
     );
   }

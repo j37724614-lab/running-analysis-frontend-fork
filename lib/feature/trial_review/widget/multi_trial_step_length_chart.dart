@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
@@ -27,9 +28,9 @@ class MultiTrialStepLengthChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (trials.isEmpty) {
-      return const ChartCard(
-        title: '多次試跳步幅比較',
-        child: Center(child: Text('沒有有效步幅可供比較')),
+      return ChartCard(
+        title: context.l10n.reviewCompareStepLength,
+        child: Center(child: Text(context.l10n.reviewNoComparableSteps)),
       );
     }
 
@@ -56,9 +57,9 @@ class MultiTrialStepLengthChart extends StatelessWidget {
     }
 
     if (barsData.isEmpty) {
-      return const ChartCard(
-        title: '多次試跳步幅比較',
-        child: Center(child: Text('沒有有效步幅可供比較')),
+      return ChartCard(
+        title: context.l10n.reviewCompareStepLength,
+        child: Center(child: Text(context.l10n.reviewNoComparableSteps)),
       );
     }
 
@@ -68,7 +69,7 @@ class MultiTrialStepLengthChart extends StatelessWidget {
     );
 
     return ChartCard(
-      title: '多次試跳步幅比較（第幾步，越右越接近起跳板）',
+      title: context.l10n.reviewCompareStepLengthTitle,
       legend: Wrap(
         alignment: WrapAlignment.center,
         spacing: 12,
@@ -95,7 +96,12 @@ class MultiTrialStepLengthChart extends StatelessWidget {
             extraLinesData: ExtraLinesData(
               verticalLines: [
                 if (stepRank != null)
-                  VerticalLine(x: stepRank.toDouble(), color: Colors.black54, strokeWidth: 2, dashArray: [4, 3]),
+                  VerticalLine(
+                    x: stepRank.toDouble(),
+                    color: Colors.black54,
+                    strokeWidth: 2,
+                    dashArray: [4, 3],
+                  ),
               ],
             ),
             lineBarsData: barsData,
@@ -104,7 +110,11 @@ class MultiTrialStepLengthChart extends StatelessWidget {
                 getTooltipItems: (spots) => spots.map((spot) {
                   return LineTooltipItem(
                     spot.y.toStringAsFixed(2),
-                    TextStyle(color: spot.bar.color ?? Colors.grey, fontWeight: FontWeight.bold, fontSize: 14),
+                    TextStyle(
+                      color: spot.bar.color ?? Colors.grey,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   );
                 }).toList(),
               ),
@@ -120,7 +130,10 @@ class MultiTrialStepLengthChart extends StatelessWidget {
                 ),
               ),
               leftTitles: AxisTitles(
-                axisNameWidget: const Text('步幅 (m)', style: TextStyle(fontSize: 11)),
+                axisNameWidget: Text(
+                  context.l10n.reviewStepLengthAxis,
+                  style: TextStyle(fontSize: 11),
+                ),
                 sideTitles: SideTitles(
                   showTitles: true,
                   reservedSize: MediaQuery.textScalerOf(context).scale(48),

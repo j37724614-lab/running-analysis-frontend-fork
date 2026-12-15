@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
@@ -15,6 +16,81 @@ import 'package:frontend/feature/trial_review/widget/step_lateral_path_chart.dar
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
 
 void main() {
+  testWidgets('knee angle values stay inside each step on a narrow screen', (tester) async {
+    const touchdowns = [127, 159, 139, 150];
+    const minimums = [117, 146, 114, 135];
+    final data = KneeLast3.fromJson({
+      'steps': [
+        for (var i = 0; i < kneeSlots; i++)
+          {
+            'foot': i.isEven ? 'left' : 'right',
+            'valid': true,
+            'kneeTouchdownDeg': touchdowns[i],
+            'kneeMinDeg': minimums[i],
+            'kneeFlexionDeg': touchdowns[i] - minimums[i],
+            if (i == 1) 'flags': ['check'],
+          },
+      ],
+      'curve': {'t': [], 'videoSec': [], 'cam': [], 'left': [], 'right': []},
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          kneeLast3Provider('trial').overrideWith((ref) async => data),
+          trialVideoControllerProvider(
+            'trial',
+          ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
+        ],
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 360,
+                child: SingleChildScrollView(
+                  child: KneeKeyAnglesCard(
+                    runSessionId: 'trial',
+                    trialIds: ['trial'],
+                    trialColors: {'trial': Colors.blue},
+                    trialLabels: {'trial': '目前試跳'},
+                    selectable: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final card = tester.getRect(find.byType(KneeKeyAnglesCard));
+    final cells = <Rect>[];
+    for (var i = 0; i < kneeSlots; i++) {
+      final value = find.text('${touchdowns[i]}° / ${minimums[i]}°');
+      final cell = find.ancestor(of: value, matching: find.byType(InkWell)).first;
+      final valueBox = tester.getRect(value);
+      final cellBox = tester.getRect(cell);
+      expect(valueBox.left, greaterThanOrEqualTo(cellBox.left));
+      expect(valueBox.right, lessThanOrEqualTo(cellBox.right));
+      expect(cellBox.right, lessThanOrEqualTo(card.right));
+      expect(cells.any(cellBox.overlaps), isFalse);
+      cells.add(cellBox);
+    }
+    expect(cells[0].top, cells[1].top);
+    expect(cells[2].top, greaterThan(cells[0].bottom));
+
+    await tester.ensureVisible(find.text('159° / 146°'));
+    await tester.tap(find.text('159° / 146°'));
+    await tester.pumpAndSettle();
+    final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(chart.extraLinesData.verticalLines.single.x, 1);
+  });
+
   testWidgets('knee curve ends at the final stance without later samples', (tester) async {
     Map<String, dynamic> location(double t) => {'cam': 0, 'videoSec': t, 't': t};
     final data = KneeLast3.fromJson({
@@ -48,7 +124,12 @@ void main() {
             'trial',
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
         ],
-        child: const MaterialApp(home: Scaffold(body: KneeCurveCard(runSessionId: 'trial'))),
+        child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: KneeCurveCard(runSessionId: 'trial')),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -78,6 +159,9 @@ void main() {
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
         ],
         child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: SizedBox(
               width: 800,
@@ -110,6 +194,9 @@ void main() {
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
         ],
         child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: SizedBox(
               width: 800,
@@ -128,7 +215,9 @@ void main() {
     expect(find.text('沒有有效步幅可供比較'), findsOneWidget);
   });
 
-  testWidgets('step-length comparison is below the knee curve with single-line ticks', (tester) async {
+  testWidgets('step-length comparison is below the knee curve with single-line ticks', (
+    tester,
+  ) async {
     final data = StepsData(
       steps: [
         StepSample(stepIndex: 1, timeSec: 0.1, cam: 0, stepLengthM: 1.723456),
@@ -157,6 +246,9 @@ void main() {
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
         ],
         child: const MaterialApp(
+          locale: Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
@@ -172,16 +264,25 @@ void main() {
     await tester.pumpAndSettle();
 
     final comparison = find.byType(MultiTrialStepLengthChart);
-    expect(tester.getTopLeft(comparison).dy, greaterThan(tester.getBottomLeft(find.byType(KneeCurveCard)).dy));
-    final chart = tester.widget<LineChart>(find.descendant(of: comparison, matching: find.byType(LineChart))).data;
+    expect(
+      tester.getTopLeft(comparison).dy,
+      greaterThan(tester.getBottomLeft(find.byType(KneeCurveCard)).dy),
+    );
+    final chart = tester
+        .widget<LineChart>(find.descendant(of: comparison, matching: find.byType(LineChart)))
+        .data;
     final bar = chart.lineBarsData.single;
     final spot = bar.spots.first;
     expect(spot.y, 1.723456);
-    final tooltip = chart.lineTouchData.touchTooltipData.getTooltipItems([LineBarSpot(bar, 0, spot)]);
+    final tooltip = chart.lineTouchData.touchTooltipData.getTooltipItems([
+      LineBarSpot(bar, 0, spot),
+    ]);
     expect(tooltip.single?.text, '1.72');
     final titles = find.descendant(
       of: comparison,
-      matching: find.byWidgetPredicate((widget) => widget is SideTitleWidget && widget.meta.axisSide == AxisSide.left),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is SideTitleWidget && widget.meta.axisSide == AxisSide.left,
+      ),
     );
     expect(titles, findsAtLeastNWidgets(2));
     final labelRects = <Rect>[];
@@ -210,6 +311,9 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SizedBox(width: 800, child: StepLateralPathChart(data: data)),
         ),

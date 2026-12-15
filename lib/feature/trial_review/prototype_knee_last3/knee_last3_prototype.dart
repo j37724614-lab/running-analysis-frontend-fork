@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -38,12 +39,12 @@ class KneeLoc {
   final double videoSec;
   final double t;
   KneeLoc(this.cam, this.videoSec, this.t);
-  static KneeLoc? fromJson(dynamic j) =>
-      j == null ? null : KneeLoc(j['cam'] as int, (j['videoSec'] as num).toDouble(), (j['t'] as num).toDouble());
+  static KneeLoc? fromJson(dynamic j) => j == null
+      ? null
+      : KneeLoc(j['cam'] as int, (j['videoSec'] as num).toDouble(), (j['t'] as num).toDouble());
 }
 
 class KneeStep {
-  final String label;
   final String foot;
   final bool isTakeoff;
   final bool valid;
@@ -53,8 +54,7 @@ class KneeStep {
   final List<String> flags;
 
   KneeStep.fromJson(Map<String, dynamic> j)
-    : label = j['label'] as String,
-      foot = j['foot'] as String,
+    : foot = j['foot'] as String,
       isTakeoff = j['isTakeoff'] as bool? ?? false,
       valid = j['valid'] as bool? ?? false,
       touchdown = KneeLoc.fromJson(j['touchdown']),
@@ -67,9 +67,6 @@ class KneeStep {
       stanceEndRule = j['stanceEndRule'] as String?,
       flags = ((j['flags'] as List?) ?? const []).cast<String>();
 
-  String get footZh => foot == 'left' ? '左' : '右';
-  String get shortLabel => isTakeoff ? '起跳步' : label.replaceAll('倒數', '倒');
-
   double? metric(KneeMetric m) => switch (m) {
     KneeMetric.touchdown => tdDeg,
     KneeMetric.min => minDeg,
@@ -78,7 +75,25 @@ class KneeStep {
 }
 
 const int kneeSlots = 4;
-const List<String> kneeSlotLabels = ['倒數第四步', '倒數第三步', '倒數第二步', '起跳步'];
+String _slotLabel(BuildContext context, int index) => index == kneeSlots - 1
+    ? context.l10n.reviewTakeoffStep
+    : context.l10n.reviewNthLastStep((kneeSlots - index).toString());
+
+String _footLabel(BuildContext context, String foot) =>
+    foot == 'left' ? context.l10n.reviewLeftAbbr : context.l10n.reviewRightAbbr;
+
+String _kneeFlag(BuildContext context, String flag) {
+  switch (flag) {
+    case '左右腳在支撐期內被互換過':
+      return context.l10n.reviewFeetSwapped;
+    case '著地點驗證未通過':
+      return context.l10n.reviewContactUnverified;
+  }
+  final bend = RegExp(r'^著地時([左右])膝比另一腳彎 (\d+)°，可能左右腳錯置$').firstMatch(flag);
+  if (bend == null) return flag;
+  final foot = bend[1] == '左' ? context.l10n.reviewLeftKnee : context.l10n.reviewRightKnee;
+  return context.l10n.reviewPossibleSwap(foot, bend[2]!);
+}
 
 class KneeLast3 {
   final String stanceRule;
@@ -91,7 +106,9 @@ class KneeLast3 {
   KneeLast3.fromJson(Map<String, dynamic> j)
     : stanceRule = j['stanceRule'] as String? ?? '',
       toeOff = KneeLoc.fromJson(j['toeOff']),
-      steps = (j['steps'] as List).map((e) => KneeStep.fromJson(e as Map<String, dynamic>)).toList(),
+      steps = (j['steps'] as List)
+          .map((e) => KneeStep.fromJson(e as Map<String, dynamic>))
+          .toList(),
       t = (j['curve']['t'] as List).map((e) => (e as num).toDouble()).toList(),
       videoSec = (j['curve']['videoSec'] as List).map((e) => (e as num).toDouble()).toList(),
       cam = (j['curve']['cam'] as List).map((e) => e as int).toList(),
@@ -121,8 +138,13 @@ class KneeLast3 {
   }
 }
 
-final kneeLast3Provider = FutureProvider.autoDispose.family<KneeLast3, String>((ref, runSessionId) async {
-  final json = await NetUtils().reqeustData('${API.baseUrl}/run_session/$runSessionId/knee_last3_prototype');
+final kneeLast3Provider = FutureProvider.autoDispose.family<KneeLast3, String>((
+  ref,
+  runSessionId,
+) async {
+  final json = await NetUtils().reqeustData(
+    '${API.baseUrl}/run_session/$runSessionId/knee_last3_prototype',
+  );
   return KneeLast3.fromJson(json as Map<String, dynamic>);
 });
 
@@ -132,10 +154,11 @@ String _deg(double? v, bool flexion, {bool isDelta = false}) {
   return '${shown.round()}°';
 }
 
-String _metricName(KneeMetric m, bool flexion) => switch (m) {
-  KneeMetric.touchdown => flexion ? '著地屈曲' : '著地膝角',
-  KneeMetric.min => flexion ? '最大屈曲' : '最小膝角',
-  KneeMetric.flexion => '屈曲量',
+String _metricName(BuildContext context, KneeMetric m, bool flexion) => switch (m) {
+  KneeMetric.touchdown =>
+    flexion ? context.l10n.reviewTouchdownFlexion : context.l10n.reviewTouchdownKnee,
+  KneeMetric.min => flexion ? context.l10n.reviewMaxFlexion : context.l10n.reviewMinKnee,
+  KneeMetric.flexion => context.l10n.reviewKneeFlexion,
 };
 
 const _leftColor = Color(0xFF1E88E5);
@@ -231,14 +254,20 @@ class KneeKeyAnglesCard extends ConsumerWidget {
               for (final m in KneeMetric.values)
                 ButtonSegment(
                   value: m,
-                  label: Text(_metricName(m, flexion), style: const TextStyle(fontSize: 12)),
+                  label: Text(
+                    _metricName(context, m, flexion),
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
             ],
             selected: {metric},
             onSelectionChanged: (s) => ref.read(_kneeMetricProvider.notifier).state = s.first,
           ),
         FilterChip(
-          label: Text(flexion ? '屈曲角（0°=伸直）' : '膝角（180°=伸直）', style: const TextStyle(fontSize: 12)),
+          label: Text(
+            flexion ? context.l10n.reviewFlexionScale : context.l10n.reviewKneeScale,
+            style: const TextStyle(fontSize: 12),
+          ),
           selected: flexion,
           onSelected: (v) => ref.read(_flexionModeProvider.notifier).state = v,
         ),
@@ -296,7 +325,8 @@ class KneeKeyAnglesCard extends ConsumerWidget {
             borderData: FlBorderData(show: true),
             extraLinesData: ExtraLinesData(
               verticalLines: [
-                if (zoom != null) VerticalLine(x: zoom.toDouble(), color: Colors.black26, strokeWidth: 18),
+                if (zoom != null)
+                  VerticalLine(x: zoom.toDouble(), color: Colors.black26, strokeWidth: 18),
               ],
             ),
             titlesData: FlTitlesData(
@@ -307,7 +337,8 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                   showTitles: true,
                   reservedSize: 36,
                   interval: 20,
-                  getTitlesWidget: (v, m) => Text('${v.round()}°', style: const TextStyle(fontSize: 10)),
+                  getTitlesWidget: (v, m) =>
+                      Text('${v.round()}°', style: const TextStyle(fontSize: 10)),
                 ),
               ),
               bottomTitles: AxisTitles(
@@ -315,8 +346,13 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                   showTitles: true,
                   interval: 1,
                   getTitlesWidget: (v, m) {
-                    if ((v - v.round()).abs() > 0.01 || v < 0 || v > kneeSlots - 1) return const SizedBox.shrink();
-                    return Text(kneeSlotLabels[v.round()], style: const TextStyle(fontSize: 11));
+                    if ((v - v.round()).abs() > 0.01 || v < 0 || v > kneeSlots - 1) {
+                      return const SizedBox.shrink();
+                    }
+                    return Text(
+                      _slotLabel(context, v.round()),
+                      style: const TextStyle(fontSize: 11),
+                    );
                   },
                 ),
               ),
@@ -326,91 +362,152 @@ class KneeKeyAnglesCard extends ConsumerWidget {
       );
     }
 
-    // table: one row per trial, one column per step; "著地 / 最小 (屈曲量)" + stance foot
-    Widget cell(String id, KneeStep? s, int col) {
-      if (s == null || !s.valid) return const Text('—', textAlign: TextAlign.center);
+    // Keep each step's stance foot, angle pair, and flexion together.
+    const stepLabelStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.bold);
+
+    Widget cell(String id, KneeStep? s, int col, {bool showLabel = false}) {
+      final style = Theme.of(context).colorScheme;
+      final valid = s != null && s.valid;
       final isCurrent = id == runSessionId;
       final selected = selectable && isCurrent && zoom == col;
       final body = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: _footColor(s.foot).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-                child: Text(s.footZh, style: TextStyle(fontSize: 11, color: _footColor(s.foot))),
-              ),
-              const SizedBox(width: 4),
-              Text('${_deg(s.tdDeg, flexion)} / ${_deg(s.minDeg, flexion)}', style: const TextStyle(fontSize: 13)),
-              if (s.flags.isNotEmpty)
-                Tooltip(
-                  message: [...s.flags, if (s.otherTdDeg != null) '另一腳著地膝角 ${_deg(s.otherTdDeg, flexion)}'].join('\n'),
-                  child: const Padding(
-                    padding: EdgeInsets.only(left: 2),
-                    child: Icon(Icons.warning_amber_rounded, size: 15, color: Colors.orange),
+          if (showLabel) ...[
+            Text(_slotLabel(context, col), textAlign: TextAlign.center, style: stepLabelStyle),
+            const SizedBox(height: 4),
+          ],
+          if (valid) ...[
+            Wrap(
+              spacing: 4,
+              runSpacing: 2,
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: _footColor(s.foot).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Text(
+                    _footLabel(context, s.foot),
+                    style: TextStyle(fontSize: 11, color: _footColor(s.foot)),
                   ),
                 ),
-            ],
-          ),
-          Text(
-            '屈曲量 ${_deg(s.flexDeg, flexion, isDelta: true)}',
-            style: const TextStyle(fontSize: 11, color: Colors.black54),
-          ),
+                Text(
+                  '${_deg(s.tdDeg, flexion)} / ${_deg(s.minDeg, flexion)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                if (s.flags.isNotEmpty)
+                  Tooltip(
+                    message: [
+                      ...s.flags.map((flag) => _kneeFlag(context, flag)),
+                      if (s.otherTdDeg != null)
+                        context.l10n.reviewOtherKnee(_deg(s.otherTdDeg, flexion)),
+                    ].join('\n'),
+                    child: const Icon(Icons.warning_amber_rounded, size: 15, color: Colors.orange),
+                  ),
+              ],
+            ),
+            Text(
+              context.l10n.reviewKneeFlexionValue(_deg(s.flexDeg, flexion, isDelta: true)),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: Colors.black54),
+            ),
+          ] else
+            const Text('—', textAlign: TextAlign.center),
         ],
       );
-      if (!isCurrent) return body;
+      final content = Container(
+        padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 0, vertical: showLabel ? 8 : 4),
+        decoration: BoxDecoration(
+          color: selected ? Colors.amber.withValues(alpha: 0.2) : null,
+          border: showLabel ? Border.all(color: style.outlineVariant) : null,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: body,
+      );
+      if (!isCurrent || !valid) return content;
       return InkWell(
+        borderRadius: BorderRadius.circular(6),
         onTap: () {
           if (selectable) ref.read(_zoomStepProvider.notifier).state = zoom == col ? null : col;
           _seek(ref, runSessionId, s.touchdown);
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          decoration: selected
-              ? BoxDecoration(color: Colors.amber.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6))
-              : null,
-          child: body,
-        ),
+        child: content,
       );
     }
 
-    final table = Table(
-      columnWidths: const {0: IntrinsicColumnWidth()},
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+    Widget trialLabel(String id) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        TableRow(
+        legendDot(trialColors[id]!),
+        const SizedBox(width: 4),
+        Flexible(child: Text(trialLabels[id] ?? id, style: const TextStyle(fontSize: 12))),
+      ],
+    );
+
+    final readyTrialIds = trialIds.where(trials.containsKey).toList();
+    final table = LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+        if (constraints.maxWidth < 580 * textScale) {
+          const gap = 8.0;
+          final width = constraints.maxWidth;
+          final cellWidth = width >= 280 * textScale ? (width - gap) / 2 : width;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final id in readyTrialIds) ...[
+                Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: trialLabel(id)),
+                Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var i = 0; i < kneeSlots; i++)
+                      SizedBox(
+                        width: cellWidth,
+                        child: cell(id, trials[id]!.slots[i], i, showLabel: true),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          );
+        }
+        return Table(
+          columnWidths: const {0: IntrinsicColumnWidth()},
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
           children: [
-            const SizedBox.shrink(),
-            for (final label in kneeSlotLabels)
-              Center(
-                child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-              ),
-          ],
-        ),
-        for (final id in trialIds)
-          if (trials[id] != null)
             TableRow(
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      legendDot(trialColors[id]!),
-                      const SizedBox(width: 4),
-                      Text(trialLabels[id] ?? id, style: const TextStyle(fontSize: 12)),
-                    ],
+                const SizedBox.shrink(),
+                for (var i = 0; i < kneeSlots; i++)
+                  Center(
+                    child: Text(
+                      _slotLabel(context, i),
+                      textAlign: TextAlign.center,
+                      style: stepLabelStyle,
+                    ),
                   ),
-                ),
-                for (var i = 0; i < kneeSlots; i++) Center(child: cell(id, trials[id]!.slots[i], i)),
               ],
             ),
-      ],
+            for (final id in readyTrialIds)
+              TableRow(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
+                    child: trialLabel(id),
+                  ),
+                  for (var i = 0; i < kneeSlots; i++)
+                    Center(child: cell(id, trials[id]!.slots[i], i)),
+                ],
+              ),
+          ],
+        );
+      },
     );
 
     final current = trials[runSessionId];
@@ -424,21 +521,27 @@ class KneeKeyAnglesCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            showChart ? '③ 最後三步膝角（3D，支撐腳）' : '③ 最後三步膝角（多次試跳）',
+            showChart ? context.l10n.reviewKneeStanceTitle : context.l10n.reviewKneeCompareTitle,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 6),
           controls,
           const SizedBox(height: 8),
-          if (error != null && current == null) Text('讀取失敗：$error', style: const TextStyle(color: Colors.red)),
+          if (error != null && current == null)
+            Text(
+              context.l10n.reviewKneeReadFailed(error.toString()),
+              style: const TextStyle(color: Colors.red),
+            ),
           if (current == null && error == null) const Center(child: CircularProgressIndicator()),
           chart,
           if (trials.isNotEmpty) ...[const SizedBox(height: 8), table],
           const SizedBox(height: 6),
           Text(
-            '格式：著地 / ${flexion ? "最大屈曲" : "最小"}（支撐期內）。'
-            '${selectable ? "點目前試跳的格子＝放大下方曲線並跳到該步著地。" : "點目前試跳的格子＝影片跳到該步著地。"}'
-            ' ⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。',
+            [
+              flexion ? context.l10n.reviewKneeFormatFlexion : context.l10n.reviewKneeFormatAngle,
+              selectable ? context.l10n.reviewKneeSeekAndZoom : context.l10n.reviewKneeSeek,
+              context.l10n.reviewKneeStanceNote,
+            ].join(' '),
             style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
         ],
@@ -470,12 +573,16 @@ class KneeCurveCard extends ConsumerWidget {
     final zoom = zoomable ? ref.watch(_zoomStepProvider) : null;
     final controller = ref.watch(trialVideoControllerProvider(runSessionId)).value;
 
-    final title = timelineStrip ? '最後三步膝角時間軸（點一下跳到該幀）' : '最後三步膝角曲線（點曲線跳到該幀）';
+    final title = timelineStrip ? context.l10n.reviewKneeTimeline : context.l10n.reviewKneeCurve;
     if (async.value == null) {
       return ChartCard(
         title: title,
         height: height,
-        child: Center(child: async.hasError ? Text('讀取失敗：${async.error}') : const CircularProgressIndicator()),
+        child: Center(
+          child: async.hasError
+              ? Text(context.l10n.reviewKneeReadFailed(async.error.toString()))
+              : const CircularProgressIndicator(),
+        ),
       );
     }
     final d = async.value!;
@@ -485,7 +592,7 @@ class KneeCurveCard extends ConsumerWidget {
       return ChartCard(
         title: title,
         height: height,
-        child: const Center(child: Text('沒有膝角資料')),
+        child: Center(child: Text(context.l10n.reviewNoKneeAngles)),
       );
     }
 
@@ -501,11 +608,13 @@ class KneeCurveCard extends ConsumerWidget {
     }
 
     List<FlSpot> spots(List<double?> ys) => [
-      for (var i = 0; i <= lastSample; i++) ys[i] == null ? FlSpot.nullSpot : FlSpot(d.t[i], y(ys[i]!)),
+      for (var i = 0; i <= lastSample; i++)
+        ys[i] == null ? FlSpot.nullSpot : FlSpot(d.t[i], y(ys[i]!)),
     ];
     final minMarkers = [
       for (final s in slots)
-        if (s?.min != null && s?.minDeg != null && s!.min!.t <= curveEnd) FlSpot(s.min!.t, y(s.minDeg!)),
+        if (s?.min != null && s?.minDeg != null && s!.min!.t <= curveEnd)
+          FlSpot(s.min!.t, y(s.minDeg!)),
     ];
 
     LineChartData data(double? playheadX) => LineChartData(
@@ -529,7 +638,7 @@ class KneeCurveCard extends ConsumerWidget {
       ),
       extraLinesData: ExtraLinesData(
         verticalLines: [
-          for (final s in slots)
+          for (final (i, s) in slots.indexed)
             if (s?.touchdown != null)
               VerticalLine(
                 x: s!.touchdown!.t,
@@ -539,11 +648,15 @@ class KneeCurveCard extends ConsumerWidget {
                 label: VerticalLineLabel(
                   show: true,
                   alignment: Alignment.topRight,
-                  style: TextStyle(fontSize: 10, color: _footColor(s.foot), fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: _footColor(s.foot),
+                    fontWeight: FontWeight.bold,
+                  ),
                   labelResolver: (_) => timelineStrip
-                      ? '${s.shortLabel}·${s.footZh}${s.flags.isNotEmpty ? "⚠" : ""}\n'
+                      ? '${s.isTakeoff ? context.l10n.reviewTakeoff : _slotLabel(context, i)}·${_footLabel(context, s.foot)}${s.flags.isNotEmpty ? "⚠" : ""}\n'
                             '${_deg(s.tdDeg, flexion)}/${_deg(s.minDeg, flexion)}'
-                      : '${s.shortLabel}·${s.footZh}${s.flags.isNotEmpty ? "⚠" : ""}',
+                      : '${s.isTakeoff ? context.l10n.reviewTakeoff : _slotLabel(context, i)}·${_footLabel(context, s.foot)}${s.flags.isNotEmpty ? "⚠" : ""}',
                 ),
               ),
           if (d.toeOff != null)
@@ -556,7 +669,7 @@ class KneeCurveCard extends ConsumerWidget {
                 show: !timelineStrip,
                 alignment: Alignment.bottomLeft,
                 style: const TextStyle(fontSize: 10, color: Colors.black54),
-                labelResolver: (_) => '離板',
+                labelResolver: (_) => context.l10n.reviewToeOff,
               ),
             ),
           if (playheadX != null && playheadX <= curveEnd)
@@ -564,16 +677,30 @@ class KneeCurveCard extends ConsumerWidget {
         ],
       ),
       lineBarsData: [
-        LineChartBarData(spots: spots(d.left), color: _leftColor, barWidth: 2, dotData: const FlDotData(show: false)),
-        LineChartBarData(spots: spots(d.right), color: _rightColor, barWidth: 2, dotData: const FlDotData(show: false)),
+        LineChartBarData(
+          spots: spots(d.left),
+          color: _leftColor,
+          barWidth: 2,
+          dotData: const FlDotData(show: false),
+        ),
+        LineChartBarData(
+          spots: spots(d.right),
+          color: _rightColor,
+          barWidth: 2,
+          dotData: const FlDotData(show: false),
+        ),
         LineChartBarData(
           spots: minMarkers,
           barWidth: 0,
           color: Colors.transparent,
           dotData: FlDotData(
             show: true,
-            getDotPainter: (_, _, _, _) =>
-                FlDotCirclePainter(radius: 4, color: Colors.white, strokeWidth: 2, strokeColor: Colors.black87),
+            getDotPainter: (_, _, _, _) => FlDotCirclePainter(
+              radius: 4,
+              color: Colors.white,
+              strokeWidth: 2,
+              strokeColor: Colors.black87,
+            ),
           ),
         ),
       ],
@@ -596,7 +723,7 @@ class KneeCurveCard extends ConsumerWidget {
           getTooltipItems: (touched) => touched.map((s) {
             if (s.barIndex > 1) return null;
             return LineTooltipItem(
-              '${s.barIndex == 0 ? "左膝" : "右膝"} ${s.y.round()}°',
+              '${s.barIndex == 0 ? context.l10n.reviewLeftKnee : context.l10n.reviewRightKnee} ${s.y.round()}°',
               TextStyle(color: s.barIndex == 0 ? _leftColor : _rightColor, fontSize: 12),
             );
           }).toList(),
@@ -624,8 +751,10 @@ class KneeCurveCard extends ConsumerWidget {
           final active = controller.activeIndex;
           return ValueListenableBuilder<VideoPlayerValue>(
             valueListenable: controller.managers[active].controller,
-            builder: (context, value, _) =>
-                LineChart(data(d.xForVideo(active, value.position.inMicroseconds / 1e6)), duration: Duration.zero),
+            builder: (context, value, _) => LineChart(
+              data(d.xForVideo(active, value.position.inMicroseconds / 1e6)),
+              duration: Duration.zero,
+            ),
           );
         },
       );
@@ -639,21 +768,21 @@ class KneeCurveCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             legendDot(_leftColor),
-            const Text(' 左膝', style: TextStyle(fontSize: 12)),
+            Text(' ${context.l10n.reviewLeftKnee}', style: TextStyle(fontSize: 12)),
           ],
         ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             legendDot(_rightColor),
-            const Text(' 右膝', style: TextStyle(fontSize: 12)),
+            Text(' ${context.l10n.reviewRightKnee}', style: TextStyle(fontSize: 12)),
           ],
         ),
-        const Text('色塊＝支撐期（顏色＝支撐腳） ○＝支撐期最小膝角 黑線＝影片目前位置', style: TextStyle(fontSize: 11, color: Colors.black54)),
+        Text(context.l10n.reviewKneeLegend, style: TextStyle(fontSize: 11, color: Colors.black54)),
         if (zoom != null)
           TextButton(
             onPressed: () => ref.read(_zoomStepProvider.notifier).state = null,
-            child: const Text('顯示全部三步', style: TextStyle(fontSize: 12)),
+            child: Text(context.l10n.reviewShowAllKneeSteps, style: TextStyle(fontSize: 12)),
           ),
       ],
     );

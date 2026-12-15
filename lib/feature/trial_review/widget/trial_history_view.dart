@@ -36,9 +36,7 @@ class TrialHistoryView extends ConsumerWidget {
     return AsyncValueWidget(
       value: runnerHistory,
       loading: const RunnerHistoryShimmer(),
-      data: (List<RunSessionInfo> unsorted) {
-        // Newest trial first: the one just analysed is the one people open.
-        final sessions = [...unsorted]..sort((a, b) => b.date.compareTo(a.date));
+      data: (List<RunSessionInfo> sessions) {
         if (sessions.isEmpty) {
           return Center(
             child: Padding(
@@ -50,7 +48,11 @@ class TrialHistoryView extends ConsumerWidget {
                   const SizedBox(height: 8),
                   Text(
                     l10n.noHistoryFound,
-                    style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: Colors.grey,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -76,16 +78,17 @@ class TrialHistoryView extends ConsumerWidget {
                 // Long jump: show the outcome itself, so trials compare at a glance.
                 badgeBgColor = Colors.orange.shade50;
                 badgeTextColor = Colors.orange.shade800;
-                statusText = '未起跳';
+                statusText = l10n.reviewNoTakeoff;
                 break;
               case 'done' when session.longJumpStatus == 'foul':
                 badgeBgColor = Colors.red.shade50;
                 badgeTextColor = Colors.red.shade800;
                 statusText = session.longJumpDistanceM == null
-                    ? '犯規'
-                    : '${session.longJumpDistanceM!.toStringAsFixed(2)} m · 犯規';
+                    ? l10n.reviewFoul
+                    : '${session.longJumpDistanceM!.toStringAsFixed(2)} m · ${l10n.reviewFoul}';
                 break;
-              case 'done' when session.longJumpStatus == 'jump' && session.longJumpDistanceM != null:
+              case 'done'
+                  when session.longJumpStatus == 'jump' && session.longJumpDistanceM != null:
                 badgeBgColor = Colors.green.shade50;
                 badgeTextColor = Colors.green.shade800;
                 statusText = '${session.longJumpDistanceM!.toStringAsFixed(2)} m';
@@ -124,7 +127,11 @@ class TrialHistoryView extends ConsumerWidget {
                     width: isSelected ? 2 : 1,
                   ),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 2)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.02),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
                   ],
                 ),
                 child: Material(
@@ -135,7 +142,10 @@ class TrialHistoryView extends ConsumerWidget {
                       if (session.status == 'failed') {
                         toastification.show(
                           context: context,
-                          title: Text(l10n.analysisFailedTitle, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          title: Text(
+                            l10n.analysisFailedTitle,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           description: Text(session.errorMessage ?? l10n.analysisFailedDescription),
                           type: ToastificationType.error,
                           style: ToastificationStyle.minimal,
@@ -143,7 +153,8 @@ class TrialHistoryView extends ConsumerWidget {
                           autoCloseDuration: const Duration(seconds: 8),
                         );
                       }
-                      ref.read(trialReviewSelectedRunSessionIdProvider.notifier).state = session.runSessionId;
+                      ref.read(trialReviewSelectedRunSessionIdProvider.notifier).state =
+                          session.runSessionId;
 
                       onSessionSelected?.call();
                     },
@@ -184,14 +195,18 @@ class TrialHistoryView extends ConsumerWidget {
                                     Icon(
                                       Icons.videocam_outlined,
                                       size: 14,
-                                      color: isSelected ? Colors.white.withValues(alpha: 0.8) : Colors.grey.shade600,
+                                      color: isSelected
+                                          ? Colors.white.withValues(alpha: 0.8)
+                                          : Colors.grey.shade600,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      "${session.cameraCount} ${l10n.cameras}",
+                                      l10n.reviewHistoryCameraCount(session.cameraCount),
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isSelected ? Colors.white.withValues(alpha: 0.8) : Colors.grey.shade600,
+                                        color: isSelected
+                                            ? Colors.white.withValues(alpha: 0.8)
+                                            : Colors.grey.shade600,
                                       ),
                                     ),
                                     if (session.status == 'processing') ...[
@@ -229,7 +244,9 @@ class TrialHistoryView extends ConsumerWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontStyle: FontStyle.italic,
-                                      color: isSelected ? Colors.white.withValues(alpha: 0.7) : Colors.grey.shade500,
+                                      color: isSelected
+                                          ? Colors.white.withValues(alpha: 0.7)
+                                          : Colors.grey.shade500,
                                     ),
                                   ),
                                 ],
@@ -240,7 +257,9 @@ class TrialHistoryView extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isSelected ? Colors.white.withValues(alpha: 0.25) : badgeBgColor,
+                              color: isSelected
+                                  ? Colors.white.withValues(alpha: 0.25)
+                                  : badgeBgColor,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(

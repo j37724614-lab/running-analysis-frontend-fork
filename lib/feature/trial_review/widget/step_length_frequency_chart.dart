@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
@@ -23,9 +24,9 @@ class StepLengthFrequencyChart extends StatelessWidget {
     final lengthSteps = chronological.where((step) => step.stepLengthM != null).toList();
     final cadenceSteps = chronological.where((step) => step.cadenceSpm != null).toList();
     if (lengthSteps.isEmpty && cadenceSteps.isEmpty) {
-      return const ChartCard(
-        title: '步幅 + 步頻',
-        child: Center(child: Text('沒有步幅/步頻資料')),
+      return ChartCard(
+        title: context.l10n.reviewStepLengthCadence,
+        child: Center(child: Text(context.l10n.reviewNoStepData)),
       );
     }
 
@@ -45,7 +46,9 @@ class StepLengthFrequencyChart extends StatelessWidget {
     // from) get dropped from this plot but still occupy a rank, so using a
     // plain 1..N loop index here would drift the plotted points off of
     // wherever the cursor lands.
-    final byRank = {for (final step in chronological) stepRank(chronological, step.stepIndex): step};
+    final byRank = {
+      for (final step in chronological) stepRank(chronological, step.stepIndex): step,
+    };
     final lengthSpots = <FlSpot>[];
     final cadenceSpots = <FlSpot>[];
     for (final step in lengthSteps) {
@@ -63,7 +66,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
     const cadenceColor = Colors.orange;
 
     return ChartCard(
-      title: '步幅 + 步頻（第幾步，越右越接近起跳板）',
+      title: context.l10n.reviewStepLengthCadenceTitle,
       height: 260,
       legend: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -71,13 +74,13 @@ class StepLengthFrequencyChart extends StatelessWidget {
           if (lengthSpots.isNotEmpty) ...[
             legendDot(lengthColor),
             const SizedBox(width: 4),
-            const Text('步幅 (m)', style: TextStyle(fontSize: 12)),
+            Text(context.l10n.reviewStepLengthAxis, style: TextStyle(fontSize: 12)),
           ],
           if (lengthSpots.isNotEmpty && cadenceSpots.isNotEmpty) const SizedBox(width: 16),
           if (cadenceSpots.isNotEmpty) ...[
             legendDot(cadenceColor),
             const SizedBox(width: 4),
-            const Text('步頻 (spm)', style: TextStyle(fontSize: 12)),
+            Text(context.l10n.reviewCadenceAxis, style: TextStyle(fontSize: 12)),
           ],
         ],
       ),
@@ -93,7 +96,12 @@ class StepLengthFrequencyChart extends StatelessWidget {
             extraLinesData: ExtraLinesData(
               verticalLines: [
                 if (stepRank != null)
-                  VerticalLine(x: stepRank.toDouble(), color: Colors.black54, strokeWidth: 2, dashArray: [4, 3]),
+                  VerticalLine(
+                    x: stepRank.toDouble(),
+                    color: Colors.black54,
+                    strokeWidth: 2,
+                    dashArray: [4, 3],
+                  ),
               ],
             ),
             lineTouchData: LineTouchData(
@@ -105,15 +113,25 @@ class StepLengthFrequencyChart extends StatelessWidget {
                   final value = isLength ? step.stepLengthM : step.cadenceSpm;
                   if (value == null) return null;
                   return LineTooltipItem(
-                    '${isLength ? "步幅" : "步頻"}: ${value.toStringAsFixed(2)}',
+                    '${isLength ? context.l10n.reviewStepLength : context.l10n.reviewCadence}: ${value.toStringAsFixed(2)}',
                     TextStyle(color: isLength ? lengthColor : cadenceColor, fontSize: 13),
                   );
                 }).toList(),
               ),
             ),
             lineBarsData: [
-              LineChartBarData(spots: lengthSpots, color: lengthColor, barWidth: 3, dotData: FlDotData(show: true)),
-              LineChartBarData(spots: cadenceSpots, color: cadenceColor, barWidth: 3, dotData: FlDotData(show: true)),
+              LineChartBarData(
+                spots: lengthSpots,
+                color: lengthColor,
+                barWidth: 3,
+                dotData: FlDotData(show: true),
+              ),
+              LineChartBarData(
+                spots: cadenceSpots,
+                color: cadenceColor,
+                barWidth: 3,
+                dotData: FlDotData(show: true),
+              ),
             ],
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -128,7 +146,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
               leftTitles: AxisTitles(
                 axisNameWidget: lengthSpots.isEmpty
                     ? const SizedBox.shrink()
-                    : const Text('步幅 (m)', style: TextStyle(fontSize: 11)),
+                    : Text(context.l10n.reviewStepLengthAxis, style: TextStyle(fontSize: 11)),
                 sideTitles: SideTitles(
                   showTitles: lengthSpots.isNotEmpty,
                   reservedSize: 40,
@@ -143,7 +161,7 @@ class StepLengthFrequencyChart extends StatelessWidget {
               rightTitles: AxisTitles(
                 axisNameWidget: cadenceSpots.isEmpty
                     ? const SizedBox.shrink()
-                    : const Text('步頻 (spm)', style: TextStyle(fontSize: 11)),
+                    : Text(context.l10n.reviewCadenceAxis, style: TextStyle(fontSize: 11)),
                 sideTitles: SideTitles(
                   showTitles: cadenceSpots.isNotEmpty,
                   reservedSize: MediaQuery.textScalerOf(context).scale(48),

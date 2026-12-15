@@ -33,14 +33,14 @@ Future<bool> showDeleteRunSessionDialog({
       final backend = ref.read(backendProvider);
 
       // 1. 取得刪除前的清單與當前項目的索引
-      final prevHistory = await backend.getRunnerHistory(runnerId);
+      final prevHistory = newestSessionsFirst(await backend.getRunnerHistory(runnerId));
       final deletedIndex = prevHistory.indexWhere((s) => s.runSessionId == runSessionId);
 
       // 2. 執行刪除
       await backend.deleteRunSession(runSessionId);
 
       // 3. 取得刪除後的剩餘紀錄清單
-      final remainingHistory = await backend.getRunnerHistory(runnerId);
+      final remainingHistory = newestSessionsFirst(await backend.getRunnerHistory(runnerId));
 
       // 4. 計算應跳轉的下一筆紀錄（跳至原本這筆相鄰的上一筆／下一筆紀錄）
       String? nextSelectedId;

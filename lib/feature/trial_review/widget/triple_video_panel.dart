@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/single_camera_panel.dart';
@@ -51,7 +52,11 @@ class TripleVideoPanel extends ConsumerWidget {
                       icon: Icon(
                         controller.showAllCameras ? Icons.visibility_off : Icons.videocam_outlined,
                       ),
-                      label: Text(controller.showAllCameras ? '只看沙坑機畫面' : '顯示助跑機原始畫面'),
+                      label: Text(
+                        controller.showAllCameras
+                            ? context.l10n.reviewPitCameraOnly
+                            : context.l10n.reviewShowApproachCamera,
+                      ),
                     ),
                   ),
                 if (cams.length > 1) ...[
@@ -61,14 +66,18 @@ class TripleVideoPanel extends ConsumerWidget {
                         child: ElevatedButton.icon(
                           onPressed: controller.playSequential,
                           icon: const Icon(Icons.playlist_play),
-                          label: Text(controller.hasHandoff ? '連續播放（離板切換鏡頭）' : '依序循環'),
+                          label: Text(
+                            controller.hasHandoff
+                                ? context.l10n.reviewSequentialHandoff
+                                : context.l10n.reviewLoopInOrder,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
                         onPressed: controller.pauseAll,
                         icon: const Icon(Icons.pause),
-                        label: const Text('全部暫停'),
+                        label: Text(context.l10n.reviewPauseAll),
                       ),
                     ],
                   ),

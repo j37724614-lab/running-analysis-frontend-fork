@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:frontend/feature/playback/widget/video_player_controller.dart';
 import 'package:frontend/feature/trial_review/widget/video_shortcuts.dart';
@@ -170,7 +170,9 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
     final nativeWidth = manager.controller.value.size.width;
     final nativeHeight = manager.controller.value.size.height;
     final cropTop = nativeHeight > 0 && !widget.fullFrame ? nativeHeight * _kCropTopFraction : 0.0;
-    final cropBottom = nativeHeight > 0 ? (widget.fullFrame ? nativeHeight : nativeHeight * _kCropBottomFraction) : 0.0;
+    final cropBottom = nativeHeight > 0
+        ? (widget.fullFrame ? nativeHeight : nativeHeight * _kCropBottomFraction)
+        : 0.0;
     final cropHeight = cropBottom - cropTop;
     final aspectRatio = nativeWidth <= 0 || cropHeight <= 0 ? 16 / 9 : nativeWidth / cropHeight;
 
@@ -257,10 +259,17 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
                   opacity: _hintText == null ? 0.0 : 1.0,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(color: const Color(0xB3000000), borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(
+                      color: const Color(0xB3000000),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     child: Text(
                       _hintText ?? '',
-                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -285,12 +294,19 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
             left: 6,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(20),
+              ),
               child: Text(
                 widget.speed == 1.0
                     ? 'Cam ${cameraIndex + 1}'
-                    : 'Cam ${cameraIndex + 1} · ${_speedLabel(widget.speed)}',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    : 'Cam ${cameraIndex + 1} · ${_speedLabel(context, widget.speed)}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -312,7 +328,11 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
                       onTap: _togglePlayback,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Icon(ended ? Icons.replay : Icons.play_arrow, size: 36, color: Colors.white),
+                        child: Icon(
+                          ended ? Icons.replay : Icons.play_arrow,
+                          size: 36,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -331,7 +351,7 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
                 if (matrix.isIdentity()) return const SizedBox.shrink();
                 return IconButton.filledTonal(
                   iconSize: 18,
-                  tooltip: '還原縮放 Cam ${cameraIndex + 1}',
+                  tooltip: context.l10n.reviewResetCameraZoom((cameraIndex + 1).toString()),
                   onPressed: _resetZoom,
                   icon: const Icon(Icons.zoom_out_map),
                 );
@@ -345,7 +365,10 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isActive ? Theme.of(context).primaryColor : Colors.transparent, width: 2),
+        border: Border.all(
+          color: isActive ? Theme.of(context).primaryColor : Colors.transparent,
+          width: 2,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -357,7 +380,9 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
           // A single camera has no sibling competing for that height, so
           // instead of stretching a lot of extra black background, size the
           // panel to the video's own aspect ratio and stop there.
-          fillAvailableHeight ? Expanded(child: videoBox) : AspectRatio(aspectRatio: aspectRatio, child: videoBox),
+          fillAvailableHeight
+              ? Expanded(child: videoBox)
+              : AspectRatio(aspectRatio: aspectRatio, child: videoBox),
           _VideoControlBar(
             manager: manager,
             endLimit: widget.endLimit,
@@ -375,12 +400,17 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
 
 /// At the end of the clip (or of the attempt on an uncut video), so the play button means replay.
 bool _atClipEnd(VideoPlayerValue value, Duration? endLimit) {
-  if (endLimit != null && value.position >= endLimit - const Duration(milliseconds: 50)) return true;
+  if (endLimit != null && value.position >= endLimit - const Duration(milliseconds: 50)) {
+    return true;
+  }
   return value.isCompleted ||
-      (value.duration > Duration.zero && value.position >= value.duration - const Duration(milliseconds: 50));
+      (value.duration > Duration.zero &&
+          value.position >= value.duration - const Duration(milliseconds: 50));
 }
 
-String _speedLabel(double speed) => speed == 1.0 ? '正常' : '${speed.toString().replaceAll(RegExp(r'\.0$'), '')}x';
+String _speedLabel(BuildContext context, double speed) => speed == 1.0
+    ? context.l10n.reviewNormalSpeedShort
+    : '${speed.toString().replaceAll(RegExp(r'\.0$'), '')}x';
 
 /// YouTube-style control bar: play/pause, frame step, time, seek slider and the playback-speed menu.
 class _VideoControlBar extends StatefulWidget {
@@ -448,15 +478,29 @@ class _VideoControlBarState extends State<_VideoControlBar> {
             children: [
               _icon(
                 value.isPlaying ? Icons.pause : (ended ? Icons.replay : Icons.play_arrow),
-                value.isPlaying ? '暫停' : (ended ? '重播' : '播放'),
+                value.isPlaying
+                    ? context.l10n.reviewPause
+                    : (ended ? context.l10n.reviewReplayShort : context.l10n.reviewPlay),
                 widget.onTogglePlayback,
               ),
-              _icon(Icons.skip_previous, '上一幀（,）', widget.onStepFrame == null ? null : () => widget.onStepFrame!(-1)),
-              _icon(Icons.skip_next, '下一幀（.）', widget.onStepFrame == null ? null : () => widget.onStepFrame!(1)),
+              _icon(
+                Icons.skip_previous,
+                context.l10n.reviewPreviousFrameShortcut,
+                widget.onStepFrame == null ? null : () => widget.onStepFrame!(-1),
+              ),
+              _icon(
+                Icons.skip_next,
+                context.l10n.reviewNextFrameShortcut,
+                widget.onStepFrame == null ? null : () => widget.onStepFrame!(1),
+              ),
               const SizedBox(width: 4),
               Text(
                 '${_seconds(position)} / ${_seconds(max)} s',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
               Expanded(
                 child: SliderTheme(
@@ -478,7 +522,9 @@ class _VideoControlBarState extends State<_VideoControlBar> {
                             _isDragging = true;
                             _dragPosition = position;
                           }),
-                    onChanged: duration <= 0 ? null : (position) => setState(() => _dragPosition = position),
+                    onChanged: duration <= 0
+                        ? null
+                        : (position) => setState(() => _dragPosition = position),
                     onChangeEnd: duration <= 0
                         ? null
                         : (position) {
@@ -496,9 +542,13 @@ class _VideoControlBarState extends State<_VideoControlBar> {
                   ),
                 ),
               ),
-              _icon(Icons.keyboard_outlined, '快捷鍵（?）', () => showVideoShortcutsHelp(context)),
+              _icon(
+                Icons.keyboard_outlined,
+                context.l10n.reviewShortcutsTooltip,
+                () => showVideoShortcutsHelp(context),
+              ),
               PopupMenuButton<double>(
-                tooltip: '播放速度',
+                tooltip: context.l10n.reviewPlaybackSpeed,
                 enabled: widget.onSpeedChanged != null,
                 color: const Color(0xF0202124),
                 // open upward over the picture, like YouTube's settings menu
@@ -507,12 +557,16 @@ class _VideoControlBarState extends State<_VideoControlBar> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 onSelected: (speed) => widget.onSpeedChanged?.call(speed),
                 itemBuilder: (context) => [
-                  const PopupMenuItem<double>(
+                  PopupMenuItem<double>(
                     enabled: false,
                     height: 36,
                     child: Text(
-                      '播放速度',
-                      style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                      context.l10n.reviewPlaybackSpeed,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   for (final speed in _speeds)
@@ -528,7 +582,9 @@ class _VideoControlBarState extends State<_VideoControlBar> {
                                 : null,
                           ),
                           Text(
-                            speed == 1.0 ? '正常' : speed.toString().replaceAll(RegExp(r'\.0$'), ''),
+                            speed == 1.0
+                                ? context.l10n.reviewNormalSpeedShort
+                                : speed.toString().replaceAll(RegExp(r'\.0$'), ''),
                             style: const TextStyle(color: Colors.white, fontSize: 13),
                           ),
                         ],
@@ -549,8 +605,12 @@ class _VideoControlBarState extends State<_VideoControlBar> {
                       const Icon(Icons.speed, size: 16, color: Colors.white),
                       const SizedBox(width: 4),
                       Text(
-                        widget.speed == 1.0 ? '1x' : _speedLabel(widget.speed),
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                        widget.speed == 1.0 ? '1x' : _speedLabel(context, widget.speed),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),

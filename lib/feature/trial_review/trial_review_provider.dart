@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
@@ -21,13 +22,17 @@ final trialReviewComparisonIdsProvider = StateProvider<Set<String>>((ref) => {})
 /// `MetricsPanel` and `ChartVisibilityMenuButton`). Order here is also the
 /// display order when all are enabled.
 enum MetricsChartType {
-  stepLengthFrequency('①步幅＋步頻'),
-  stepLateralPath('②同步腳步俯視路徑'),
-  kneeLast3('③最後三步膝角'),
-  multiTrialStepLength('④多次試跳步幅比較');
+  stepLengthFrequency,
+  stepLateralPath,
+  kneeLast3,
+  multiTrialStepLength;
 
-  const MetricsChartType(this.label);
-  final String label;
+  String label(AppLocalizations l10n) => switch (this) {
+    stepLengthFrequency => l10n.reviewStepLengthCadenceMenu,
+    stepLateralPath => l10n.reviewStepPathMenu,
+    kneeLast3 => l10n.reviewKneeMenu,
+    multiTrialStepLength => l10n.reviewCompareStepsMenu,
+  };
 }
 
 /// Which chart cards are currently shown in the metrics panel. Defaults to
@@ -61,43 +66,47 @@ final topdownReviewCameraIndicesProvider = FutureProvider.autoDispose.family<Lis
   return backend.getTopdownReviewCameraIndices(runSessionId);
 }, retry: apiRetry);
 
-final trialVideoControllerProvider = FutureProvider.autoDispose
-    .family<TrialVideoPlaybackController, String>((ref, runSessionId) async {
-      // Only the camera count matters here: the 5 s status poll while a session is processing must not
-      // tear down and recreate the video players.
-      final cameraCount = await ref.watch(videoInfoProvider(runSessionId).selectAsync((info) => info.cameraCount));
-      final controller = await TrialVideoPlaybackController.create(runSessionId, cameraCount, ref: ref);
-      if (!ref.mounted) {
-        // The trial was switched while the videos were loading.
-        controller.dispose();
-        throw StateError('trial video controller disposed while loading');
-      }
-      ref.onDispose(controller.dispose);
-      // Long jump: stop the pit camera where the athlete starts getting up. Applied whenever the result
-      // arrives -- the video does not wait for it.
-      ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
-        final end = next.value?.attemptEnd;
-        if (end != null && !controller.isDisposed) {
-          controller.setEndLimit(
-            end.cameraIndex,
-            Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
-          );
-        }
-        // Multi-camera: sequential playback switches from the runway to the pit camera at the toe-off.
-        final handoff = next.value?.handoff;
-        if (handoff != null && !controller.isDisposed) {
-          // the pit camera is the review video; the runway camera's numbers are drawn on it
-          controller.setPrimaryCamera(handoff.toCamera);
-          controller.setHandoff(
-            handoff.fromCamera,
-            Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
-            handoff.toCamera,
-            Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
-          );
-        }
-      }, fireImmediately: true);
-      return controller;
-    }, retry: apiRetry);
+final trialVideoControllerProvider = FutureProvider.autoDispose.family<TrialVideoPlaybackController, String>((
+  ref,
+  runSessionId,
+) async {
+  // Only the camera count matters here: the 5 s status poll while a session is processing must not
+  // tear down and recreate the video players.
+  final cameraCount = await ref.watch(
+    videoInfoProvider(runSessionId).selectAsync((info) => info.cameraCount),
+  );
+  final controller = await TrialVideoPlaybackController.create(runSessionId, cameraCount, ref: ref);
+  if (!ref.mounted) {
+    // The trial was switched while the videos were loading.
+    controller.dispose();
+    throw StateError('trial video controller disposed while loading');
+  }
+  ref.onDispose(controller.dispose);
+  // Long jump: stop the pit camera where the athlete starts getting up. Applied whenever the result
+  // arrives -- the video does not wait for it.
+  ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
+    final end = next.value?.attemptEnd;
+    if (end != null && !controller.isDisposed) {
+      controller.setEndLimit(
+        end.cameraIndex,
+        Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
+      );
+    }
+    // Multi-camera: sequential playback switches from the runway to the pit camera at the toe-off.
+    final handoff = next.value?.handoff;
+    if (handoff != null && !controller.isDisposed) {
+      // the pit camera is the review video; the runway camera's numbers are drawn on it
+      controller.setPrimaryCamera(handoff.toCamera);
+      controller.setHandoff(
+        handoff.fromCamera,
+        Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
+        handoff.toCamera,
+        Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
+      );
+    }
+  }, fireImmediately: true);
+  return controller;
+}, retry: apiRetry);
 
 /// `stepIndex` is now numbered globally across the whole trial (pipeline
 /// side, see ankle_step_stride.py's step_index assignment), so it no longer

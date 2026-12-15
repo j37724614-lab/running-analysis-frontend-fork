@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
@@ -28,7 +29,7 @@ class TopdownReviewPanel extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: OutlinedButton.icon(
         icon: const Icon(Icons.view_in_ar_outlined),
-        label: const Text('查看動態俯視回放'),
+        label: Text(context.l10n.reviewOpenTopdown),
         onPressed: () => showDialog(
           context: context,
           builder: (context) => _TopdownReviewDialog(
@@ -149,11 +150,14 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
                   Icon(Icons.play_circle_outline),
                   SizedBox(width: 8),
-                  Text('動態俯視回放', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(
+                    context.l10n.reviewTopdownReplay,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -170,7 +174,10 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
               if (_controller.value.isInitialized) _buildControls(),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('關閉')),
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.l10n.close),
+                ),
               ),
             ],
           ),
@@ -187,14 +194,14 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
           children: [
             const Icon(Icons.error_outline, color: Colors.red),
             const SizedBox(height: 8),
-            const Text('俯視影片載入失敗'),
+            Text(context.l10n.reviewTopdownFailed),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () {
                 setState(() => _initializationError = null);
                 _initializeAndPlay();
               },
-              child: const Text('重試'),
+              child: Text(context.l10n.reviewRetry),
             ),
           ],
         ),
@@ -215,9 +222,13 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FilledButton.icon(onPressed: _replay, icon: const Icon(Icons.replay), label: const Text('重新播放')),
+                  FilledButton.icon(
+                    onPressed: _replay,
+                    icon: const Icon(Icons.replay),
+                    label: Text(context.l10n.reviewReplay),
+                  ),
                   const SizedBox(height: 8),
-                  const Text('1.5 秒後自動重播', style: TextStyle(color: Colors.white)),
+                  Text(context.l10n.reviewAutoReplay, style: TextStyle(color: Colors.white)),
                 ],
               ),
             ),
@@ -235,10 +246,14 @@ class _TopdownReviewDialogState extends State<_TopdownReviewDialog> {
       children: [
         IconButton(
           onPressed: _togglePlayback,
-          tooltip: value.isPlaying ? '暫停' : '播放',
+          tooltip: value.isPlaying ? context.l10n.reviewPause : context.l10n.reviewPlay,
           icon: Icon(value.isPlaying ? Icons.pause : Icons.play_arrow),
         ),
-        IconButton(onPressed: _replay, tooltip: '從頭播放', icon: const Icon(Icons.replay)),
+        IconButton(
+          onPressed: _replay,
+          tooltip: context.l10n.reviewReplayFromStart,
+          icon: const Icon(Icons.replay),
+        ),
         Expanded(
           child: Slider(
             min: 0,

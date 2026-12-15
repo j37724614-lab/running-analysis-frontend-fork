@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 
 class TrialReviewErrorView extends StatelessWidget {
   const TrialReviewErrorView({super.key, required this.error, required this.onRetry});
@@ -16,8 +17,8 @@ class TrialReviewErrorView extends StatelessWidget {
           children: [
             Icon(Icons.cloud_off_outlined, size: 36, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 8),
-            const Text(
-              '暫時無法載入賽事資料，系統會自動重試',
+            Text(
+              context.l10n.reviewRetryingData,
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
@@ -30,7 +31,11 @@ class TrialReviewErrorView extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: Colors.black54),
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('立即重試')),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: Text(context.l10n.reviewRetryNow),
+            ),
           ],
         ),
       ),

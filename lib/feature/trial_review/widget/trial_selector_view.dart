@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/run_session_info.dart';
@@ -30,7 +31,10 @@ class TrialSelectorView extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('比較其他試跳', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+          Text(
+            context.l10n.reviewCompareOtherTrials,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           AsyncValueWidget(
             value: historyAsync,
@@ -38,7 +42,10 @@ class TrialSelectorView extends ConsumerWidget {
             data: (List<RunSessionInfo> history) {
               final others = history.where((s) => s.runSessionId != currentRunSessionId).toList();
               if (others.isEmpty) {
-                return const Text('沒有其他可比較的試跳', style: TextStyle(fontSize: 13, color: Colors.black54));
+                return Text(
+                  context.l10n.reviewNoOtherTrials,
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                );
               }
               return Wrap(
                 spacing: 8,

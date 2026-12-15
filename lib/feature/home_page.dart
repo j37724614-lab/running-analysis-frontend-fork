@@ -133,10 +133,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
                   ? l10n.navUpload
                   : _controller.selectedIndex == 2
                   ? l10n.navRecord
-                  // TODO: not wired into the l10n ARB files yet. Add
-                  // navTrialReview to the .arb files and swap this literal
-                  // for l10n.navTrialReview when doing a localization pass.
-                  : '賽事回顧',
+                  : l10n.navTrialReview,
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
             backgroundColor: const Color.fromARGB(255, 121, 169, 234),
@@ -284,8 +281,7 @@ class _HomePageState extends ConsumerState<HomePage> with SingleTickerProviderSt
                         SidebarXItem(icon: Icons.play_arrow, label: l10n.navPlayback),
                         SidebarXItem(icon: Icons.upload, label: l10n.navUpload),
                         SidebarXItem(icon: Icons.videocam, label: l10n.navRecord),
-                        // TODO: not wired into l10n yet, see AppBar title note.
-                        const SidebarXItem(icon: Icons.emoji_events, label: '賽事回顧'),
+                        SidebarXItem(icon: Icons.emoji_events, label: l10n.navTrialReview),
                       ],
                     ),
                   ),

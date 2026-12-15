@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 
@@ -15,7 +16,7 @@ class ChartVisibilityMenuButton extends ConsumerWidget {
 
     return PopupMenuButton<MetricsChartType>(
       icon: const Icon(Icons.tune),
-      tooltip: '選擇要顯示的圖表',
+      tooltip: context.l10n.reviewSelectCharts,
       onSelected: (type) {
         final next = Set<MetricsChartType>.from(visible);
         if (next.contains(type)) {
@@ -28,7 +29,11 @@ class ChartVisibilityMenuButton extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         for (final type in MetricsChartType.values)
-          CheckedPopupMenuItem<MetricsChartType>(value: type, checked: visible.contains(type), child: Text(type.label)),
+          CheckedPopupMenuItem<MetricsChartType>(
+            value: type,
+            checked: visible.contains(type),
+            child: Text(type.label(context.l10n)),
+          ),
       ],
     );
   }
