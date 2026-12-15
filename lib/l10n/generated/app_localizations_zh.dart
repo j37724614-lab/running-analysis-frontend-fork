@@ -2186,12 +2186,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewKneeStanceTitle => '③ 最後三步膝角（3D，支撐腳）';
 
   @override
-  String get reviewKneeCompareTitle => '③ 最後三步膝角（多次試跳）';
-
-  @override
-  String get reviewKneeTimeline => '最後三步膝角時間軸（點一下跳到該幀）';
-
-  @override
   String get reviewKneeCurve => '最後三步膝角曲線（點曲線跳到該幀）';
 
   @override
@@ -2229,9 +2223,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reviewKneeSeekAndZoom => '點目前試跳的格子＝放大下方曲線並跳到該步著地。';
-
-  @override
-  String get reviewKneeSeek => '點目前試跳的格子＝影片跳到該步著地。';
 
   @override
   String get reviewKneeStanceNote => '⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。';

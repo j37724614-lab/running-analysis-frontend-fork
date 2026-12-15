@@ -103,6 +103,11 @@ class API {
     "$baseUrl/run_session/$runSessionId/toe_path",
   ];
 
+  static List getRunSessionKneeAngles(String runSessionId) => [
+    DioMethod.get,
+    "$baseUrl/run_session/$runSessionId/knee_angles",
+  ];
+
   static List getTopdownReviewCameraIndices(String runSessionId) => [
     DioMethod.get,
     "$baseUrl/run_session/$runSessionId/topdown_review",

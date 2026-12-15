@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/knee_angles_card.dart';
 import 'package:frontend/feature/trial_review/widget/multi_trial_step_length_chart.dart';
 import 'package:frontend/feature/trial_review/widget/chart_visibility_menu_button.dart';
 import 'package:frontend/feature/trial_review/widget/step_length_frequency_chart.dart';
@@ -80,8 +80,8 @@ class MetricsPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (visibleCharts.contains(MetricsChartType.kneeLast3)) ...[
-          KneeLast3Panel(
+        if (visibleCharts.contains(MetricsChartType.kneeAngles)) ...[
+          KneeAnglesPanel(
             runSessionId: runSessionId,
             trialIds: allTrialIds,
             trialColors: trialColors,

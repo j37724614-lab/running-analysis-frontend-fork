@@ -4179,18 +4179,6 @@ abstract class AppLocalizations {
   /// **'③ 最後三步膝角（3D，支撐腳）'**
   String get reviewKneeStanceTitle;
 
-  /// No description provided for @reviewKneeCompareTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'③ 最後三步膝角（多次試跳）'**
-  String get reviewKneeCompareTitle;
-
-  /// No description provided for @reviewKneeTimeline.
-  ///
-  /// In zh, this message translates to:
-  /// **'最後三步膝角時間軸（點一下跳到該幀）'**
-  String get reviewKneeTimeline;
-
   /// No description provided for @reviewKneeCurve.
   ///
   /// In zh, this message translates to:
@@ -4256,12 +4244,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'點目前試跳的格子＝放大下方曲線並跳到該步著地。'**
   String get reviewKneeSeekAndZoom;
-
-  /// No description provided for @reviewKneeSeek.
-  ///
-  /// In zh, this message translates to:
-  /// **'點目前試跳的格子＝影片跳到該步著地。'**
-  String get reviewKneeSeek;
 
   /// No description provided for @reviewKneeStanceNote.
   ///

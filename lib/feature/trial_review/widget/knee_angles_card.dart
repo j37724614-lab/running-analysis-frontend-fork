@@ -1,23 +1,17 @@
-// Knee-angle card for the last 3 approach steps (trial review, metrics panel). Layout chosen 2026-12-01
-// from a 3-variant prototype: "B -- 合併一卡" (A: separate cards, C: timeline strip under the video were dropped).
-//
-// One card: key angles per step for every selected trial (touchdown / min / flexion of the stance knee) on top,
-// and below it the continuous knee curve of the open trial with stance bands, synced to the video. Tapping a
-// step in the table zooms the curve onto that step and seeks the video to its touchdown.
-//
-// Data: GET /run_session/{id}/knee_last3_prototype (backend routes/prototype_knee_last3.py) -- still the
-// prototype endpoint; to be rewritten properly (endpoint name, entity, tests) before it is final.
+// Knee angles of the last approach steps (trial review, metrics panel), as one card in two parts:
+// the angles per step for every selected trial (touchdown / min / flexion of the stance knee), and
+// below them the continuous knee curve of the open trial with its stance phases, synced to the video.
+// Tapping a step of the open trial zooms the curve onto it and seeks the video to its touchdown.
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
-import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/chart_card.dart';
-import 'package:frontend/utils/api.dart';
-import 'package:frontend/utils/net_utils.dart';
+import 'package:frontend/utils/locale_provider.dart';
 import 'package:video_player/video_player.dart';
 
 // ---------------------------------------------------------------- state
@@ -29,52 +23,17 @@ final _kneeMetricProvider = StateProvider<KneeMetric>((ref) => KneeMetric.touchd
 /// false: knee angle as the pipeline outputs it (180 = straight). true: flexion angle (0 = straight).
 final _flexionModeProvider = StateProvider<bool>((ref) => false);
 
-/// Variant B: which step (0..2) C is zoomed onto; null = all three.
+/// The slot the curve is zoomed onto; null = all of them.
 final _zoomStepProvider = StateProvider<int?>((ref) => null);
 
-// ---------------------------------------------------------------- data
+// ---------------------------------------------------------------- labels
 
-class KneeLoc {
-  final int cam;
-  final double videoSec;
-  final double t;
-  KneeLoc(this.cam, this.videoSec, this.t);
-  static KneeLoc? fromJson(dynamic j) => j == null
-      ? null
-      : KneeLoc(j['cam'] as int, (j['videoSec'] as num).toDouble(), (j['t'] as num).toDouble());
-}
+double? _metricValue(KneeStep step, KneeMetric m) => switch (m) {
+  KneeMetric.touchdown => step.touchdownDeg,
+  KneeMetric.min => step.minDeg,
+  KneeMetric.flexion => step.flexionDeg,
+};
 
-class KneeStep {
-  final String foot;
-  final bool isTakeoff;
-  final bool valid;
-  final KneeLoc? touchdown, stanceEnd, min;
-  final double? tdDeg, minDeg, flexDeg, otherTdDeg;
-  final String? stanceEndRule;
-  final List<String> flags;
-
-  KneeStep.fromJson(Map<String, dynamic> j)
-    : foot = j['foot'] as String,
-      isTakeoff = j['isTakeoff'] as bool? ?? false,
-      valid = j['valid'] as bool? ?? false,
-      touchdown = KneeLoc.fromJson(j['touchdown']),
-      stanceEnd = KneeLoc.fromJson(j['stanceEnd']),
-      min = KneeLoc.fromJson(j['min']),
-      tdDeg = (j['kneeTouchdownDeg'] as num?)?.toDouble(),
-      minDeg = (j['kneeMinDeg'] as num?)?.toDouble(),
-      flexDeg = (j['kneeFlexionDeg'] as num?)?.toDouble(),
-      otherTdDeg = (j['otherKneeTouchdownDeg'] as num?)?.toDouble(),
-      stanceEndRule = j['stanceEndRule'] as String?,
-      flags = ((j['flags'] as List?) ?? const []).cast<String>();
-
-  double? metric(KneeMetric m) => switch (m) {
-    KneeMetric.touchdown => tdDeg,
-    KneeMetric.min => minDeg,
-    KneeMetric.flexion => flexDeg,
-  };
-}
-
-const int kneeSlots = 4;
 String _slotLabel(BuildContext context, int index) => index == kneeSlots - 1
     ? context.l10n.reviewTakeoffStep
     : context.l10n.reviewNthLastStep((kneeSlots - index).toString());
@@ -95,59 +54,6 @@ String _kneeFlag(BuildContext context, String flag) {
   return context.l10n.reviewPossibleSwap(foot, bend[2]!);
 }
 
-class KneeLast3 {
-  final String stanceRule;
-  final KneeLoc? toeOff;
-  final List<KneeStep> steps;
-  final List<double> t, videoSec;
-  final List<int> cam;
-  final List<double?> left, right;
-
-  KneeLast3.fromJson(Map<String, dynamic> j)
-    : stanceRule = j['stanceRule'] as String? ?? '',
-      toeOff = KneeLoc.fromJson(j['toeOff']),
-      steps = (j['steps'] as List)
-          .map((e) => KneeStep.fromJson(e as Map<String, dynamic>))
-          .toList(),
-      t = (j['curve']['t'] as List).map((e) => (e as num).toDouble()).toList(),
-      videoSec = (j['curve']['videoSec'] as List).map((e) => (e as num).toDouble()).toList(),
-      cam = (j['curve']['cam'] as List).map((e) => e as int).toList(),
-      left = (j['curve']['left'] as List).map((e) => (e as num?)?.toDouble()).toList(),
-      right = (j['curve']['right'] as List).map((e) => (e as num?)?.toDouble()).toList();
-
-  /// Steps padded at the front to exactly [kneeSlots] slots [4th-last, 3rd-last, 2nd-last, take-off]
-  /// (the last three strides = four touchdowns, the board step included).
-  List<KneeStep?> get slots {
-    final last = steps.length > kneeSlots ? steps.sublist(steps.length - kneeSlots) : steps;
-    return List<KneeStep?>.filled(kneeSlots - last.length, null) + last;
-  }
-
-  /// Stitched-timeline x of the current video position, or null if it is outside the curve.
-  double? xForVideo(int activeCam, double posSec) {
-    int? best;
-    var bestDiff = double.infinity;
-    for (var i = 0; i < t.length; i++) {
-      if (cam[i] != activeCam) continue;
-      final d = (videoSec[i] - posSec).abs();
-      if (d < bestDiff) {
-        bestDiff = d;
-        best = i;
-      }
-    }
-    return (best == null || bestDiff > 0.05) ? null : t[best];
-  }
-}
-
-final kneeLast3Provider = FutureProvider.autoDispose.family<KneeLast3, String>((
-  ref,
-  runSessionId,
-) async {
-  final json = await NetUtils().reqeustData(
-    '${API.baseUrl}/run_session/$runSessionId/knee_last3_prototype',
-  );
-  return KneeLast3.fromJson(json as Map<String, dynamic>);
-});
-
 String _deg(double? v, bool flexion, {bool isDelta = false}) {
   if (v == null) return '—';
   final shown = (flexion && !isDelta) ? 180 - v : v;
@@ -165,7 +71,7 @@ const _leftColor = Color(0xFF1E88E5);
 const _rightColor = Color(0xFFE53935);
 Color _footColor(String foot) => foot == 'left' ? _leftColor : _rightColor;
 
-void _seek(WidgetRef ref, String runSessionId, KneeLoc? loc) {
+void _seek(WidgetRef ref, String runSessionId, KneeMoment? loc) {
   final controller = ref.read(trialVideoControllerProvider(runSessionId)).value;
   if (controller == null || loc == null) return;
   controller.seekTo(loc.cam, Duration(microseconds: (loc.videoSec * 1e6).round()));
@@ -173,14 +79,14 @@ void _seek(WidgetRef ref, String runSessionId, KneeLoc? loc) {
 
 // ---------------------------------------------------------------- the card the metrics panel mounts
 
-/// ③ in the metrics panel: key angles (all selected trials) + zoomable curve (open trial).
-class KneeLast3Panel extends StatelessWidget {
+/// ③ in the metrics panel: key angles (all selected trials) + curve (open trial).
+class KneeAnglesPanel extends StatelessWidget {
   final String runSessionId;
   final List<String> trialIds;
   final Map<String, Color> trialColors;
   final Map<String, String> trialLabels;
 
-  const KneeLast3Panel({
+  const KneeAnglesPanel({
     super.key,
     required this.runSessionId,
     required this.trialIds,
@@ -198,24 +104,21 @@ class KneeLast3Panel extends StatelessWidget {
           trialIds: trialIds,
           trialColors: trialColors,
           trialLabels: trialLabels,
-          selectable: true,
         ),
         const SizedBox(height: 8),
-        KneeCurveCard(runSessionId: runSessionId, height: 200, zoomable: true),
+        KneeCurveCard(runSessionId: runSessionId, height: 200),
       ],
     );
   }
 }
 
-// ---------------------------------------------------------------- A: key angles per step
+// ---------------------------------------------------------------- key angles per step
 
 class KneeKeyAnglesCard extends ConsumerWidget {
   final String runSessionId;
   final List<String> trialIds;
   final Map<String, Color> trialColors;
   final Map<String, String> trialLabels;
-  final bool showChart;
-  final bool selectable;
 
   const KneeKeyAnglesCard({
     super.key,
@@ -223,8 +126,6 @@ class KneeKeyAnglesCard extends ConsumerWidget {
     required this.trialIds,
     required this.trialColors,
     required this.trialLabels,
-    this.showChart = true,
-    this.selectable = false,
   });
 
   @override
@@ -233,36 +134,35 @@ class KneeKeyAnglesCard extends ConsumerWidget {
     final flexion = ref.watch(_flexionModeProvider);
     final zoom = ref.watch(_zoomStepProvider);
 
-    final trials = <String, KneeLast3>{};
+    final trials = <String, KneeAngles>{};
     String? error;
     for (final id in trialIds) {
-      final v = ref.watch(kneeLast3Provider(id));
+      final v = ref.watch(trialReviewKneeAnglesProvider(id));
       if (v.value != null) trials[id] = v.value!;
       if (id == runSessionId && v.hasError) error = '${v.error}';
     }
+
+    final hasSteps = trials.values.any((d) => d.steps.isNotEmpty);
+    final current = trials[runSessionId];
 
     final controls = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (showChart)
-          SegmentedButton<KneeMetric>(
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            showSelectedIcon: false,
-            segments: [
-              for (final m in KneeMetric.values)
-                ButtonSegment(
-                  value: m,
-                  label: Text(
-                    _metricName(context, m, flexion),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-            ],
-            selected: {metric},
-            onSelectionChanged: (s) => ref.read(_kneeMetricProvider.notifier).state = s.first,
-          ),
+        SegmentedButton<KneeMetric>(
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          showSelectedIcon: false,
+          segments: [
+            for (final m in KneeMetric.values)
+              ButtonSegment(
+                value: m,
+                label: Text(_metricName(context, m, flexion), style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+          selected: {metric},
+          onSelectionChanged: (s) => ref.read(_kneeMetricProvider.notifier).state = s.first,
+        ),
         FilterChip(
           label: Text(
             flexion ? context.l10n.reviewFlexionScale : context.l10n.reviewKneeScale,
@@ -275,7 +175,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
     );
 
     Widget chart = const SizedBox.shrink();
-    if (showChart && trials.isNotEmpty) {
+    if (hasSteps) {
       final bars = <LineChartBarData>[];
       final ys = <double>[];
       for (final id in trialIds) {
@@ -284,7 +184,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
         final spots = <FlSpot>[];
         final slots = d.slots;
         for (var i = 0; i < kneeSlots; i++) {
-          final v = slots[i]?.metric(metric);
+          final v = slots[i] == null ? null : _metricValue(slots[i]!, metric);
           if (v == null) continue;
           final y = (flexion && metric != KneeMetric.flexion) ? 180 - v : v;
           spots.add(FlSpot(i.toDouble(), y));
@@ -369,7 +269,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
       final style = Theme.of(context).colorScheme;
       final valid = s != null && s.valid;
       final isCurrent = id == runSessionId;
-      final selected = selectable && isCurrent && zoom == col;
+      final selected = isCurrent && zoom == col;
       final body = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -396,7 +296,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  '${_deg(s.tdDeg, flexion)} / ${_deg(s.minDeg, flexion)}',
+                  '${_deg(s.touchdownDeg, flexion)} / ${_deg(s.minDeg, flexion)}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13),
                 ),
@@ -404,15 +304,15 @@ class KneeKeyAnglesCard extends ConsumerWidget {
                   Tooltip(
                     message: [
                       ...s.flags.map((flag) => _kneeFlag(context, flag)),
-                      if (s.otherTdDeg != null)
-                        context.l10n.reviewOtherKnee(_deg(s.otherTdDeg, flexion)),
+                      if (s.otherKneeTouchdownDeg != null)
+                        context.l10n.reviewOtherKnee(_deg(s.otherKneeTouchdownDeg, flexion)),
                     ].join('\n'),
                     child: const Icon(Icons.warning_amber_rounded, size: 15, color: Colors.orange),
                   ),
               ],
             ),
             Text(
-              context.l10n.reviewKneeFlexionValue(_deg(s.flexDeg, flexion, isDelta: true)),
+              context.l10n.reviewKneeFlexionValue(_deg(s.flexionDeg, flexion, isDelta: true)),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
@@ -433,7 +333,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
       return InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: () {
-          if (selectable) ref.read(_zoomStepProvider.notifier).state = zoom == col ? null : col;
+          ref.read(_zoomStepProvider.notifier).state = zoom == col ? null : col;
           _seek(ref, runSessionId, s.touchdown);
         },
         child: content,
@@ -510,7 +410,6 @@ class KneeKeyAnglesCard extends ConsumerWidget {
       },
     );
 
-    final current = trials[runSessionId];
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -521,7 +420,7 @@ class KneeKeyAnglesCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            showChart ? context.l10n.reviewKneeStanceTitle : context.l10n.reviewKneeCompareTitle,
+            context.l10n.reviewKneeStanceTitle,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 6),
@@ -533,13 +432,13 @@ class KneeKeyAnglesCard extends ConsumerWidget {
               style: const TextStyle(color: Colors.red),
             ),
           if (current == null && error == null) const Center(child: CircularProgressIndicator()),
-          chart,
-          if (trials.isNotEmpty) ...[const SizedBox(height: 8), table],
+          if (current != null && !hasSteps) Center(child: Text(context.l10n.reviewNoKneeAngles)),
+          if (hasSteps) ...[chart, const SizedBox(height: 8), table],
           const SizedBox(height: 6),
           Text(
             [
               flexion ? context.l10n.reviewKneeFormatFlexion : context.l10n.reviewKneeFormatAngle,
-              selectable ? context.l10n.reviewKneeSeekAndZoom : context.l10n.reviewKneeSeek,
+              context.l10n.reviewKneeSeekAndZoom,
               context.l10n.reviewKneeStanceNote,
             ].join(' '),
             style: const TextStyle(fontSize: 11, color: Colors.black54),
@@ -550,30 +449,22 @@ class KneeKeyAnglesCard extends ConsumerWidget {
   }
 }
 
-// ---------------------------------------------------------------- C: continuous curve synced to video
+// ---------------------------------------------------------------- continuous curve synced to video
 
 class KneeCurveCard extends ConsumerWidget {
   final String runSessionId;
   final double height;
-  final bool timelineStrip; // variant C: slim, values written into the step labels
-  final bool zoomable; // variant B: follows _zoomStepProvider
 
-  const KneeCurveCard({
-    super.key,
-    required this.runSessionId,
-    this.height = 220,
-    this.timelineStrip = false,
-    this.zoomable = false,
-  });
+  const KneeCurveCard({super.key, required this.runSessionId, this.height = 220});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(kneeLast3Provider(runSessionId));
+    final async = ref.watch(trialReviewKneeAnglesProvider(runSessionId));
     final flexion = ref.watch(_flexionModeProvider);
-    final zoom = zoomable ? ref.watch(_zoomStepProvider) : null;
+    final zoom = ref.watch(_zoomStepProvider);
     final controller = ref.watch(trialVideoControllerProvider(runSessionId)).value;
 
-    final title = timelineStrip ? context.l10n.reviewKneeTimeline : context.l10n.reviewKneeCurve;
+    final title = context.l10n.reviewKneeCurve;
     if (async.value == null) {
       return ChartCard(
         title: title,
@@ -653,10 +544,8 @@ class KneeCurveCard extends ConsumerWidget {
                     color: _footColor(s.foot),
                     fontWeight: FontWeight.bold,
                   ),
-                  labelResolver: (_) => timelineStrip
-                      ? '${s.isTakeoff ? context.l10n.reviewTakeoff : _slotLabel(context, i)}·${_footLabel(context, s.foot)}${s.flags.isNotEmpty ? "⚠" : ""}\n'
-                            '${_deg(s.tdDeg, flexion)}/${_deg(s.minDeg, flexion)}'
-                      : '${s.isTakeoff ? context.l10n.reviewTakeoff : _slotLabel(context, i)}·${_footLabel(context, s.foot)}${s.flags.isNotEmpty ? "⚠" : ""}',
+                  labelResolver: (_) =>
+                      '${s.isTakeoff ? context.l10n.reviewTakeoff : _slotLabel(context, i)}·${_footLabel(context, s.foot)}${s.flags.isNotEmpty ? "⚠" : ""}',
                 ),
               ),
           if (d.toeOff != null)
@@ -666,7 +555,7 @@ class KneeCurveCard extends ConsumerWidget {
               strokeWidth: 1,
               dashArray: [6, 3],
               label: VerticalLineLabel(
-                show: !timelineStrip,
+                show: true,
                 alignment: Alignment.bottomLeft,
                 style: const TextStyle(fontSize: 10, color: Colors.black54),
                 labelResolver: (_) => context.l10n.reviewToeOff,
@@ -712,7 +601,7 @@ class KneeCurveCard extends ConsumerWidget {
           sideTitles: SideTitles(
             showTitles: true,
             reservedSize: 36,
-            interval: timelineStrip ? 40 : 20,
+            interval: 20,
             getTitlesWidget: (v, m) => Text('${v.round()}°', style: const TextStyle(fontSize: 10)),
           ),
         ),
@@ -736,7 +625,11 @@ class KneeCurveCard extends ConsumerWidget {
           for (var i = 1; i <= lastSample; i++) {
             if ((d.t[i] - x).abs() < (d.t[best] - x).abs()) best = i;
           }
-          _seek(ref, runSessionId, KneeLoc(d.cam[best], d.videoSec[best], d.t[best]));
+          _seek(
+            ref,
+            runSessionId,
+            KneeMoment(cam: d.cam[best], videoSec: d.videoSec[best], t: d.t[best]),
+          );
         },
       ),
     );

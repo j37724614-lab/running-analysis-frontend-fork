@@ -1036,8 +1036,6 @@
   "reviewFlexionScale": "屈曲角（0°=伸直）",
   "reviewKneeScale": "膝角（180°=伸直）",
   "reviewKneeStanceTitle": "③ 最後三步膝角（3D，支撐腳）",
-  "reviewKneeCompareTitle": "③ 最後三步膝角（多次試跳）",
-  "reviewKneeTimeline": "最後三步膝角時間軸（點一下跳到該幀）",
   "reviewKneeCurve": "最後三步膝角曲線（點曲線跳到該幀）",
   "reviewNoKneeAngles": "沒有膝角資料",
   "reviewToeOff": "離板",
@@ -1070,6 +1068,5 @@
   "reviewKneeFormatFlexion": "格式：著地 / 最大屈曲（支撐期內）。",
   "reviewKneeFormatAngle": "格式：著地 / 最小（支撐期內）。",
   "reviewKneeSeekAndZoom": "點目前試跳的格子＝放大下方曲線並跳到該步著地。",
-  "reviewKneeSeek": "點目前試跳的格子＝影片跳到該步著地。",
   "reviewKneeStanceNote": "⚠ = 可能左右腳錯置或互換。支撐期：起跳步到離板；其他步取步週期前 50%。"
 }

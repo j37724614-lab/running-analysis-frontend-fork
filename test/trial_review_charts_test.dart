@@ -6,9 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/step_data.dart';
-import 'package:frontend/feature/trial_review/prototype_knee_last3/knee_last3_prototype.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/knee_angles_card.dart';
 import 'package:frontend/feature/trial_review/widget/metrics_panel.dart';
 import 'package:frontend/feature/trial_review/widget/multi_trial_step_length_chart.dart';
 import 'package:frontend/feature/trial_review/widget/step_length_frequency_chart.dart';
@@ -19,7 +20,7 @@ void main() {
   testWidgets('knee angle values stay inside each step on a narrow screen', (tester) async {
     const touchdowns = [127, 159, 139, 150];
     const minimums = [117, 146, 114, 135];
-    final data = KneeLast3.fromJson({
+    final data = KneeAngles.fromJson({
       'steps': [
         for (var i = 0; i < kneeSlots; i++)
           {
@@ -36,7 +37,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          kneeLast3Provider('trial').overrideWith((ref) async => data),
+          trialReviewKneeAnglesProvider('trial').overrideWith((ref) async => data),
           trialVideoControllerProvider(
             'trial',
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
@@ -56,7 +57,6 @@ void main() {
                     trialIds: ['trial'],
                     trialColors: {'trial': Colors.blue},
                     trialLabels: {'trial': '目前試跳'},
-                    selectable: true,
                   ),
                 ),
               ),
@@ -93,7 +93,7 @@ void main() {
 
   testWidgets('knee curve ends at the final stance without later samples', (tester) async {
     Map<String, dynamic> location(double t) => {'cam': 0, 'videoSec': t, 't': t};
-    final data = KneeLast3.fromJson({
+    final data = KneeAngles.fromJson({
       'toeOff': location(2.5),
       'steps': [
         {
@@ -119,7 +119,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          kneeLast3Provider('trial').overrideWith((ref) async => data),
+          trialReviewKneeAnglesProvider('trial').overrideWith((ref) async => data),
           trialVideoControllerProvider(
             'trial',
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
@@ -140,6 +140,65 @@ void main() {
       expect(series.spots.map((spot) => spot.x), [1.5, 2, 2.25, 2.5]);
     }
     expect(chart.lineBarsData[2].spots.single, const FlSpot(2.25, 124));
+  });
+
+  Future<void> pumpKneePanel(WidgetTester tester, Map<String, KneeAngles> trials) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          for (final MapEntry(key: id, value: data) in trials.entries)
+            trialReviewKneeAnglesProvider(id).overrideWith((ref) async => data),
+          trialVideoControllerProvider(
+            'trial',
+          ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),
+        ],
+        child: MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: KneeAnglesPanel(
+                runSessionId: 'trial',
+                trialIds: trials.keys.toList(),
+                trialColors: {for (final id in trials.keys) id: Colors.blue},
+                trialLabels: {for (final id in trials.keys) id: id},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a take without run steps says no data, not a read failure', (tester) async {
+    // what the server answers for such a take
+    final empty = KneeAngles.fromJson({
+      'cameraIndex': null,
+      'fps': null,
+      'toeOff': null,
+      'steps': [],
+      'curve': {'t': [], 'videoSec': [], 'cam': [], 'left': [], 'right': []},
+    });
+    await pumpKneePanel(tester, {'trial': empty});
+
+    expect(find.text('沒有膝角資料'), findsNWidgets(2)); // the angles and the curve
+    expect(find.textContaining('讀取失敗'), findsNothing);
+    expect(find.byType(LineChart), findsNothing);
+  });
+
+  testWidgets('a compared trial keeps its angles when the open trial has none', (tester) async {
+    final other = KneeAngles.fromJson({
+      'steps': [
+        {'foot': 'left', 'valid': true, 'kneeTouchdownDeg': 150, 'kneeMinDeg': 120},
+      ],
+      'curve': {'t': [], 'videoSec': [], 'cam': [], 'left': [], 'right': []},
+    });
+    await pumpKneePanel(tester, {'trial': KneeAngles.empty(), 'other': other});
+
+    expect(find.text('150° / 120°'), findsOneWidget);
+    expect(find.text('沒有膝角資料'), findsOneWidget); // the open trial's curve
   });
 
   testWidgets('step frequency remains visible when step length is unavailable', (tester) async {
@@ -225,7 +284,7 @@ void main() {
         StepSample(stepIndex: 3, timeSec: 0.7, cam: 0, stepLengthM: 1.48),
       ],
     );
-    final knee = KneeLast3.fromJson({
+    final knee = KneeAngles.fromJson({
       'steps': [],
       'curve': {
         't': [1, 2],
@@ -240,7 +299,7 @@ void main() {
       ProviderScope(
         overrides: [
           trialReviewStepsProvider('trial').overrideWith((ref) async => data),
-          kneeLast3Provider('trial').overrideWith((ref) async => knee),
+          trialReviewKneeAnglesProvider('trial').overrideWith((ref) async => knee),
           trialVideoControllerProvider(
             'trial',
           ).overrideWith((ref) => Completer<TrialVideoPlaybackController>().future),

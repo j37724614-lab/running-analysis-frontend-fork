@@ -3,6 +3,7 @@ import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
@@ -24,13 +25,13 @@ final trialReviewComparisonIdsProvider = StateProvider<Set<String>>((ref) => {})
 enum MetricsChartType {
   stepLengthFrequency,
   stepLateralPath,
-  kneeLast3,
+  kneeAngles,
   multiTrialStepLength;
 
   String label(AppLocalizations l10n) => switch (this) {
     stepLengthFrequency => l10n.reviewStepLengthCadenceMenu,
     stepLateralPath => l10n.reviewStepPathMenu,
-    kneeLast3 => l10n.reviewKneeMenu,
+    kneeAngles => l10n.reviewKneeMenu,
     multiTrialStepLength => l10n.reviewCompareStepsMenu,
   };
 }
@@ -56,6 +57,14 @@ final trialReviewToePathProvider = FutureProvider.autoDispose.family<ToePathData
 ) {
   final backend = ref.watch(backendProvider);
   return backend.getRunSessionToePath(runSessionId);
+}, retry: apiRetry);
+
+final trialReviewKneeAnglesProvider = FutureProvider.autoDispose.family<KneeAngles, String>((
+  ref,
+  runSessionId,
+) {
+  final backend = ref.watch(backendProvider);
+  return backend.getRunSessionKneeAngles(runSessionId);
 }, retry: apiRetry);
 
 final topdownReviewCameraIndicesProvider = FutureProvider.autoDispose.family<List<int>, String>((

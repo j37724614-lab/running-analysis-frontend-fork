@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
@@ -344,6 +345,15 @@ class RestBackendRepo implements BackendInterface {
       method: API.getRunSessionToePath(runSessionId)[0],
     );
     return ToePathData.fromJson(response);
+  }
+
+  @override
+  Future<KneeAngles> getRunSessionKneeAngles(String runSessionId) async {
+    final response = await NetUtils().reqeustData(
+      API.getRunSessionKneeAngles(runSessionId)[1],
+      method: API.getRunSessionKneeAngles(runSessionId)[0],
+    );
+    return KneeAngles.fromJson(response);
   }
 
   @override

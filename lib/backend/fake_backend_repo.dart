@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
@@ -331,6 +332,11 @@ class FakeBackendRepo implements BackendInterface {
       const Duration(seconds: 1),
       () => ToePathData(keypointNames: const [], hasWorldCoords: false, frames: const []),
     );
+  }
+
+  @override
+  Future<KneeAngles> getRunSessionKneeAngles(String runSessionId) {
+    return Future.delayed(const Duration(seconds: 1), KneeAngles.empty);
   }
 
   @override

@@ -2293,12 +2293,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewKneeStanceTitle => '③ Final three steps: knee angles (3D, stance leg)';
 
   @override
-  String get reviewKneeCompareTitle => '③ Final three steps: knee angle comparison';
-
-  @override
-  String get reviewKneeTimeline => 'Final three steps: knee-angle timeline (tap to seek)';
-
-  @override
   String get reviewKneeCurve => 'Final three steps: knee-angle curves (tap to seek)';
 
   @override
@@ -2338,9 +2332,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewKneeSeekAndZoom =>
       'Tap a step in the current trial to zoom the curve and seek to touchdown.';
-
-  @override
-  String get reviewKneeSeek => 'Tap a step in the current trial to seek to touchdown.';
 
   @override
   String get reviewKneeStanceNote =>

@@ -1,4 +1,5 @@
 import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
@@ -91,5 +92,6 @@ abstract class BackendInterface {
   // -- Trial review (long-jump 賽事回顧 page) --
   Future<StepsData> getRunSessionSteps(String runSessionId);
   Future<ToePathData> getRunSessionToePath(String runSessionId);
+  Future<KneeAngles> getRunSessionKneeAngles(String runSessionId);
   Future<List<int>> getTopdownReviewCameraIndices(String runSessionId);
 }
