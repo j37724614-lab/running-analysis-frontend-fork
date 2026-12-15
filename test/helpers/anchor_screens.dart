@@ -1,10 +1,8 @@
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/entities/anchor_result.dart';
@@ -14,9 +12,9 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_camera.dart';
+import 'fake_phone_plugins.dart';
 
 /// A small PNG in which every pixel has another colour.
 final kTestPicture = base64Decode(
@@ -175,7 +173,7 @@ class RecordAnchorScreen extends AnchorScreen {
   @override
   Future<void> open({AnchorResult? anchors}) async {
     CameraPlatform.instance = FakeCamera(kTestPicture);
-    _fakePlugins();
+    fakePhonePlugins(tester);
     container = ProviderContainer(overrides: [authProvider.overrideWith(_SignedIn.new)]);
     addTearDown(container.dispose);
     container.listen(recordControllerProvider, (_, _) {});
@@ -187,30 +185,6 @@ class RecordAnchorScreen extends AnchorScreen {
     await tester.tap(find.byIcon(Icons.fullscreen));
     await settle();
     await enterAnchorMode();
-  }
-
-  /// Answers for the phone parts the recording page asks on opening: no sensors, one lens, and an
-  /// empty folder for recordings that wait for upload.
-  void _fakePlugins() {
-    final folder = Directory.systemTemp.createTempSync('anchor_screens');
-    addTearDown(() => folder.deleteSync(recursive: true));
-    SharedPreferences.setMockInitialValues({});
-    final answers = <String, Object? Function(MethodCall)>{
-      'dev.fluttercommunity.plus/sensors/method': (_) => null,
-      'dev.fluttercommunity.plus/sensors/accelerometer': (_) => null,
-      'plugins.flutter.io/path_provider': (_) => folder.path,
-      'running_analysis/camera_lenses': (_) => null,
-    };
-    answers.forEach((name, answer) {
-      final channel = MethodChannel(name);
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (call) async => answer(call),
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
-      );
-    });
   }
 
   Future<void> enterAnchorMode() async {

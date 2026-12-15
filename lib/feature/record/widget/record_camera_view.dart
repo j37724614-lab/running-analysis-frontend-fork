@@ -3,17 +3,16 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
-import 'package:frontend/feature/anchor/anchor_editor.dart';
-import 'package:frontend/feature/anchor/anchor_widgets.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/camera_in_use.dart';
+import 'package:frontend/feature/record/camera_page/camera_loading_shimmer.dart';
+import 'package:frontend/feature/record/camera_page/camera_preview_stack.dart';
+import 'package:frontend/feature/record/camera_page/full_screen_camera_page.dart';
+import 'package:frontend/feature/record/camera_page/record_camera.dart';
 import 'package:frontend/feature/record/camera_lifecycle.dart';
-import 'package:frontend/feature/record/countdown_sound.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/photos_backup/keep_takes_in_photos.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
@@ -21,12 +20,8 @@ import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/local_video_stager_factory.dart';
-import 'package:frontend/widget/loading_icon.dart';
-import 'package:frontend/utils/locale_provider.dart';
-import 'package:frontend/utils/touch_layout.dart';
 import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:frontend/feature/record/camera_snapshot/camera_snapshot.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/camera_specs/camera_track.dart';
@@ -34,13 +29,7 @@ import 'package:frontend/feature/record/lens/back_lens_ids.dart';
 import 'package:frontend/feature/record/lens/lens_zoom.dart';
 import 'package:frontend/feature/record/level/camera_level_helper.dart';
 import 'package:frontend/feature/record/level/camera_level_model.dart';
-import 'package:frontend/feature/record/level/camera_level_overlay.dart';
-import 'package:frontend/feature/record/level/camera_level_provider.dart';
 import 'package:frontend/feature/record/level/level_shift_monitor.dart';
-import 'package:frontend/feature/record/widget/anchor_distance_dialog.dart';
-import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
-import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
-import 'package:frontend/feature/record/widget/upload_queue_badge.dart';
 
 class RecordCameraView extends ConsumerStatefulWidget {
   const RecordCameraView({super.key});
@@ -49,13 +38,31 @@ class RecordCameraView extends ConsumerStatefulWidget {
   ConsumerState<RecordCameraView> createState() => _RecordCameraViewState();
 }
 
-/// Tells the full-screen page that the camera page changed.
+/// Tells the full-screen page that the camera changed.
 class _CameraPageChanges extends ChangeNotifier {
   void notify() => notifyListeners();
 }
 
-class _RecordCameraViewState extends ConsumerState<RecordCameraView> with WidgetsBindingObserver {
+class _RecordCameraViewState extends ConsumerState<RecordCameraView>
+    with WidgetsBindingObserver
+    implements RecordCamera {
   final _changes = _CameraPageChanges();
+
+  // what the screens see of this camera (RecordCamera)
+  @override
+  Listenable get changes => _changes;
+  @override
+  CameraController? get controller => _controller;
+  @override
+  bool get isUploading => _isUploading;
+  @override
+  double get zoom => _currentZoom;
+  @override
+  double get minZoom => _minZoom;
+  @override
+  double get maxZoom => _maxZoom;
+  @override
+  bool get hasUltraWide => _lenses.ultraWide != null;
 
   static const _recordingStartTimeout = Duration(seconds: 15);
   // How long a stop waits for a start call still in progress (see _stopAtScheduledTime).
@@ -95,16 +102,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
 
-  // Timer? _previewTimer;
-  // bool _previewTimerStarted = false;
-
   // The host sees what this camera shows (see _sendSnapshot) and is told when it was moved.
   static const _snapshotInterval = Duration(seconds: 10);
-  final GlobalKey _pagePreviewKey = GlobalKey();
-  final GlobalKey _fullscreenPreviewKey = GlobalKey();
+  @override
+  final GlobalKey pagePreviewKey = GlobalKey();
+  @override
+  final GlobalKey fullscreenPreviewKey = GlobalKey();
   Timer? _snapshotTimer;
   bool _isCapturingSnapshot = false;
-  // live white-board check on the preview (long-jump rooms), see _checkBoardLive
+  // live white-board check on the preview (long-jump rooms), see checkBoard
   Timer? _boardTimer;
   bool _isCheckingBoard = false;
   final LevelShiftMonitor _levelShiftMonitor = LevelShiftMonitor();
@@ -117,7 +123,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     WidgetsBinding.instance.addObserver(this);
     _initializeCamera();
     _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
-    _boardTimer = Timer.periodic(kTakeoffBoardLiveInterval, (_) => _checkBoardLive());
+    _boardTimer = Timer.periodic(kTakeoffBoardLiveInterval, (_) => checkBoard());
     _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
     if (!kIsWeb) unawaited(photosBackup.retryPending()); // videos Photos refused last time
   }
@@ -133,7 +139,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     _isCapturingSnapshot = true;
     try {
       final image = await captureCameraSnapshot(
-        _isShowingFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
+        _isShowingFullscreen ? fullscreenPreviewKey : pagePreviewKey,
       );
       if (image != null && mounted) {
         ref.read(recordControllerProvider.notifier).sendCameraPreview(image, level: _latestLevel);
@@ -148,7 +154,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
   /// Looks for the white take-off board on what the preview shows now (long-jump rooms), so the
   /// badge and the box follow a camera that was moved or a board that got covered. Paused while
   /// recording or uploading; the last result stays, with its time.
-  Future<void> _checkBoardLive() async {
+  @override
+  Future<void> checkBoard() async {
     if (!mounted || _isCheckingBoard || !_isInitialized || _isUploading) return;
     final state = ref.read(recordControllerProvider);
     if (!canSelectTakeoffBoard(state) || state.anchorResult?.takeoffLine != null) return;
@@ -157,7 +164,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     try {
       await checkTakeoffBoardOnPreview(
         ref,
-        _isShowingFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
+        _isShowingFullscreen ? fullscreenPreviewKey : pagePreviewKey,
       );
     } finally {
       _isCheckingBoard = false;
@@ -252,7 +259,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     );
     // 房間裡記住的倍率決定開哪顆鏡頭：換 FPS、重開相機後仍是設定錨點時的鏡頭和倍率
     _currentZoom = ref.read(recordControllerProvider).cameraZoom;
-    _onUltraWide = LensZoom.usesUltraWide(_currentZoom, hasUltraWide: _lenses.ultraWide != null);
+    _onUltraWide = LensZoom.usesUltraWide(_currentZoom, hasUltraWide: hasUltraWide);
 
     final selectedCamera = _allBackCameras.isNotEmpty
         ? _allBackCameras[_onUltraWide ? _lenses.ultraWide! : _lenses.main]
@@ -276,7 +283,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
       final hardwareMax = await _controller!.getMaxZoomLevel();
       canZoom = hardwareMax > await _controller!.getMinZoomLevel();
       final range = LensZoom.range(
-        hasUltraWide: _lenses.ultraWide != null,
+        hasUltraWide: hasUltraWide,
         // on the ultra-wide the main lens's reach is not known here; every main lens does 2x
         mainMax: _onUltraWide ? LensZoom.maxZoom : hardwareMax,
       );
@@ -328,7 +335,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
 
   /// Moves to [zoom] (a preset, or where the slider was let go), opening the other lens when the
   /// zoom crosses 1x. The anchor does not fit the new frame any more.
-  Future<void> _setZoom(double zoom) async {
+  @override
+  Future<void> setZoom(double zoom) async {
     if (_controller == null || _isReconfiguringCamera) return;
     final target = zoom.clamp(_minZoom, _maxZoom).toDouble();
     final record = ref.read(recordControllerProvider.notifier);
@@ -336,12 +344,25 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     record.setCameraZoom(target);
     setState(() => _currentZoom = target);
     _changes.notify();
-    if (LensZoom.usesUltraWide(target, hasUltraWide: _lenses.ultraWide != null) != _onUltraWide) {
+    if (LensZoom.usesUltraWide(target, hasUltraWide: hasUltraWide) != _onUltraWide) {
       await _reopenCamera();
       return;
     }
     try {
       await _applyZoom(target);
+    } catch (e) {
+      if (kDebugMode) print('無法設定縮放倍率: $e');
+    }
+  }
+
+  /// Live on the open lens; across 1x the other lens opens on letting go.
+  @override
+  Future<void> previewZoom(double zoom) async {
+    setState(() => _currentZoom = zoom);
+    _changes.notify();
+    final isSameLens = LensZoom.usesUltraWide(zoom, hasUltraWide: hasUltraWide) == _onUltraWide;
+    try {
+      if (_controller != null && isSameLens) await _applyZoom(zoom);
     } catch (e) {
       if (kDebugMode) print('無法設定縮放倍率: $e');
     }
@@ -357,70 +378,6 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     } catch (e) {
       if (kDebugMode) print('無法讀取相機規格: $e');
     }
-  }
-
-  /// Round button like the level's: green when every take also goes to Photos. A tap flips it and
-  /// says what it now does, since the icon alone does not.
-  Widget _buildKeepInPhotosButton() {
-    final keep = ref.watch(keepTakesInPhotosProvider);
-    return Tooltip(
-      message: '每一趟都存一份到相簿',
-      child: GestureDetector(
-        onTap: () {
-          final next = !keep;
-          unawaited(ref.read(keepTakesInPhotosProvider.notifier).set(next));
-          toastification.show(
-            context: context,
-            title: Text(
-              next ? '每一趟都存一份到相簿：開' : '每一趟都存一份到相簿：關',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            description: Text(
-              next ? '之後錄的每一趟都會另存到「照片」，上傳分析照常進行。每趟約數十 MB，請留意手機空間。' : '只有沒錄完整的那一趟會另存到相簿。',
-            ),
-            type: ToastificationType.info,
-            style: ToastificationStyle.minimal,
-            alignment: Alignment.bottomCenter,
-            autoCloseDuration: const Duration(seconds: 4),
-          );
-        },
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: keep ? const Color(0xFF00E676).withValues(alpha: 0.9) : Colors.black54,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            keep ? Icons.photo_library : Icons.photo_library_outlined,
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildZoomPresetButton(double zoom) {
-    final isSelected = LensZoom.isPreset(_currentZoom, zoom);
-    return GestureDetector(
-      onTap: isSelected ? null : () => _setZoom(zoom),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          '${zoom.toStringAsFixed(1)}x',
-          style: TextStyle(
-            color: isSelected ? Colors.black : Colors.white,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 12,
-          ),
-        ),
-      ),
-    );
   }
 
   bool get _isCameraInUse => isCameraInUse(
@@ -465,7 +422,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     return camera != null && camera.value.isInitialized && !camera.value.hasError;
   }
 
-  bool get _isPreviewAvailable => _isInitialized && _isCameraOpen;
+  @override
+  bool get isPreviewAvailable => _isInitialized && _isCameraOpen;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
@@ -914,7 +872,6 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    // _previewTimer?.cancel();
     _snapshotTimer?.cancel();
     _boardTimer?.cancel();
     unawaited(_levelSubscription?.cancel());
@@ -948,28 +905,14 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     _listenToRecordingFps();
     _listenToQueuedStops();
 
-    // final state = ref.watch(recordControllerProvider);
-    // if (state.role == RecordRole.slave && !_previewTimerStarted) {
-    //   _previewTimerStarted = true;
-    //   _startPreviewTimer();
-    // } else if (state.role != RecordRole.slave && _previewTimerStarted) {
-    //   _previewTimerStarted = false;
-    //   _previewTimer?.cancel();
-    // }
+    // 在進入全螢幕模式時，原位顯示 Shimmer，避免兩個 CameraPreview 同時渲染
+    if (!_isInitialized || _isShowingFullscreen) return const CameraLoadingShimmer();
 
-    if (!_isInitialized || _controller == null || !_controller!.value.isInitialized) {
-      return const _CameraLoadingShimmer();
-    }
-
-    if (_isShowingFullscreen) {
-      // 在進入全螢幕模式時，原位留白或顯示 Shimmer，避免兩個 CameraPreview 同時渲染
-      return const _CameraLoadingShimmer();
-    }
-
-    return _buildCameraPreviewStack(isFullscreen: false);
+    return CameraPreviewStack(camera: this, isFullscreen: false);
   }
 
-  void _enterFullscreen() async {
+  @override
+  Future<void> enterFullscreen() async {
     if (_controller == null) return;
     // Flutter Web: CameraPreview is an HtmlElementView (<video> element). Detaching it from the
     // widget tree breaks the stream connection, so the camera is opened again in each place, which
@@ -1003,1095 +946,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView> with Widget
     await Navigator.of(
       context,
       rootNavigator: true,
-    ).push(MaterialPageRoute(builder: (context) => _FullScreenCameraDialog(cameraViewState: this)));
+    ).push(MaterialPageRoute(builder: (context) => FullScreenCameraPage(camera: this)));
 
     if (!mounted) return;
     setState(() => _isShowingFullscreen = false);
     // the normal web view also needs a fresh camera element (after the take, if one started)
     if (kIsWeb) await _reopenCamera();
-  }
-
-  Widget _buildCameraPreviewStack({
-    required bool isFullscreen,
-    bool isAnchorMode = false,
-    Widget? anchorOverlay,
-    Uint8List? snapshotBytes,
-  }) {
-    final state = ref.watch(recordControllerProvider);
-    final controller = ref.read(recordControllerProvider.notifier);
-
-    // 錄影前的驗證邏輯
-    final connectedCameraIndexes = state.members
-        .map((m) => m.cameraIndex)
-        .whereType<int>()
-        .where((i) => i >= 0 && i < state.expectedCameraCount)
-        .toSet();
-    final areAllCamerasConnected =
-        state.expectedCameraCount > 0 &&
-        List.generate(
-          state.expectedCameraCount,
-          (i) => i,
-        ).every((i) => connectedCameraIndexes.contains(i));
-
-    final participatingMembers = state.members.where(
-      (m) =>
-          m.cameraIndex != null &&
-          m.cameraIndex! >= 0 &&
-          m.cameraIndex! < state.expectedCameraCount,
-    );
-    final isMasterCamera = state.isRecordingEnabled && state.myCameraIndex != null;
-    final isMasterReady = !isMasterCamera || (state.isPhysicallyReady && state.anchorIsSet);
-    final areAllParticipatingReady = isMasterReady && participatingMembers.every((m) => m.isReady);
-
-    final Map<int, int> cameraIndexCounts = {};
-    for (final m in participatingMembers) {
-      final idx = m.cameraIndex!;
-      cameraIndexCounts[idx] = (cameraIndexCounts[idx] ?? 0) + 1;
-    }
-    final duplicateCameraIndexes =
-        cameraIndexCounts.entries.where((e) => e.value > 1).map((e) => e.key).toList()..sort();
-    final hasDuplicateCameras = duplicateCameraIndexes.isNotEmpty;
-
-    // 強制橫式顯示邏輯
-    double rawRatio = _controller!.value.aspectRatio;
-    double containerAspectRatio = rawRatio;
-    int quarterTurns = 0;
-
-    final orientation = MediaQuery.of(context).orientation;
-
-    // 1. 確保外框容器永遠是橫式比例 (> 1)
-    if (containerAspectRatio < 1) {
-      containerAspectRatio = 1 / containerAspectRatio;
-    }
-
-    // 2. 決定是否旋轉內容
-    if (orientation == Orientation.portrait && rawRatio < 1) {
-      quarterTurns = 3; // 逆時針轉 90 度
-    }
-
-    Widget content = Stack(
-      children: [
-        AspectRatio(
-          aspectRatio: containerAspectRatio,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RepaintBoundary(
-                key: isFullscreen ? _fullscreenPreviewKey : _pagePreviewKey,
-                child: RotatedBox(quarterTurns: quarterTurns, child: CameraPreview(_controller!)),
-              ),
-              if (isAnchorMode && snapshotBytes != null)
-                Positioned.fill(
-                  child: RotatedBox(
-                    quarterTurns: quarterTurns,
-                    child: Image.memory(snapshotBytes, fit: BoxFit.cover),
-                  ),
-                ),
-              // 如果有錨點層，直接放在這裡，確保座標與影像 1:1 對應
-              if (anchorOverlay != null) anchorOverlay,
-              // 即時偵測到的白色踏板框（跳遠）
-              if (!isAnchorMode) const Positioned.fill(child: TakeoffBoardBoxOverlay()),
-              // 已儲存的錨點一直留在畫面上（只畫在手機畫面，不會錄進影片），手機被碰到時一眼看出錨點跑掉
-              if (!isAnchorMode && state.anchorResult != null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: SavedAnchorOverlay(
-                      points: [for (final p in state.anchorResult!.points) Offset(p.x, p.y)],
-                    ),
-                  ),
-                ),
-              // 電子水平儀層（在相機畫面上即時繪製水平線與俯仰角）
-              if (!isAnchorMode) const Positioned.fill(child: CameraLevelOverlay()),
-              if (!isAnchorMode && state.status == RecordStatus.recording)
-                const Positioned.fill(child: IgnorePointer(child: _StartCountdownOverlay())),
-            ],
-          ),
-        ),
-        if (isFullscreen)
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [ReconnectingBanner(), SittingOutBanner()],
-            ),
-          ),
-        // 縮放控制拉桿（錨點模式時隱藏）
-        if (!isAnchorMode &&
-            state.status != RecordStatus.recording &&
-            state.status != RecordStatus.uploading &&
-            _maxZoom > _minZoom)
-          Positioned(
-            left: 16,
-            bottom: 24,
-            top: 24,
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: RotatedBox(
-                      quarterTurns: 3,
-                      child: SizedBox(
-                        width: 200,
-                        child: Slider(
-                          value: _currentZoom,
-                          min: _minZoom,
-                          max: _maxZoom,
-                          activeColor: Colors.white,
-                          inactiveColor: Colors.white30,
-                          onChangeStart: (_) => controller.invalidateCameraCalibration(),
-                          onChanged: (value) async {
-                            setState(() {
-                              _currentZoom = value;
-                            });
-                            _changes.notify();
-                            // live on the open lens; across 1x the other lens opens on letting go
-                            final sameLens =
-                                LensZoom.usesUltraWide(
-                                  value,
-                                  hasUltraWide: _lenses.ultraWide != null,
-                                ) ==
-                                _onUltraWide;
-                            try {
-                              if (_controller != null && sameLens) await _applyZoom(value);
-                            } catch (e) {
-                              if (kDebugMode) print('無法設定縮放倍率: $e');
-                            }
-                          },
-                          onChangeEnd: _setZoom,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${_currentZoom.toStringAsFixed(1)}x',
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        // 底部倍率按鈕（照內建相機：0.5x 超廣角、1.0x 主鏡頭、2.0x 主鏡頭放大；錨點模式時隱藏）
-        if (!isAnchorMode &&
-            state.status != RecordStatus.recording &&
-            state.status != RecordStatus.uploading &&
-            _maxZoom > _minZoom)
-          Positioned(
-            bottom: 24,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final preset in LensZoom.presets(
-                      hasUltraWide: _lenses.ultraWide != null,
-                      maxZoom: _maxZoom,
-                    ))
-                      _buildZoomPresetButton(preset),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        // 右上角功能按鈕組（電子水平儀開關、全螢幕切換）（錨點模式時隱藏）
-        if (!isAnchorMode)
-          Positioned(
-            top: 16,
-            right: 16,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 本機待上傳佇列（全螢幕時也看得到）
-                if (UploadQueueBadge.isVisible(state)) ...[
-                  UploadQueueBadge(state: state),
-                  const SizedBox(width: 8),
-                ],
-                // 每一趟都存一份到相簿（只有 App；預設關）
-                if (!kIsWeb) ...[_buildKeepInPhotosButton(), const SizedBox(width: 8)],
-                // 電子水平儀開關
-                Tooltip(
-                  message: context.l10n.levelIndicator,
-                  child: GestureDetector(
-                    onTap: () {
-                      final isEnabled = ref.read(showCameraLevelProvider);
-                      ref.read(showCameraLevelProvider.notifier).state = !isEnabled;
-                      CameraLevelHelper.instance.requestPermission();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: ref.watch(showCameraLevelProvider)
-                            ? const Color(0xFF00E676).withValues(alpha: 0.9)
-                            : Colors.black54,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.screen_rotation_alt,
-                        color: ref.watch(showCameraLevelProvider) ? Colors.black87 : Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                GestureDetector(
-                  onTap: isFullscreen
-                      ? () => Navigator.of(context, rootNavigator: true).pop()
-                      : _enterFullscreen,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                    child: Icon(
-                      isFullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        // 全螢幕模式下的主控端開始/結束錄影按鈕（錨點模式時隱藏）
-        if (!isAnchorMode && isFullscreen && state.role == RecordRole.master)
-          Positioned(
-            bottom: 24,
-            right: 24,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: state.status == RecordStatus.recording ? Colors.black : Colors.red,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-              ),
-              onPressed: () {
-                if (state.status == RecordStatus.recording) {
-                  controller.stopRecording();
-                } else {
-                  // 開始錄影前的檢查
-                  if (state.runnerId == null) {
-                    toastification.show(
-                      context: context,
-                      title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-                      description: Text(context.l10n.pleaseSelectRunnerToRecord),
-                      type: ToastificationType.error,
-                      style: ToastificationStyle.minimal,
-                      alignment: Alignment.bottomCenter,
-                      autoCloseDuration: const Duration(seconds: 4),
-                    );
-                    return;
-                  }
-                  if (hasDuplicateCameras) {
-                    final duplicateNames = duplicateCameraIndexes
-                        .map((i) => '${context.l10n.camera} ${i + 1}')
-                        .join('、');
-                    toastification.show(
-                      context: context,
-                      title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-                      description: Text(context.l10n.duplicateCameraPositionError(duplicateNames)),
-                      type: ToastificationType.error,
-                      style: ToastificationStyle.minimal,
-                      alignment: Alignment.bottomCenter,
-                      autoCloseDuration: const Duration(seconds: 4),
-                    );
-                    return;
-                  }
-                  if (!areAllCamerasConnected) {
-                    toastification.show(
-                      context: context,
-                      title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-                      description: Text(
-                        context.l10n.camerasNotAllConnected(
-                          connectedCameraIndexes.length,
-                          state.expectedCameraCount,
-                        ),
-                      ),
-                      type: ToastificationType.error,
-                      style: ToastificationStyle.minimal,
-                      alignment: Alignment.bottomCenter,
-                      autoCloseDuration: const Duration(seconds: 4),
-                    );
-                    return;
-                  }
-
-                  if (!areAllParticipatingReady) {
-                    final isMasterNotReady =
-                        isMasterCamera && (!state.isPhysicallyReady || !state.anchorIsSet);
-                    final notReadySlaves = participatingMembers
-                        .where((m) => !m.isReady && !(m.isMaster && isMasterCamera))
-                        .toList();
-                    final masterNotReadyMsg = !state.isPhysicallyReady && !state.anchorIsSet
-                        ? '${context.l10n.orientationLandscapeRequired}\n${context.l10n.pleaseSetAnchorFullscreen}'
-                        : (!state.isPhysicallyReady
-                              ? context.l10n.orientationLandscapeRequired
-                              : context.l10n.pleaseSetAnchorFullscreen);
-
-                    final String warningMsg;
-                    if (notReadySlaves.isNotEmpty) {
-                      final cameraNames = notReadySlaves
-                          .map((m) => '${context.l10n.camera} ${(m.cameraIndex ?? 0) + 1}')
-                          .join('、');
-                      warningMsg = isMasterNotReady
-                          ? '$masterNotReadyMsg\n${context.l10n.slavesNotReadyWarning(cameraNames)}'
-                          : context.l10n.slavesNotReadyWarning(cameraNames);
-                    } else {
-                      warningMsg = masterNotReadyMsg;
-                    }
-
-                    controller.notifyNotReady();
-
-                    toastification.show(
-                      context: context,
-                      title: const Text('Warning', style: TextStyle(fontWeight: FontWeight.bold)),
-                      description: Text(warningMsg),
-                      type: ToastificationType.warning,
-                      style: ToastificationStyle.minimal,
-                      alignment: Alignment.bottomCenter,
-                      autoCloseDuration: const Duration(seconds: 4),
-                    );
-                    return;
-                  }
-
-                  controller.startRecording();
-                }
-                _changes.notify();
-              },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    state.status == RecordStatus.recording ? Icons.stop : Icons.fiber_manual_record,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    state.status == RecordStatus.recording
-                        ? context.l10n.stopRecording
-                        : context.l10n.startRecording,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (_isUploading)
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: isFullscreen ? BorderRadius.zero : BorderRadius.circular(16),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(color: Colors.white),
-                  const SizedBox(height: 8),
-                  Text(context.l10n.autoUploading, style: const TextStyle(color: Colors.white)),
-                ],
-              ),
-            ),
-          ),
-        if (orientation == Orientation.portrait)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  borderRadius: isFullscreen ? BorderRadius.zero : BorderRadius.circular(16),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.screen_rotation, color: Colors.white, size: 48),
-                    const SizedBox(height: 8),
-                    Text(
-                      context.l10n.pleaseHoldDeviceHorizontally,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        shadows: [Shadow(blurRadius: 4, color: Colors.black, offset: Offset(0, 2))],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        // 錨點狀態 badge（僅非全螢幕），位置與右上角控制圖示（top: 16）保持一致對齊
-        if (!isFullscreen)
-          Positioned(
-            top: 16,
-            left: 16,
-            child: GestureDetector(
-              onTap: _enterFullscreen, // 引導進入全螢幕設定
-              child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: state.anchorIsSet
-                      ? const Color(0xFF00BFA5).withValues(alpha: 0.9)
-                      : Colors.deepOrange.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: state.anchorIsSet ? const Color(0xFF00BFA5) : Colors.deepOrangeAccent,
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      state.anchorIsSet ? Icons.my_location : Icons.warning_amber_rounded,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      state.anchorIsSet
-                          ? context.l10n.anchorSet
-                          : context.l10n.pleaseSetAnchorFullscreen,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'NotoSansTC',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        // 白色踏板偵測結果（跳遠，錨點設定後），在錨點 badge 下方
-        if (!isFullscreen)
-          Positioned(top: 64, left: 16, child: TakeoffBoardBadge(previewKey: _pagePreviewKey)),
-      ],
-    );
-
-    if (isFullscreen) {
-      return content;
-    }
-
-    return ClipRRect(borderRadius: BorderRadius.circular(16), child: content);
-  }
-}
-
-class _FullScreenCameraDialog extends ConsumerStatefulWidget {
-  final _RecordCameraViewState cameraViewState;
-
-  const _FullScreenCameraDialog({required this.cameraViewState});
-
-  @override
-  ConsumerState<_FullScreenCameraDialog> createState() => _FullScreenCameraDialogState();
-}
-
-class _FullScreenCameraDialogState extends ConsumerState<_FullScreenCameraDialog> {
-  // ── Camera state listener ───────────────────────────────────
-  void _handleStateChange() {
-    if (mounted) setState(() {});
-  }
-
-  // ── Anchor mode ─────────────────────────────────────────────
-  static const _look = AnchorLook.camera;
-  final _editor = AnchorEditor(grabRadius: 12);
-  bool _anchorMode = false;
-  AnchorResult? _savedAnchors; // what the editor started from
-
-  // Snapshot taken when entering anchor mode (for magnifier)
-  Uint8List? _snapshotBytes;
-  bool _isCapturing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.cameraViewState._changes.addListener(_handleStateChange);
-
-    _loadAnchors(ref.read(recordControllerProvider).anchorResult);
-  }
-
-  @override
-  void dispose() {
-    widget.cameraViewState._changes.removeListener(_handleStateChange);
-    _resumePreview();
-    super.dispose();
-  }
-
-  void _resumePreview() {
-    final controller = widget.cameraViewState._controller;
-    if (controller != null && controller.value.isInitialized) {
-      try {
-        controller.resumePreview();
-      } catch (e) {
-        if (kDebugMode) print('無法恢復相機預覽: $e');
-      }
-    }
-  }
-
-  // ── Anchor helpers ──────────────────────────────────────────
-  void _loadAnchors(AnchorResult? anchors) {
-    _savedAnchors = anchors;
-    _editor.load([for (final p in anchors?.points ?? const <AnchorPoint>[]) Offset(p.x, p.y)]);
-  }
-
-  Future<void> _confirmAnchor() async {
-    final distances = await showAnchorDistanceDialog(
-      context: context,
-      previous: _savedAnchors,
-      asksBoardOffset: isTakeoffBoardCamera(ref.read(recordControllerProvider)),
-    );
-    if (distances == null || !mounted) return;
-    final result = AnchorResult(
-      points: [for (final p in _editor.points) AnchorPoint(p.dx, p.dy)],
-      leftToMidDistanceM: distances.leftToMid,
-      midToRightDistanceM: distances.midToRight,
-      runwayWidthM: distances.runwayWidth,
-      boardOffsetM: distances.boardOffset,
-    );
-    _savedAnchors = result;
-    ref.read(recordControllerProvider.notifier).setAnchor(result);
-    // Look for candidates in the actual video framing after the preview has resumed.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(widget.cameraViewState._checkBoardLive());
-    });
-    setState(() => _anchorMode = false);
-    _resumePreview();
-  }
-
-  void _enterAnchorMode() async {
-    if (_isCapturing) return;
-
-    // Pre-load current anchor if any
-    final existing = ref.read(recordControllerProvider).anchorResult;
-
-    setState(() => _isCapturing = true);
-
-    try {
-      // 1. Take a snapshot of the current view for the magnifier
-      final xFile = await widget.cameraViewState._controller?.takePicture();
-      final bytes = await xFile?.readAsBytes();
-
-      if (mounted) {
-        setState(() {
-          _loadAnchors(existing);
-          _snapshotBytes = bytes;
-          _anchorMode = true;
-          _isCapturing = false;
-        });
-      }
-    } catch (e) {
-      if (kDebugMode) print('擷取設定錨點預覽圖失敗: $e');
-      if (mounted) {
-        setState(() {
-          _anchorMode = true; // Still enter mode even if snapshot fails
-          _isCapturing = false;
-        });
-      }
-    }
-  }
-
-  void _recaptureSnapshot() async {
-    if (_isCapturing) return;
-    setState(() => _isCapturing = true);
-
-    try {
-      final xFile = await widget.cameraViewState._controller?.takePicture();
-      final bytes = await xFile?.readAsBytes();
-      if (mounted && bytes != null) {
-        setState(() {
-          _snapshotBytes = bytes;
-          _isCapturing = false;
-        });
-      }
-    } catch (e) {
-      if (kDebugMode) print('重新擷取設定錨點預覽圖失敗: $e');
-      if (mounted) {
-        setState(() => _isCapturing = false);
-      }
-    }
-  }
-
-  // ── Build ───────────────────────────────────────────────────
-  @override
-  Widget build(BuildContext context) {
-    ref.listen(recordControllerProvider.select((s) => s.status), (prev, next) {
-      if (next == RecordStatus.idle || next == RecordStatus.connecting) {
-        if (mounted && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        }
-      }
-    });
-
-    ref.listen(recordControllerProvider.select((s) => s.roomId), (prev, next) {
-      if (next == null) {
-        if (mounted && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        }
-      }
-    });
-
-    ref.watch(recordControllerProvider);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // 影像本體
-          Center(
-            child: RepaintBoundary(
-              // the camera is let go while the App is in the background (see didChangeAppLifecycleState)
-              child: widget.cameraViewState._isPreviewAvailable
-                  ? widget.cameraViewState._buildCameraPreviewStack(
-                      isFullscreen: true,
-                      isAnchorMode: _anchorMode,
-                      anchorOverlay: _anchorMode ? _buildAnchorOverlay() : null,
-                      snapshotBytes: _snapshotBytes,
-                    )
-                  : const _CameraLoadingShimmer(),
-            ),
-          ),
-
-          // 切換按鈕（當不在錨點模式時顯示）
-          if (!_anchorMode)
-            _isCapturing
-                ? const Positioned(
-                    top: 16,
-                    left: 16,
-                    child: SafeArea(child: CircularProgressIndicator(color: Colors.white)),
-                  )
-                : _buildAnchorToggleButton(),
-          if (!_anchorMode)
-            Positioned(
-              top: 64,
-              left: 16,
-              child: SafeArea(
-                child: TakeoffBoardBadge(previewKey: widget.cameraViewState._fullscreenPreviewKey),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAnchorToggleButton() {
-    final l10n = context.l10n;
-    final isSet = ref.watch(recordControllerProvider.select((s) => s.anchorIsSet));
-    return Positioned(
-      top: 16,
-      left: 16,
-      child: SafeArea(
-        child: GestureDetector(
-          onTap: _enterAnchorMode,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSet ? const Color(0xFF00BFA5).withValues(alpha: 0.85) : Colors.black54,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isSet ? const Color(0xFF00BFA5) : Colors.white24,
-                width: 1.5,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSet ? Icons.my_location : Icons.location_off_outlined,
-                  size: 16,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isSet ? l10n.anchorSet : l10n.setAnchor,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAnchorOverlay() {
-    final labels = anchorLabels(context);
-    final isTouch = isTouchLayout(context);
-    final dragged = _editor.dragged;
-    return Positioned.fill(
-      child: LayoutBuilder(
-        builder: (_, constraints) {
-          _editor.pictureSize = constraints.biggest;
-
-          return GestureDetector(
-            onTapDown: (d) => _editor.tapDown(d.localPosition),
-            onTap: () => setState(() => _editor.tap(isTouch: isTouch)),
-            onPanStart: (d) => setState(() => _editor.dragStart(d.localPosition, isTouch: isTouch)),
-            onPanUpdate: (d) => setState(() => _editor.dragUpdate(d.localPosition)),
-            onPanEnd: (_) => setState(_editor.dragEnd),
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.35),
-              child: Stack(
-                children: [
-                  ...buildAnchorPoints(
-                    context,
-                    points: _editor.points,
-                    pictureSize: _editor.pictureSize,
-                    dragged: dragged,
-                    selected: isTouch ? _editor.selected : null,
-                    look: _look,
-                  ),
-
-                  if (!_editor.isComplete && dragged == null)
-                    Positioned(
-                      top: 20,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: AnchorNextBadge(
-                          text: labels[_editor.points.length],
-                          color: anchorColors[_editor.points.length],
-                          look: _look,
-                        ),
-                      ),
-                    ),
-
-                  // ── Re-capture snapshot button (top right) ────────
-                  Positioned(
-                    top: 16,
-                    right: 16,
-                    child: IgnorePointer(
-                      ignoring: dragged != null,
-                      child: AnimatedOpacity(
-                        opacity: dragged != null ? 0.08 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: SafeArea(
-                          child: InkWell(
-                            onTap: _isCapturing ? null : _recaptureSnapshot,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: Colors.white24),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _isCapturing
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.camera_alt_outlined,
-                                          size: 15,
-                                          color: Colors.white,
-                                        ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    _isCapturing ? '...' : '📷',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // ── Magnifier ──────────────────────────────
-                  if (dragged != null)
-                    AnchorMagnifier(
-                      points: _editor.points,
-                      dragged: dragged,
-                      pictureSize: _editor.pictureSize,
-                      look: _look,
-                      picture: _snapshotBytes == null
-                          ? null
-                          : Image.memory(
-                              _snapshotBytes!,
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.high,
-                            ),
-                      showsOtherPoints: true,
-                    ),
-
-                  // ── Action bar & Anchor point buttons (bottom) ────────────────────
-                  Positioned(
-                    bottom: 16,
-                    left: 12,
-                    right: 12,
-                    child: IgnorePointer(
-                      ignoring: dragged != null,
-                      child: AnimatedOpacity(
-                        opacity: dragged != null ? 0.08 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (isTouch) ...[_buildAnchorPointButtons(), const SizedBox(height: 8)],
-                            _buildActionBar(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildActionBar() {
-    final l10n = context.l10n;
-    final hasPoints = _editor.points.isNotEmpty;
-    return Row(
-      children: [
-        OutlinedButton.icon(
-          onPressed: () {
-            setState(() {
-              _anchorMode = false;
-              _editor.dragEnd();
-            });
-            _resumePreview();
-          },
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white70,
-            side: const BorderSide(color: Colors.white30),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          icon: const Icon(Icons.close, size: 14),
-          label: Text(l10n.cancel, style: const TextStyle(fontSize: 12)),
-        ),
-        const SizedBox(width: 6),
-        AnchorEditButton(
-          icon: Icons.undo,
-          label: l10n.undo,
-          onPressed: hasPoints ? () => setState(_editor.undo) : null,
-          look: _look,
-        ),
-        const SizedBox(width: 6),
-        AnchorEditButton(
-          icon: Icons.refresh,
-          label: l10n.clear,
-          onPressed: hasPoints ? () => setState(_editor.clear) : null,
-          look: _look,
-        ),
-        const Spacer(),
-        AnchorConfirmButton(onPressed: _editor.isComplete ? _confirmAnchor : null, look: _look),
-      ],
-    );
-  }
-
-  Widget _buildAnchorPointButton(int i) {
-    final labels = anchorLabels(context);
-    final isSet = i < _editor.points.length;
-    final isActive = _editor.selected == i;
-    final color = anchorColors[i];
-    final isAvailable = i < 4 || _editor.isComplete;
-
-    return Opacity(
-      opacity: isAvailable ? 1.0 : 0.35,
-      child: InkWell(
-        onTap: isAvailable ? () => setState(() => _editor.selected = i) : null,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: isActive
-                ? color.withValues(alpha: 0.35)
-                : (isSet ? color.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.04)),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isActive ? color : (isSet ? color.withValues(alpha: 0.5) : Colors.white12),
-              width: isActive ? 1.8 : 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 15,
-                height: 15,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isSet ? color : Colors.transparent,
-                  border: Border.all(
-                    color: isSet ? Colors.white : color.withValues(alpha: 0.7),
-                    width: 1.0,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: isSet
-                    ? const Icon(Icons.check, size: 8, color: Colors.white)
-                    : Text(
-                        '${i + 1}',
-                        style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.bold),
-                      ),
-              ),
-              const SizedBox(width: 3),
-              Flexible(
-                child: Text(
-                  labels[i],
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: isActive ? Colors.white : (isSet ? Colors.white70 : Colors.white38),
-                    fontSize: 10.5,
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAnchorPointButtons() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Row(
-        spacing: 4,
-        children: List.generate(6, (i) => Expanded(child: _buildAnchorPointButton(i))),
-      ),
-    );
-  }
-}
-
-/// Until the room's common start time comes (about 2 s after the host presses start), shows how
-/// many seconds are left, so nobody takes off before the cameras are filming; beeps each second and
-/// plays a start tone with a vibration when filming starts (see CountdownCues).
-class _StartCountdownOverlay extends ConsumerStatefulWidget {
-  const _StartCountdownOverlay();
-
-  @override
-  ConsumerState<_StartCountdownOverlay> createState() => _StartCountdownOverlayState();
-}
-
-class _StartCountdownOverlayState extends ConsumerState<_StartCountdownOverlay> {
-  Timer? _ticker;
-  final CountdownCues _cues = CountdownCues();
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => _onTick());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onTick());
-  }
-
-  void _onTick() {
-    if (!mounted) return;
-    final remaining = _remaining();
-    if (remaining != null) unawaited(CountdownSound.play(_cues.next(remaining)));
-    if (remaining == null || remaining <= Duration.zero) _ticker?.cancel();
-    setState(() {});
-  }
-
-  Duration? _remaining() {
-    final recordController = ref.read(recordControllerProvider.notifier);
-    return recordController.scheduledStartTime?.difference(recordController.serverNow());
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final remaining = _remaining();
-    if (remaining == null || remaining <= Duration.zero) {
-      return const SizedBox.shrink();
-    }
-    final seconds = (remaining.inMilliseconds / 1000).ceil();
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          '$seconds 秒後開始錄影',
-          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-}
-
-class _CameraLoadingShimmer extends StatelessWidget {
-  const _CameraLoadingShimmer();
-
-  @override
-  Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 16 / 9, // 使用普遍的橫向比例，與初始化後的預期比例一致
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Shimmer.fromColors(
-              baseColor: Theme.of(context).primaryColorDark.withValues(alpha: 0.3),
-              highlightColor: Colors.white,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: Theme.of(context).primaryColor,
-                ),
-              ),
-            ),
-            LoadingIcon(),
-          ],
-        ),
-      ),
-    );
   }
 }
