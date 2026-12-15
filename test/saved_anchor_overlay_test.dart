@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/feature/record/widget/record_camera_view.dart';
+import 'package:frontend/feature/anchor/anchor_widgets.dart';
 
 void main() {
   testWidgets('the saved anchors are painted over the preview without taking touches', (

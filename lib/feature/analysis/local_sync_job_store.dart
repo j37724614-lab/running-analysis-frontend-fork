@@ -1,8 +1,8 @@
 import 'dart:convert';
 
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PendingLocalSyncJob {

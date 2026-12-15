@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 /// Records the long-jump flag that reaches the backend.
 class _RecordingBackend extends FakeBackendRepo {

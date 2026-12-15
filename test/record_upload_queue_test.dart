@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
@@ -15,7 +16,6 @@ import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 class _TestAuthNotifier extends AuthNotifier {
   @override

@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
 
 class RecordState {

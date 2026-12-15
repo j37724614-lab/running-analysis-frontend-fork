@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/analysis/analysis_event.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/local_analysis_adapter.dart';
 import 'package:frontend/feature/analysis/local_analysis_artifact_cleaner.dart';
 import 'package:frontend/feature/analysis/local_sync_job_store.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:runner_pose/runner_analysis.dart';
 
 class FakeLocalPlatform implements RunnerAnalysisPlatform {

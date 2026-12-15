@@ -1,3 +1,4 @@
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/graph_data.dart';
 import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
@@ -10,7 +11,6 @@ import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/entities/local_analysis_run_ref.dart';
 import 'package:frontend/entities/comparison_report.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/entities/running_direction.dart';
 
 typedef LocalUploadProgress = void Function(int sentBytes, int totalBytes);

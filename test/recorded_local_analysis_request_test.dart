@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 const anchors = AnchorResult(
   points: [

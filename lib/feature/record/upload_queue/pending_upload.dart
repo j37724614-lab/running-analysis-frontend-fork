@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/record/upload_queue/video_file/video_file.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:mime/mime.dart';
 
 enum PendingUploadStatus { queued, uploading, completed, failed }

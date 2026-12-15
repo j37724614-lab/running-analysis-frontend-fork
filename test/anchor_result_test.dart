@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
+import 'package:frontend/entities/anchor_result.dart';
 
 void main() {
   test('serializes six anchor points with derived world coordinates', () {

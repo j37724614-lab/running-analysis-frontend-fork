@@ -1,30 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/feature/anchor/anchor_widgets.dart';
+import 'package:frontend/feature/upload/widget/anchor_dialog_parts.dart';
 import 'package:frontend/utils/locale_provider.dart';
-
-// ── Styling constants ─────────────────────────────────────────
-
-const _colors = [
-  Color(0xFF4FC3F7), // 淺藍 – TL
-  Color(0xFF81C784), // 淺綠 – TR
-  Color(0xFFFFB74D), // 橘   – BR
-  Color(0xFFE57373), // 紅   – BL
-  Color(0xFFCE93D8), // 淺紫 – TM
-  Color(0xFFFFCC80), // 淺橘 – BM
-];
-
-List<String> _getLabels(BuildContext context) {
-  final l10n = context.l10n;
-  return [l10n.point1, l10n.point2, l10n.point3, l10n.point4, l10n.point5, l10n.point6];
-}
-
-bool _isMobile(BuildContext context) {
-  final isMobilePlatform =
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-  final isShortScreen = MediaQuery.of(context).size.shortestSide < 600;
-  return isMobilePlatform || isShortScreen;
-}
+import 'package:frontend/utils/touch_layout.dart';
 
 /// A realistic Anchor Point Setting Dialog mockup shown during Guide Tour (Step 4)
 class AnchorPointTourPlaceholderDialog extends StatefulWidget {
@@ -98,24 +76,28 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildHeader(),
+            AnchorDialogHeader(cameraNumber: 1, onClose: widget.onClose),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildProgressBar(),
+                    AnchorProgressBar(placed: _pts.length),
                     const SizedBox(height: 12),
                     _buildImageArea(),
                     const SizedBox(height: 16),
-                    if (_isMobile(context)) ...[
-                      _buildAnchorPointButtons(),
+                    if (isTouchLayout(context)) ...[
+                      AnchorPointButtons(
+                        placed: _pts.length,
+                        selected: _selectedActivePointIdx,
+                        onSelect: (i) => setState(() => _selectedActivePointIdx = i),
+                      ),
                       const SizedBox(height: 16),
                     ],
                     _buildDistanceInputs(),
                     const SizedBox(height: 16),
-                    _buildGuide(),
+                    AnchorGuide(placed: _pts.length),
                     const SizedBox(height: 16),
                     _buildActions(),
                   ],
@@ -128,59 +110,7 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
     );
   }
 
-  Widget _buildHeader() {
-    final l10n = context.l10n;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).primaryColorDark,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.my_location, color: Colors.white, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.anchorDialogTitle(1),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: widget.onClose,
-            icon: const Icon(Icons.close, color: Colors.white70),
-            tooltip: l10n.close,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProgressBar() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Row(
-        children: List.generate(4, (i) {
-          return Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              height: 5,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: _colors[i]),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
   Widget _buildImageArea() {
-    final l10n = context.l10n;
-    final labels = _getLabels(context);
-
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -201,7 +131,7 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
                 if (idx != null) {
                   setState(() {
                     _draggingIdx = idx;
-                    if (_isMobile(context)) {
+                    if (isTouchLayout(context)) {
                       _selectedActivePointIdx = idx;
                     }
                   });
@@ -234,61 +164,23 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
                     ),
                   ),
 
-                  // ── Quadrilateral perspective lines ─────────
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _QuadPainter(
-                        points: _pts,
-                        width: _imgW,
-                        height: _imgH,
-                        draggingIdx: _draggingIdx,
-                      ),
+                  ...buildAnchorPoints(
+                    context,
+                    points: _pts,
+                    pictureSize: Size(_imgW, _imgH),
+                    dragged: _draggingIdx,
+                    selected: isTouchLayout(context) ? _selectedActivePointIdx : null,
+                    look: AnchorLook.dialog,
+                    linePainter: _QuadPainter(
+                      points: _pts,
+                      width: _imgW,
+                      height: _imgH,
+                      draggingIdx: _draggingIdx,
                     ),
                   ),
 
-                  // ── Anchor markers ────────────────────────
-                  ..._pts.asMap().entries.map((e) {
-                    final i = e.key;
-                    final pt = e.value;
-                    final isDragging = i == _draggingIdx;
-                    final isActive = _isMobile(context) && i == _selectedActivePointIdx;
-                    return Positioned(
-                      left: pt.dx * _imgW,
-                      top: pt.dy * _imgH,
-                      child: _AnchorMarker(
-                        label: labels[i],
-                        color: _colors[i],
-                        index: i + 1,
-                        isDragging: isDragging,
-                        isActive: isActive,
-                      ),
-                    );
-                  }),
-
-                  // ── Drag hint label ───────────────────────
                   if (_draggingIdx == null)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.open_with, size: 12, color: Colors.white70),
-                            const SizedBox(width: 4),
-                            Text(
-                              l10n.dragToAdjust,
-                              style: const TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const Positioned(top: 8, right: 8, child: AnchorDragHint()),
                 ],
               ),
             );
@@ -300,16 +192,16 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
 
   Widget _buildDistanceInputs() {
     final l10n = context.l10n;
-    final isMobile = _isMobile(context);
+    final isMobile = isTouchLayout(context);
 
-    final field1 = _buildDistanceField(
+    final field1 = AnchorDistanceField(
       label: l10n.distanceLeftToCenter,
       controller: _topCtrl,
       icon: Icons.straighten,
       color: const Color(0xFF4FC3F7),
     );
 
-    final field2 = _buildDistanceField(
+    final field2 = AnchorDistanceField(
       label: l10n.distanceCenterToRight,
       controller: _botCtrl,
       icon: Icons.straighten,
@@ -330,211 +222,6 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
         const SizedBox(width: 12),
         Expanded(child: field2),
       ],
-    );
-  }
-
-  Widget _buildDistanceField({
-    required String label,
-    required TextEditingController controller,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(color: Colors.white, fontSize: 14),
-          decoration: InputDecoration(
-            isDense: true,
-            prefixIcon: Icon(icon, size: 18, color: color),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.05),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide.none,
-            ),
-            hintText: '0.00',
-            hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAnchorPointButton(int i) {
-    final labels = _getLabels(context);
-    final isActive = _selectedActivePointIdx == i;
-    final color = _colors[i];
-
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedActivePointIdx = i;
-        });
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive ? color.withValues(alpha: 0.25) : color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isActive ? color : color.withValues(alpha: 0.4),
-            width: isActive ? 2 : 1.5,
-          ),
-          boxShadow: isActive
-              ? [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 8, spreadRadius: 1)]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: color,
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(Icons.check, size: 10, color: Colors.white),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  labels[i],
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: isActive ? Colors.white : Colors.white70,
-                    fontSize: 13,
-                    fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAnchorPointButtons() {
-    final l10n = context.l10n;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final int columns = width < 260 ? 1 : (width < 520 ? 2 : 3);
-        final rows = <Widget>[];
-        for (int r = 0; r < 6; r += columns) {
-          if (r > 0) {
-            rows.add(const SizedBox(height: 8));
-          }
-          rows.add(
-            Row(
-              spacing: 8,
-              children: List.generate(columns, (c) {
-                final idx = r + c;
-                if (idx >= 6) return const Expanded(child: SizedBox.shrink());
-                return Expanded(child: _buildAnchorPointButton(idx));
-              }),
-            ),
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.selectAnchorToMark,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ...rows,
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildGuide() {
-    final l10n = context.l10n;
-    final labels = _getLabels(context);
-    final isMobile = _isMobile(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.info_outline, color: Colors.white54, size: 14),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  isMobile ? l10n.guideDescriptionMobile : l10n.guideDescription,
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              Widget buildStep(int i) => _GuideStep(
-                index: i + 1,
-                label: labels[i],
-                color: _colors[i],
-                done: true,
-                active: false,
-              );
-
-              if (constraints.maxWidth < 480) {
-                return Column(
-                  children: [
-                    Row(
-                      spacing: 8,
-                      children: [
-                        Expanded(child: buildStep(0)),
-                        Expanded(child: buildStep(1)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        Expanded(child: buildStep(2)),
-                        Expanded(child: buildStep(3)),
-                      ],
-                    ),
-                  ],
-                );
-              }
-
-              return Row(
-                spacing: 8,
-                children: List.generate(4, (i) => Expanded(child: buildStep(i))),
-              );
-            },
-          ),
-        ],
-      ),
     );
   }
 
@@ -596,169 +283,9 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
           );
         }
         return Row(
-          children: [
-            undoBtn,
-            const SizedBox(width: 8),
-            clearBtn,
-            const Spacer(),
-            confirmBtn,
-          ],
+          children: [undoBtn, const SizedBox(width: 8), clearBtn, const Spacer(), confirmBtn],
         );
       },
-    );
-  }
-}
-
-// ── Anchor Marker ─────────────────────────────────────────────
-
-class _AnchorMarker extends StatelessWidget {
-  final String label;
-  final Color color;
-  final int index;
-  final bool isDragging;
-  final bool isActive;
-
-  const _AnchorMarker({
-    required this.label,
-    required this.color,
-    required this.index,
-    this.isDragging = false,
-    this.isActive = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final highlight = isDragging || isActive;
-    final circleSize = highlight ? 34.0 : 28.0;
-
-    return Transform.translate(
-      offset: Offset(0, -circleSize / 2),
-      child: FractionalTranslation(
-        translation: const Offset(-0.5, 0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: circleSize,
-              height: circleSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: color,
-                border: Border.all(
-                  color: highlight ? Colors.white : Colors.white70,
-                  width: highlight ? 2.5 : 2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: highlight ? 0.8 : 0.5),
-                    blurRadius: highlight ? 14 : 8,
-                    spreadRadius: highlight ? 3 : 1,
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '$index',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: highlight ? 14 : 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 2),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: highlight ? 1.0 : 0.85),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'NotoSansTC',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Guide Step ────────────────────────────────────────────────
-
-class _GuideStep extends StatelessWidget {
-  final int index;
-  final String label;
-  final Color color;
-  final bool done;
-  final bool active;
-
-  const _GuideStep({
-    required this.index,
-    required this.label,
-    required this.color,
-    required this.done,
-    this.active = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          width: active ? 30 : 26,
-          height: active ? 30 : 26,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: done ? color : Colors.transparent,
-            border: Border.all(
-              color: done || active ? color : color.withValues(alpha: 0.35),
-              width: active ? 2.5 : 1.5,
-            ),
-            boxShadow: active
-                ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 8, spreadRadius: 1)]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: done
-              ? const Icon(Icons.check, size: 14, color: Colors.white)
-              : Text(
-                  '$index',
-                  style: TextStyle(
-                    color: color.withValues(alpha: 0.7),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-        ),
-        const SizedBox(height: 4),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              style: TextStyle(
-                color: done || active ? color : Colors.white38,
-                fontSize: 11,
-                fontFamily: 'NotoSansTC',
-                fontWeight: active ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

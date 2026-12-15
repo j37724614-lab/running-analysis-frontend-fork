@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/record/leave_room_warning.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 const _anchor = AnchorResult(
   points: [

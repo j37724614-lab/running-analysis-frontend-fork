@@ -3,12 +3,12 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/local_sync_job_store.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _points = [

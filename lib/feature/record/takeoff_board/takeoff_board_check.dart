@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
@@ -13,7 +14,6 @@ import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_detector.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_manual.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_search.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 const kTakeoffBoardLiveInterval = Duration(seconds: 3);
 

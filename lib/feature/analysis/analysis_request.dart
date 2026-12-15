@@ -1,6 +1,6 @@
+import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/upload_video_file.dart';
-import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 
 /// One camera's input video and the metadata the analysis needs about it
 /// (規劃書 §4 "每支影片的 fps、方向與實際 frame size"). `file` is only read by
