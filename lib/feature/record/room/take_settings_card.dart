@@ -22,6 +22,7 @@ class TakeSettingsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(recordControllerProvider.notifier);
     final localEnabled = ref.watch(localAnalysisFeatureEnabledProvider);
+    final longJumpAllowed = state.analysisMode.canAnalyze(isLongJump: true);
 
     return RecordCard(
       key: GuideKeys.recordConfigKey,
@@ -32,7 +33,7 @@ class TakeSettingsCard extends ConsumerWidget {
             context.l10n.cameraSettings,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          if (localEnabled) _AnalysisModePicker(state: state),
+          if (localEnabled) _AnalysisModePicker(state: state, longJumpAllowed: longJumpAllowed),
           RunnerPicker(state: state),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
@@ -42,7 +43,8 @@ class TakeSettingsCard extends ConsumerWidget {
             ),
             subtitle: Text(context.l10n.longJumpModeDescription),
             value: state.isLongJump,
-            onChanged: controller.setLongJump,
+            // always possible to switch off, whatever the last host left here
+            onChanged: longJumpAllowed || state.isLongJump ? controller.setLongJump : null,
           ),
           Align(
             alignment: Alignment.centerLeft,
@@ -61,9 +63,10 @@ class TakeSettingsCard extends ConsumerWidget {
 }
 
 class _AnalysisModePicker extends ConsumerWidget {
-  const _AnalysisModePicker({required this.state});
+  const _AnalysisModePicker({required this.state, required this.longJumpAllowed});
 
   final RecordState state;
+  final bool longJumpAllowed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,7 +80,9 @@ class _AnalysisModePicker extends ConsumerWidget {
             ButtonSegment(
               value: AnalysisMode.local,
               label: const Text('Local'),
-              enabled: state.expectedCameraCount == 1,
+              enabled:
+                  state.expectedCameraCount == 1 &&
+                  AnalysisMode.local.canAnalyze(isLongJump: state.isLongJump),
             ),
           ],
           selected: {state.analysisMode},
@@ -95,6 +100,8 @@ class _AnalysisModePicker extends ConsumerWidget {
             color: state.expectedCameraCount == 1 ? Colors.black54 : Colors.orange[800],
           ),
         ),
+        if (state.isLongJump || !longJumpAllowed)
+          Text(context.l10n.longJumpServerOnly, textAlign: TextAlign.center),
       ],
     );
   }

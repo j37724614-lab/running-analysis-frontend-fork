@@ -37,6 +37,7 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
     final localEnabled = ref.watch(localAnalysisFeatureEnabledProvider);
     final compareEnabled = ref.watch(compareAnalysisFeatureEnabledProvider);
     final analysisMode = ref.watch(uploadAnalysisModeProvider);
+    final longJumpAllowed = analysisMode.canAnalyze(isLongJump: true);
     final analysisState = ref.watch(analysisRunControllerProvider);
 
     ref.listen(analysisRunControllerProvider, (previous, next) {
@@ -60,22 +61,34 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
         Column(
           spacing: 16,
           children: [
-            if (localEnabled)
+            if (localEnabled) ...[
               SegmentedButton<AnalysisMode>(
                 segments: [
                   const ButtonSegment(value: AnalysisMode.server, label: Text('Server')),
-                  const ButtonSegment(value: AnalysisMode.local, label: Text('Local')),
+                  ButtonSegment(
+                    value: AnalysisMode.local,
+                    label: const Text('Local'),
+                    enabled: AnalysisMode.local.canAnalyze(isLongJump: formData.isLongJump),
+                  ),
                   if (compareEnabled)
-                    const ButtonSegment(value: AnalysisMode.compare, label: Text('Compare')),
+                    ButtonSegment(
+                      value: AnalysisMode.compare,
+                      label: const Text('Compare'),
+                      enabled: AnalysisMode.compare.canAnalyze(isLongJump: formData.isLongJump),
+                    ),
                 ],
                 selected: {analysisMode},
                 onSelectionChanged: analysisState.isRunning
                     ? null
                     : (selection) async {
-                        await ref.read(uploadAllControllerProvider.notifier).clearVideos();
+                        // the mode first: long jump must not be switched on while videos are removed
                         ref.read(uploadAnalysisModeProvider.notifier).state = selection.single;
+                        await ref.read(uploadAllControllerProvider.notifier).clearVideos();
                       },
               ),
+              if (formData.isLongJump || !longJumpAllowed)
+                Text(l10n.longJumpServerOnly, textAlign: TextAlign.center),
+            ],
             DateTimeSelectionWidget(
               key: GuideKeys.uploadConfigKey,
               onDateSelected: (date) {
@@ -93,9 +106,11 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
               onNoteSelected: (note) {
                 formNotifier.state = formData.copyWith(note: note);
               },
-              onLongJumpChanged: (isLongJump) {
-                formNotifier.state = formData.copyWith(isLongJump: isLongJump);
-              },
+              onLongJumpChanged: longJumpAllowed
+                  ? (isLongJump) {
+                      formNotifier.state = formData.copyWith(isLongJump: isLongJump);
+                    }
+                  : null,
               runningDirection: formData.runningDirection,
               onRunningDirectionChanged: (direction) {
                 formNotifier.state = formData.copyWith(runningDirection: direction);

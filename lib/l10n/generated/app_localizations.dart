@@ -1497,6 +1497,12 @@ abstract class AppLocalizations {
   /// **'使用錨點幾何與起跳前腳步校正偵測起跳、最長騰空及落地；錨點範圍須涵蓋跑道與沙坑'**
   String get longJumpModeDescription;
 
+  /// No description provided for @longJumpServerOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳遠目前只支援 Server 分析。'**
+  String get longJumpServerOnly;
+
   /// No description provided for @viewUploadedVideo.
   ///
   /// In zh, this message translates to:

@@ -97,6 +97,7 @@ _ErrorNotice _errorNotice(BuildContext context, String errorCode, RecordState cu
   final l10n = context.l10n;
   return switch (errorCode) {
     'controlDenied' => (message: l10n.controlDenied, isWarning: false, seconds: 4),
+    'longJumpServerOnly' => (message: l10n.longJumpServerOnly, isWarning: false, seconds: 4),
     'kickedByHost' => (message: l10n.kickedByHost, isWarning: true, seconds: 4),
     final value when value.startsWith('missingCameras:') => (
       message:

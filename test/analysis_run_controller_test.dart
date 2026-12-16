@@ -48,11 +48,12 @@ class FakeSyncRetryExecutor extends FakeAnalysisExecutor implements AnalysisSync
   }
 }
 
-AnalysisRequest _request() => AnalysisRequest(
+AnalysisRequest _request({bool isLongJump = false}) => AnalysisRequest(
   runnerId: 'runner-1',
   date: DateTime(2026, 1, 1),
   cameraCount: 1,
   fps: 60,
+  isLongJump: isLongJump,
   videos: [
     AnalysisVideoInput(
       cameraIndex: 0,
@@ -103,6 +104,25 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(controller.state.isFullySucceeded, isTrue);
+  });
+
+  for (final mode in [AnalysisMode.local, AnalysisMode.compare]) {
+    test('a long jump is refused in ${mode.name} mode and starts neither side', () async {
+      await expectLater(
+        controller.start(mode, _request(isLongJump: true)),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(server.analyzeCallCount, 0);
+      expect(local.analyzeCallCount, 0);
+      expect(controller.state.isRunning, isFalse);
+    });
+  }
+
+  test('a long jump still runs in server mode', () async {
+    await controller.start(AnalysisMode.server, _request(isLongJump: true));
+
+    expect(server.lastRequest!.isLongJump, isTrue);
   });
 
   test('compare starts Local after Server creates the shared RunSession', () async {
