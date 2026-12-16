@@ -5,13 +5,13 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>This app requires access to the camera to record your running video.</string>
+	<string>用相機錄下跳遠與跑步的影片，並在畫面上標記跑道與沙坑的位置。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>This app requires access to the microphone to record audio with your video.</string>
+	<string>本 App 錄影時不收音，不會使用麥克風。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Recordings that cannot be analysed right away are saved to your photo library as a backup.</string>
+	<string>把錄好的影片存一份到「照片」，避免影片遺失。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>This app requires access to your photo library to select videos.</string>
+	<string>從「照片」選擇要上傳分析的跳遠或跑步影片。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSExceptionDomains</key>
@@ -25,13 +25,6 @@
 			</dict>
 		</dict>
 	</dict>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_dartobservatory._tcp</string>
-		<string>_dartVmService._tcp</string>
-	</array>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Allow Flutter tools to debug the app on your local network.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -52,6 +45,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
