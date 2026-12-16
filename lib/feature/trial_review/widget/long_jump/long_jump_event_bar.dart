@@ -5,7 +5,7 @@ import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_style.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
-/// Buttons that jump the pit camera video to the take-off / landing frames.
+/// Buttons that jump the review video to the take-off / landing frames.
 class LongJumpEventBar extends ConsumerWidget {
   final String runSessionId;
 
@@ -37,33 +37,48 @@ class LongJumpEventBar extends ConsumerWidget {
     String at(LongJumpEvent? e) => e == null ? '—' : shownTime(e);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          button(
-            r.isFoul ? context.l10n.reviewFoulTouchdown : context.l10n.reviewTouchdownEvent,
-            r.isFoul && (r.takeoffBehindLineM ?? 0) < 0
-                ? '${at(r.boardContact)} · ${shownSignedCm(context.l10n, r.takeoffBehindLineM!)}'
-                : at(r.boardContact),
-            times.boardContactS,
-            r.isFoul ? LongJumpColors.bad : const Color(0xFF475569),
-            r.isFoul ? Icons.flag : Icons.directions_run,
+          Row(
+            children: [
+              button(
+                r.isFoul ? context.l10n.reviewFoulTouchdown : context.l10n.reviewTouchdownEvent,
+                r.isFoul && (r.takeoffBehindLineM ?? 0) < 0
+                    ? '${at(r.boardContact)} · ${shownSignedCm(context.l10n, r.takeoffBehindLineM!)}'
+                    : at(r.boardContact),
+                times.boardContactS,
+                r.isFoul ? LongJumpColors.bad : const Color(0xFF475569),
+                r.isFoul ? Icons.flag : Icons.directions_run,
+              ),
+              const SizedBox(width: 8),
+              button(
+                context.l10n.reviewToeOffEvent,
+                at(r.toeOff),
+                times.toeOffS,
+                LongJumpColors.good,
+                Icons.flight_takeoff,
+              ),
+              const SizedBox(width: 8),
+              button(
+                context.l10n.reviewSandContact,
+                at(r.sandLanding),
+                times.sandLandingS,
+                LongJumpColors.landing,
+                Icons.flight_land,
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          button(
-            context.l10n.reviewToeOffEvent,
-            at(r.toeOff),
-            times.toeOffS,
-            LongJumpColors.good,
-            Icons.flight_takeoff,
-          ),
-          const SizedBox(width: 8),
-          button(
-            context.l10n.reviewSandContact,
-            at(r.sandLanding),
-            times.sandLandingS,
-            LongJumpColors.landing,
-            Icons.flight_land,
-          ),
+          if (r.review?.timesEstimated == true)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                context.l10n.reviewTimesEstimated,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -2817,6 +2817,12 @@ abstract class AppLocalizations {
   /// **'助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。'**
   String get reviewWarningApproachRunwayPartial;
 
+  /// No description provided for @reviewWarningFrontCameraEventsDisagree.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機與沙坑機看到的起跳或落地時間對不上，請看影片確認。正式距離以沙坑機為準。'**
+  String get reviewWarningFrontCameraEventsDisagree;
+
   /// No description provided for @reviewWarningApproachRunwayNoHomography.
   ///
   /// In zh, this message translates to:
@@ -3381,6 +3387,12 @@ abstract class AppLocalizations {
   /// **'落沙'**
   String get reviewSandContact;
 
+  /// No description provided for @reviewTimesEstimated.
+  ///
+  /// In zh, this message translates to:
+  /// **'時間為同步估計'**
+  String get reviewTimesEstimated;
+
   /// No description provided for @reviewLossDiagramScale.
   ///
   /// In zh, this message translates to:
@@ -3680,6 +3692,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'顯示助跑機原始畫面'**
   String get reviewShowApproachCamera;
+
+  /// No description provided for @reviewShowPitCamera.
+  ///
+  /// In zh, this message translates to:
+  /// **'顯示沙坑機畫面'**
+  String get reviewShowPitCamera;
+
+  /// No description provided for @reviewFrontCameraOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只看助跑機畫面'**
+  String get reviewFrontCameraOnly;
 
   /// No description provided for @reviewSequentialHandoff.
   ///

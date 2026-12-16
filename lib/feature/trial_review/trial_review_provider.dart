@@ -108,27 +108,33 @@ final trialVideoControllerProvider = FutureProvider.autoDispose.family<TrialVide
     throw StateError('trial video controller disposed while loading');
   }
   ref.onDispose(controller.dispose);
-  // Long jump: stop the pit camera where the athlete starts getting up. Applied whenever the result
-  // arrives -- the video does not wait for it.
+  // Long jump: stop the review camera where the athlete starts getting up. Applied whenever the
+  // result arrives -- the video does not wait for it.
   ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
-    final end = next.value?.attemptEnd;
+    final result = next.value;
+    final end = result?.attemptEnd;
     if (end != null && !controller.isDisposed) {
       controller.setEndLimit(
         end.cameraIndex,
         Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
       );
     }
-    // Multi-camera: sequential playback switches from the runway to the pit camera at the toe-off.
-    final handoff = next.value?.handoff;
-    if (handoff != null && !controller.isDisposed) {
-      // the pit camera is the review video; the runway camera's numbers are drawn on it
-      controller.setPrimaryCamera(handoff.toCamera);
-      controller.setHandoff(
-        handoff.fromCamera,
-        Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
-        handoff.toCamera,
-        Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
-      );
+    final handoff = result?.handoff;
+    if (!controller.isDisposed) {
+      // New results select the synchronized review camera. Older multi-camera results use the
+      // camera reached by the hand-off.
+      final primaryCamera = result?.review?.cameraIndex ?? handoff?.toCamera;
+      if (primaryCamera != null) controller.setPrimaryCamera(primaryCamera);
+
+      // Multi-camera sequential playback switches cameras at the toe-off.
+      if (handoff != null) {
+        controller.setHandoff(
+          handoff.fromCamera,
+          Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
+          handoff.toCamera,
+          Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
+        );
+      }
     }
   }, fireImmediately: true);
   return controller;

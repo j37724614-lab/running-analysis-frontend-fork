@@ -1504,6 +1504,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The approach calibration misses some of the final contacts. Only measurable steps are shown. Extend the calibration at least 8 m back from the take-off line.';
 
   @override
+  String get reviewWarningFrontCameraEventsDisagree =>
+      'The approach and pit cameras disagree on the take-off or landing time. Check the video to confirm. The official distance is based on the pit camera.';
+
+  @override
   String get reviewWarningApproachRunwayNoHomography =>
       'Step length is unavailable because the approach camera was not calibrated.';
 
@@ -1797,6 +1801,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewSandContact => 'Sand contact';
 
   @override
+  String get reviewTimesEstimated => 'Times are estimated from the synchronized start';
+
+  @override
   String get reviewLossDiagramScale => 'The board-loss segment is enlarged for clarity.';
 
   @override
@@ -2033,6 +2040,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewShowApproachCamera => 'Show approach camera';
+
+  @override
+  String get reviewShowPitCamera => 'Show pit camera';
+
+  @override
+  String get reviewFrontCameraOnly => 'Show approach camera only';
 
   @override
   String get reviewSequentialHandoff => 'Sequential playback (switch at toe-off)';

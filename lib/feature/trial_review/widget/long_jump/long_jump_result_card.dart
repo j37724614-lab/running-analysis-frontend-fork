@@ -254,6 +254,7 @@ String _warningText(AppLocalizations l10n, String code) => switch (code) {
   'board_partly_covered' => l10n.reviewWarningBoardPartlyCovered,
   'too_few_pose_frames' => l10n.reviewWarningTooFewPoseFrames,
   'run_direction_mismatch' => l10n.reviewWarningRunDirectionMismatch,
+  'front_camera_events_disagree' => l10n.reviewWarningFrontCameraEventsDisagree,
   'approach_board_step_not_seen_by_runway_camera' =>
     l10n.reviewWarningApproachBoardStepNotSeenByRunwayCamera,
   'approach_runway_partial' => l10n.reviewWarningApproachRunwayPartial,

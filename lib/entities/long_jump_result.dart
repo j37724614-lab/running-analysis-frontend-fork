@@ -151,7 +151,25 @@ class LongJumpFailure {
   }
 }
 
-/// Where the attempt ends (athlete starts getting up) in the pit camera's
+/// Which camera and synchronization method the review video uses.
+class LongJumpReview {
+  final int cameraIndex;
+  final String? syncMethod;
+
+  const LongJumpReview({required this.cameraIndex, this.syncMethod});
+
+  bool get timesEstimated => syncMethod == 'recording_start';
+
+  static LongJumpReview? fromJson(dynamic json) {
+    if (json is! Map || json['camera_index'] is! num) return null;
+    return LongJumpReview(
+      cameraIndex: (json['camera_index'] as num).toInt(),
+      syncMethod: json['sync_method'] as String?,
+    );
+  }
+}
+
+/// Where the attempt ends (athlete starts getting up) in the selected camera's
 /// review video.
 class LongJumpAttemptEnd {
   final int cameraIndex;
@@ -192,7 +210,7 @@ class LongJumpHandoff {
   }
 }
 
-/// Where the jump events sit inside the pit camera's review video (seconds).
+/// Where the jump events sit inside the selected camera's review video (seconds).
 class LongJumpVideoTimes {
   final int cameraIndex;
   final double? boardContactS;
@@ -307,6 +325,7 @@ class LongJumpResult {
   final LongJumpApproach? approach;
   final LongJumpAttemptEnd? attemptEnd;
   final LongJumpHandoff? handoff;
+  final LongJumpReview? review;
   final LongJumpTakeoff? takeoff;
   final bool hasTakeoffImage;
 
@@ -338,6 +357,7 @@ class LongJumpResult {
     this.approach,
     this.attemptEnd,
     this.handoff,
+    this.review,
     this.takeoff,
     this.hasTakeoffImage = false,
     this.landingSource,
@@ -394,6 +414,7 @@ class LongJumpResult {
       approach: LongJumpApproach.fromJson(json['approach']),
       attemptEnd: LongJumpAttemptEnd.fromJson(json['attempt_end']),
       handoff: LongJumpHandoff.fromJson(json['handoff_video_times']),
+      review: LongJumpReview.fromJson(json['review']),
       takeoff: LongJumpTakeoff.fromJson(json['takeoff']),
       hasTakeoffImage: json['has_takeoff_image'] == true,
       landingSource: (distance?['landing_point'] as Map?)?['source'] as String?,

@@ -1427,6 +1427,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '助跑機的標定範圍沒有涵蓋最後三步的全部觸地點，只顯示量得到的步幅。請把助跑機的長方形從起跳線往回框至少 8 公尺。';
 
   @override
+  String get reviewWarningFrontCameraEventsDisagree => '助跑機與沙坑機看到的起跳或落地時間對不上，請看影片確認。正式距離以沙坑機為準。';
+
+  @override
   String get reviewWarningApproachRunwayNoHomography => '助跑機沒有標定（錨點），最後三步無法量測。';
 
   @override
@@ -1709,6 +1712,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewSandContact => '落沙';
 
   @override
+  String get reviewTimesEstimated => '時間為同步估計';
+
+  @override
   String get reviewLossDiagramScale => '示意圖：損失那一段放大畫，其他照比例';
 
   @override
@@ -1929,6 +1935,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reviewShowApproachCamera => '顯示助跑機原始畫面';
+
+  @override
+  String get reviewShowPitCamera => '顯示沙坑機畫面';
+
+  @override
+  String get reviewFrontCameraOnly => '只看助跑機畫面';
 
   @override
   String get reviewSequentialHandoff => '連續播放（離板切換鏡頭）';

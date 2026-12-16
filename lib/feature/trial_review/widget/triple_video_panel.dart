@@ -54,8 +54,12 @@ class TripleVideoPanel extends ConsumerWidget {
                       ),
                       label: Text(
                         controller.showAllCameras
-                            ? context.l10n.reviewPitCameraOnly
-                            : context.l10n.reviewShowApproachCamera,
+                            ? controller.primaryCameraIsPit
+                                  ? context.l10n.reviewPitCameraOnly
+                                  : context.l10n.reviewFrontCameraOnly
+                            : controller.primaryCameraIsPit
+                            ? context.l10n.reviewShowApproachCamera
+                            : context.l10n.reviewShowPitCamera,
                       ),
                     ),
                   ),

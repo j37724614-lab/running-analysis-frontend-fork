@@ -24,4 +24,29 @@ void main() {
       isNull,
     );
   });
+
+  test('the review camera and synchronization method are read', () {
+    for (final method in ['board_step', 'jump_events', 'recording_start']) {
+      final result = LongJumpResult.fromJson({
+        'status': 'jump',
+        'review': {'camera_index': 0, 'sync_method': method},
+      });
+
+      expect(result.review, isNotNull);
+      expect(result.review!.cameraIndex, 0);
+      expect(result.review!.syncMethod, method);
+      expect(result.review!.timesEstimated, method == 'recording_start');
+    }
+  });
+
+  test('no review when the result has none or has no camera index', () {
+    expect(LongJumpResult.fromJson({'status': 'jump'}).review, isNull);
+    expect(
+      LongJumpResult.fromJson({
+        'status': 'jump',
+        'review': {'sync_method': 'board_step'},
+      }).review,
+      isNull,
+    );
+  });
 }

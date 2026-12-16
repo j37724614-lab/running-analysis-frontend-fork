@@ -55,11 +55,12 @@ class TrialVideoPlaybackController extends ChangeNotifier {
 
   bool get hasHandoff => handoffEnds.isNotEmpty;
 
-  /// Multi-camera long jump: the review shows only this camera (the pit camera, which films the last
-  /// steps, the take-off and the landing; the runway camera's measurements are drawn on it). The other
+  /// Multi-camera long jump: the review initially shows only this selected review camera. The other
   /// cameras appear only after [toggleAllCameras].
   int? primaryCamera;
   bool showAllCameras = false;
+
+  bool get primaryCameraIsPit => primaryCamera == managers.length - 1;
 
   void setPrimaryCamera(int cameraIndex) {
     if (!_valid(cameraIndex) || primaryCamera == cameraIndex) return;
