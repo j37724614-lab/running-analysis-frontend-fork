@@ -35,7 +35,7 @@ void main() {
       expect(result.review, isNotNull);
       expect(result.review!.cameraIndex, 0);
       expect(result.review!.syncMethod, method);
-      expect(result.review!.timesEstimated, method == 'recording_start');
+      expect(result.review!.timesEstimated, method != 'board_step');
     }
   });
 

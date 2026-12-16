@@ -12,6 +12,15 @@ class TripleVideoPanel extends ConsumerWidget {
 
   const TripleVideoPanel({super.key, required this.runSessionId});
 
+  /// The button shows the other camera, or goes back to the review camera alone.
+  static String _cameraToggleLabel(BuildContext context, TrialVideoPlaybackController controller) {
+    final l10n = context.l10n;
+    if (controller.primaryCameraIsPit) {
+      return controller.showAllCameras ? l10n.reviewPitCameraOnly : l10n.reviewShowApproachCamera;
+    }
+    return controller.showAllCameras ? l10n.reviewApproachCameraOnly : l10n.reviewShowPitCamera;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controllerAsync = ref.watch(trialVideoControllerProvider(runSessionId));
@@ -52,15 +61,7 @@ class TripleVideoPanel extends ConsumerWidget {
                       icon: Icon(
                         controller.showAllCameras ? Icons.visibility_off : Icons.videocam_outlined,
                       ),
-                      label: Text(
-                        controller.showAllCameras
-                            ? controller.primaryCameraIsPit
-                                  ? context.l10n.reviewPitCameraOnly
-                                  : context.l10n.reviewFrontCameraOnly
-                            : controller.primaryCameraIsPit
-                            ? context.l10n.reviewShowApproachCamera
-                            : context.l10n.reviewShowPitCamera,
-                      ),
+                      label: Text(_cameraToggleLabel(context, controller)),
                     ),
                   ),
                 if (cams.length > 1) ...[

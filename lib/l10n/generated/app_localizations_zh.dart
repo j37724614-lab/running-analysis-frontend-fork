@@ -1430,6 +1430,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewWarningFrontCameraEventsDisagree => '助跑機與沙坑機看到的起跳或落地時間對不上，請看影片確認。正式距離以沙坑機為準。';
 
   @override
+  String get reviewWarningFrontCameraSyncDisagrees =>
+      '助跑機和沙坑機的影片，對齊後的時間和同步錄影差超過 3 格，畫面上的事件時間可能不準，請看影片確認。正式距離以沙坑機為準。';
+
+  @override
   String get reviewWarningApproachRunwayNoHomography => '助跑機沒有標定（錨點），最後三步無法量測。';
 
   @override
@@ -1940,7 +1944,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewShowPitCamera => '顯示沙坑機畫面';
 
   @override
-  String get reviewFrontCameraOnly => '只看助跑機畫面';
+  String get reviewApproachCameraOnly => '只看助跑機畫面';
 
   @override
   String get reviewSequentialHandoff => '連續播放（離板切換鏡頭）';

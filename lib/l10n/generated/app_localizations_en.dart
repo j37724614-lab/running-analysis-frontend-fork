@@ -1508,6 +1508,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The approach and pit cameras disagree on the take-off or landing time. Check the video to confirm. The official distance is based on the pit camera.';
 
   @override
+  String get reviewWarningFrontCameraSyncDisagrees =>
+      'Matched on the footage, the approach and pit videos are more than 3 frames away from the synchronized start. Event times on screen may be off; check the video. The official distance is based on the pit camera.';
+
+  @override
   String get reviewWarningApproachRunwayNoHomography =>
       'Step length is unavailable because the approach camera was not calibrated.';
 
@@ -2045,7 +2049,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewShowPitCamera => 'Show pit camera';
 
   @override
-  String get reviewFrontCameraOnly => 'Show approach camera only';
+  String get reviewApproachCameraOnly => 'Show approach camera only';
 
   @override
   String get reviewSequentialHandoff => 'Sequential playback (switch at toe-off)';

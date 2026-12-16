@@ -158,7 +158,8 @@ class LongJumpReview {
 
   const LongJumpReview({required this.cameraIndex, this.syncMethod});
 
-  bool get timesEstimated => syncMethod == 'recording_start';
+  /// Not matched on the board step: by the jump events or the synchronised start.
+  bool get timesEstimated => syncMethod == 'jump_events' || syncMethod == 'recording_start';
 
   static LongJumpReview? fromJson(dynamic json) {
     if (json is! Map || json['camera_index'] is! num) return null;

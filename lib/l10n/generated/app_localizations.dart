@@ -2823,6 +2823,12 @@ abstract class AppLocalizations {
   /// **'助跑機與沙坑機看到的起跳或落地時間對不上，請看影片確認。正式距離以沙坑機為準。'**
   String get reviewWarningFrontCameraEventsDisagree;
 
+  /// No description provided for @reviewWarningFrontCameraSyncDisagrees.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機和沙坑機的影片，對齊後的時間和同步錄影差超過 3 格，畫面上的事件時間可能不準，請看影片確認。正式距離以沙坑機為準。'**
+  String get reviewWarningFrontCameraSyncDisagrees;
+
   /// No description provided for @reviewWarningApproachRunwayNoHomography.
   ///
   /// In zh, this message translates to:
@@ -3699,11 +3705,11 @@ abstract class AppLocalizations {
   /// **'顯示沙坑機畫面'**
   String get reviewShowPitCamera;
 
-  /// No description provided for @reviewFrontCameraOnly.
+  /// No description provided for @reviewApproachCameraOnly.
   ///
   /// In zh, this message translates to:
   /// **'只看助跑機畫面'**
-  String get reviewFrontCameraOnly;
+  String get reviewApproachCameraOnly;
 
   /// No description provided for @reviewSequentialHandoff.
   ///
