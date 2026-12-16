@@ -3,18 +3,18 @@ import 'package:frontend/feature/record/record_state.dart';
 
 /// Whether the cameras of a room can start a take, as its host sees it.
 class RoomReadiness {
-  RoomReadiness(this._state)
-    : _cameras = [
-        for (final member in _state.members)
-          if (member.cameraIndex case final index?
-              when index >= 0 && index < _state.expectedCameraCount)
-            member,
-      ];
+  RoomReadiness(this._state);
 
   final RecordState _state;
 
   /// The members that film, each at one of the room's camera positions.
-  final List<RecordMember> _cameras;
+  late final List<RecordMember> _cameras = _state.members.where(films).toList();
+
+  /// [member] films at one of the room's camera positions.
+  bool films(RecordMember member) => switch (member.cameraIndex) {
+    final index? => index >= 0 && index < _state.expectedCameraCount,
+    null => false,
+  };
 
   late final int connectedCount = {for (final camera in _cameras) camera.cameraIndex}.length;
 
