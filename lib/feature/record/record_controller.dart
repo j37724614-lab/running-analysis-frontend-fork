@@ -22,7 +22,6 @@ import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/storage/free_storage.dart';
-import 'package:frontend/feature/record/storage/storage_level.dart';
 import 'package:frontend/feature/record/sync/clock_sync.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
@@ -86,11 +85,7 @@ class RecordController extends StateNotifier<RecordState> {
   String? _stopPendingFor;
   // A camera's space, checked every minute while in a room (see _checkFreeStorage).
   static const Duration _storageCheckInterval = Duration(minutes: 1);
-  static const int _storageReportStep = 100 * 1024 * 1024;
   Timer? _storageTimer;
-  int? _reportedFreeBytes;
-  // Host: how short of space each camera (by index) was last seen.
-  final Map<int, StorageLevel> _knownStorageLevels = {};
   // This host's room settings while it opens its room again (the new room has the defaults).
   ({bool slowNetworkMode, bool pauseAutoUpload})? _recreatedRoomSettings;
 
@@ -173,12 +168,10 @@ class RecordController extends StateNotifier<RecordState> {
             state.myCameraIndex != null &&
             expectedCount > 0 &&
             (state.myCameraIndex! < 0 || state.myCameraIndex! >= expectedCount);
-        final storageAlert = state.role == RecordRole.master ? _storageAlertFrom(members) : null;
         state = state.copyWith(
           status: newStatus,
           roomId: roomId,
           members: members,
-          storageAlert: storageAlert,
           expectedCameraCount: expectedCount,
           clearMyCameraIndex: isInvalidCameraIndex,
           error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
@@ -418,14 +411,14 @@ class RecordController extends StateNotifier<RecordState> {
   }
 
   void _startStorageChecks() {
-    _reportedFreeBytes = null; // the room has a new entry for this phone, which knows nothing yet
     unawaited(_checkFreeStorage());
     _storageTimer ??= Timer.periodic(_storageCheckInterval, (_) => _checkFreeStorage());
   }
 
-  /// A camera tells the room how much space its phone has left: when it is new in the room, then
-  /// whenever that changed by [_storageReportStep] or crossed a [StorageLevel]. Out of the room
-  /// (left, removed, gave up rejoining) the checks end.
+  /// Reads how much space a camera's phone has left, to warn whoever holds it. The number stays on
+  /// this phone: Apple lets an App read it only if neither it nor anything derived from it is sent
+  /// away (ios/Runner/PrivacyInfo.xcprivacy). Out of the room (left, removed, gave up rejoining)
+  /// the checks end.
   Future<void> _checkFreeStorage() async {
     if (state.roomId == null) {
       _storageTimer?.cancel();
@@ -434,37 +427,8 @@ class RecordController extends StateNotifier<RecordState> {
     }
     if (state.myCameraIndex == null) return;
     final free = await _readFreeStorage();
-    if (free == null || !mounted) return;
+    if (free == null || !mounted || state.roomId == null) return;
     state = state.copyWith(myFreeStorageBytes: free);
-    final reported = _reportedFreeBytes;
-    if (reported != null &&
-        (reported - free).abs() < _storageReportStep &&
-        StorageLevel.of(reported) == StorageLevel.of(free)) {
-      return;
-    }
-    _reportedFreeBytes = free;
-    _send(
-      RecordMessage(type: RecordMessageType.updateStorage, data: {'freeStorageBytes': free}),
-      reportError: false,
-      connectIfNeeded: false,
-    );
-  }
-
-  /// Host: a camera whose space got shorter by a [StorageLevel] since it was last seen.
-  CameraStorageAlert? _storageAlertFrom(List<RecordMember> members) {
-    CameraStorageAlert? alert;
-    for (final member in members) {
-      final camera = member.cameraIndex;
-      final free = member.freeStorageBytes;
-      if (camera == null || free == null) continue;
-      final level = StorageLevel.of(free);
-      final known = _knownStorageLevels[camera];
-      _knownStorageLevels[camera] = level;
-      if (level != StorageLevel.enough && (known == null || level.index > known.index)) {
-        alert ??= CameraStorageAlert(cameraIndex: camera, freeBytes: free);
-      }
-    }
-    return alert;
   }
 
   void _rememberHostRoom() {
@@ -799,6 +763,9 @@ class RecordController extends StateNotifier<RecordState> {
 
       // 2. 同步 Ready 狀態（必須同時橫放且已標註錨點才算 Ready；不當相機時視為 Ready）
       updateReadyStatus(enabled ? (state.isPhysicallyReady && state.anchorIsSet) : true);
+
+      // 3. 開始當相機：馬上看這台手機的剩餘空間，不等下一次每分鐘的檢查
+      if (enabled) unawaited(_checkFreeStorage());
     }
   }
 
@@ -1401,7 +1368,6 @@ class RecordController extends StateNotifier<RecordState> {
     }
     _stopRejoining();
     _heartbeatTimer?.cancel();
-    _knownStorageLevels.clear();
     // left on purpose, not a lost connection: written straight away, the socket closes next
     if (state.roomId != null) {
       try {

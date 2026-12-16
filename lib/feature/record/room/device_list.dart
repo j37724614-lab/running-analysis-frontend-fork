@@ -81,7 +81,7 @@ class _DeviceRow extends StatelessWidget {
         child: Text('${index + 1}'),
       ),
       title: _DeviceTitle(member: member, isThisDevice: isThisDevice),
-      subtitle: _DeviceDetails(state: state, member: member),
+      subtitle: _DeviceDetails(state: state, member: member, isThisDevice: isThisDevice),
       trailing: _DeviceActions(
         member: member,
         canKick: canKick,
@@ -167,10 +167,11 @@ class _HostBadge extends StatelessWidget {
 }
 
 class _DeviceDetails extends StatelessWidget {
-  const _DeviceDetails({required this.state, required this.member});
+  const _DeviceDetails({required this.state, required this.member, required this.isThisDevice});
 
   final RecordState state;
   final RecordMember member;
+  final bool isThisDevice;
 
   @override
   Widget build(BuildContext context) {
@@ -191,8 +192,8 @@ class _DeviceDetails extends StatelessWidget {
             specs: member.cameraSpecs!,
             expectedFps: state.role == RecordRole.master ? state.fps : null,
           ),
-        if (hasCamera && member.freeStorageBytes != null)
-          FreeStorageLine(freeBytes: member.freeStorageBytes!),
+        if (hasCamera && isThisDevice && state.myFreeStorageBytes != null)
+          FreeStorageLine(freeBytes: state.myFreeStorageBytes!),
         if (member.pendingUploadCount > 0)
           _PendingUploadBadge(
             pendingCount: member.pendingUploadCount,

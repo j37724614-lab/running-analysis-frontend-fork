@@ -35,18 +35,14 @@ class RecordNotices extends ConsumerWidget {
       _showErrorNotice(context, notice);
     });
 
-    // A camera is running short of space: a take may not fit any more.
-    ref.listen(recordControllerProvider.select((state) => state.storageAlert), (previous, next) {
-      if (next == null || identical(next, previous)) return;
-      _showStorageWarning(context, '相機 ${next.cameraIndex + 1} 空間不足', next.freeBytes);
-    });
+    // This phone is running short of space: a take may not fit any more.
     ref.listen(recordControllerProvider.select((state) => state.myFreeStorageBytes), (
       previous,
       next,
     ) {
       if (next == null || StorageLevel.of(next) == StorageLevel.enough) return;
       if (previous != null && StorageLevel.of(previous) == StorageLevel.of(next)) return;
-      _showStorageWarning(context, '這台手機空間不足', next);
+      _showStorageWarning(context, next);
     });
 
     // A camera was knocked or moved: its framing and anchors may no longer fit.
@@ -149,11 +145,11 @@ String _cameraFailedMessage(String notice) {
   };
 }
 
-void _showStorageWarning(BuildContext context, String title, int freeBytes) {
+void _showStorageWarning(BuildContext context, int freeBytes) {
   final critical = StorageLevel.of(freeBytes) == StorageLevel.critical;
   _showRecordToast(
     context,
-    title: title,
+    title: '這台手機空間不足',
     description:
         '只剩 ${formatStorage(freeBytes)}，'
         '${critical ? '下一趟可能錄不完' : '錄久了可能會不夠'}，請刪掉不需要的照片或影片。',

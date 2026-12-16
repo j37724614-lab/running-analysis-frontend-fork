@@ -1,25 +1,22 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/record_notices.dart';
+import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/room/device_list.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
+import 'package:frontend/l10n/generated/app_localizations.dart';
+import 'package:toastification/toastification.dart';
 
 import 'helpers/fake_record_channel.dart';
 
 const _mb = 1024 * 1024;
 const _gb = 1024 * _mb;
-
-Map<String, dynamic> _members({int? camera2Free}) => {
-  'members': [
-    {'id': 'host-1', 'cameraIndex': null, 'isMaster': true, 'isReady': true},
-    {
-      'id': 'cam',
-      'cameraIndex': 1,
-      'isMaster': false,
-      'isReady': true,
-      'freeStorageBytes': camera2Free,
-    },
-  ],
-};
 
 /// Lets [duration] pass with the server answering every heartbeat, so the connection stays up.
 void _elapse(RecordHarness h, FakeAsync async, Duration duration) {
@@ -46,62 +43,54 @@ void main() {
   });
 
   group('a camera', () {
-    test('tells the room how much space it has left once it is in', () {
-      fakeAsync((async) {
-        final h = RecordHarness()..freeStorageBytes = 3 * _gb;
-        h.joinAsCamera(async);
+    test('keeps its free space to itself: nothing it sends depends on it', () {
+      // what a phone sends in the same minutes with the space it has, apart from times and ids
+      List<String> sentWith(int freeBytes) {
+        final sent = <String>[];
+        fakeAsync((async) {
+          final h = RecordHarness()..freeStorageBytes = 3 * _gb;
+          h.joinAsCamera(async);
+          h.freeStorageBytes = freeBytes;
+          _elapse(h, async, const Duration(minutes: 1));
+          h.channel.dropFromServer();
+          async.elapse(const Duration(seconds: 1));
+          h.roomStatus(myId: 'cam-again');
+          async.flushMicrotasks();
+          expect(h.state.myFreeStorageBytes, freeBytes);
+          for (final message in h.channels.expand((channel) => channel.sent)) {
+            final data = {...message['data'] as Map<String, dynamic>}
+              ..removeWhere((key, _) => key == 'clientSendTime' || key == 'deviceId');
+            sent.add(jsonEncode({'type': message['type'], 'data': data}));
+          }
+          h.container.dispose();
+        });
+        return sent;
+      }
 
-        expect(h.channel.sentData('updateStorage'), [
-          {'freeStorageBytes': 3 * _gb},
-        ]);
-        expect(h.state.myFreeStorageBytes, 3 * _gb);
-        h.container.dispose();
-      });
+      final withEnough = sentWith(3 * _gb);
+      expect(withEnough, isNotEmpty);
+      expect(sentWith(100 * _mb), withEnough);
+      expect(withEnough.join().toLowerCase(), isNot(contains('storage')));
+      expect(withEnough.join(), isNot(contains('${3 * _gb}')));
     });
 
-    test('checks every minute and reports a change of 100 MB or a new level', () {
+    test('checks every minute', () {
       fakeAsync((async) {
         final h = RecordHarness()..freeStorageBytes = 2 * _gb + 30 * _mb;
         h.joinAsCamera(async);
-
         h.freeStorageBytes = 2 * _gb + 10 * _mb;
         _elapse(h, async, const Duration(minutes: 1));
-        expect(h.channel.sentData('updateStorage'), hasLength(1));
         expect(h.state.myFreeStorageBytes, 2 * _gb + 10 * _mb);
-
-        h.freeStorageBytes = 2 * _gb - 10 * _mb; // only 20 MB less, but now low
-        _elapse(h, async, const Duration(minutes: 1));
-        expect(h.channel.sentData('updateStorage').last, {'freeStorageBytes': 2 * _gb - 10 * _mb});
-
-        h.freeStorageBytes = 2 * _gb - 110 * _mb;
-        _elapse(h, async, const Duration(minutes: 1));
-        expect(h.channel.sentData('updateStorage'), hasLength(3));
         h.container.dispose();
       });
     });
 
-    test('reports again after it rejoined: the room forgot it', () {
-      fakeAsync((async) {
-        final h = RecordHarness()..freeStorageBytes = 3 * _gb;
-        h.joinAsCamera(async);
-        h.channel.dropFromServer();
-        async.elapse(const Duration(seconds: 1));
-        h.roomStatus(myId: 'cam-again');
-        async.flushMicrotasks();
-
-        expect(h.channel.sentData('updateStorage'), [
-          {'freeStorageBytes': 3 * _gb},
-        ]);
-        h.container.dispose();
-      });
-    });
-
-    test('reports nothing when the space is unknown (the browser cannot tell)', () {
+    test('knows nothing when the space is unknown (the browser cannot tell)', () {
       fakeAsync((async) {
         final h = RecordHarness();
         h.joinAsCamera(async);
-        async.elapse(const Duration(minutes: 2));
-        expect(h.channel.sentData('updateStorage'), isEmpty);
+        _elapse(h, async, const Duration(minutes: 2));
+        expect(h.state.myFreeStorageBytes, isNull);
         h.container.dispose();
       });
     });
@@ -128,112 +117,119 @@ void main() {
         async.elapse(const Duration(minutes: 16));
         h.freeStorageBytes = 100 * _mb;
         async.elapse(const Duration(minutes: 3));
-        expect(h.state.myFreeStorageBytes, 3 * _gb);
+        expect(h.state.myFreeStorageBytes, isNull); // so a new room warns again
         expect(async.periodicTimerCount, 0);
         h.container.dispose();
       });
     });
   });
 
-  test('a host without a camera does not report its space', () {
-    fakeAsync((async) {
-      final h = RecordHarness()..freeStorageBytes = 3 * _gb;
-      h.controller.createRoom(2);
-      async.flushMicrotasks();
-      h.channel.fromServer('roomStatus', {
-        'roomId': '123',
-        'expectedCameraCount': 2,
-        ..._members(),
+  group('a host', () {
+    test('without a camera does not read its space', () {
+      fakeAsync((async) {
+        final h = RecordHarness()..freeStorageBytes = 3 * _gb;
+        h.hostRoom(async);
+        _elapse(h, async, const Duration(minutes: 2));
+        expect(h.state.myFreeStorageBytes, isNull);
+        h.container.dispose();
       });
-      async.elapse(const Duration(minutes: 2));
-      expect(h.channel.sentData('updateStorage'), isEmpty);
-      h.container.dispose();
+    });
+
+    test('that switches its camera on knows its space at once', () {
+      fakeAsync((async) {
+        final h = RecordHarness()..freeStorageBytes = 1 * _gb;
+        h.hostRoom(async);
+        h.controller.toggleMasterRecording(true, 1);
+        async.flushMicrotasks();
+        expect(h.state.myFreeStorageBytes, 1 * _gb);
+        h.container.dispose();
+      });
     });
   });
 
-  group('the host', () {
-    void status(RecordHarness h, FakeAsync async, {int? camera2Free}) {
-      h.channel.fromServer('roomStatus', {
-        'roomId': '123',
-        'expectedCameraCount': 2,
-        'myMemberId': 'host-1',
-        ..._members(camera2Free: camera2Free),
-      });
-      async.flushMicrotasks();
+  testWidgets('this phone warns when it gets low and again when critical, not in between', (
+    tester,
+  ) async {
+    final h = RecordHarness();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: h.container,
+        child: ToastificationWrapper(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: RecordNotices(child: SizedBox())),
+          ),
+        ),
+      ),
+    );
+    h.controller.createRoom(2);
+    await tester.pump();
+    h.roomStatus(myId: 'host-1', iAmMaster: true);
+    await tester.pump();
+
+    // switching the host's camera on reads the space
+    Future<int> warningsWith(int freeBytes) async {
+      h.freeStorageBytes = freeBytes;
+      h.controller.toggleMasterRecording(true, 1);
+      var count = 0;
+      // long enough for a warning to come and go; the server answers the heartbeats
+      for (var second = 0; second < 12; second++) {
+        await tester.pump(const Duration(seconds: 1));
+        h.channel.fromServer('pong', {});
+        count = max(count, find.text('這台手機空間不足').evaluate().length);
+      }
+      expect(find.text('這台手機空間不足'), findsNothing);
+      return count;
     }
 
-    test('is warned when a camera runs low, again when it gets critical, not on every update', () {
-      fakeAsync((async) {
-        final h = RecordHarness();
-        h.controller.createRoom(2);
-        async.flushMicrotasks();
-        status(h, async, camera2Free: 3 * _gb);
-        expect(h.state.storageAlert, isNull);
-        expect(h.state.members.last.freeStorageBytes, 3 * _gb);
-
-        status(h, async, camera2Free: 1 * _gb);
-        final low = h.state.storageAlert;
-        expect((low?.cameraIndex, low?.freeBytes), (1, 1 * _gb));
-
-        status(h, async, camera2Free: 900 * _mb);
-        expect(identical(h.state.storageAlert, low), isTrue);
-
-        status(h, async, camera2Free: 400 * _mb);
-        expect(h.state.storageAlert?.freeBytes, 400 * _mb);
-        h.container.dispose();
-      });
-    });
-
-    test('is warned again in a new room', () {
-      fakeAsync((async) {
-        final h = RecordHarness();
-        h.controller.createRoom(2);
-        async.flushMicrotasks();
-        status(h, async, camera2Free: 1 * _gb);
-        h.controller.leaveRoom();
-        h.controller.createRoom(2);
-        async.flushMicrotasks();
-        status(h, async, camera2Free: 1 * _gb);
-        expect(h.state.storageAlert?.cameraIndex, 1);
-        h.container.dispose();
-      });
-    });
-
-    test('only the host is warned about other cameras', () {
-      fakeAsync((async) {
-        final h = RecordHarness();
-        h.joinAsCamera(async);
-        h.channel.fromServer('roomStatus', {
-          'roomId': '123',
-          'expectedCameraCount': 2,
-          'myMemberId': 'cam-1',
-          'members': [
-            {'id': 'cam-1', 'cameraIndex': 1, 'isMaster': false, 'isReady': true},
-            {'id': 'cam-0', 'cameraIndex': 0, 'isMaster': false, 'freeStorageBytes': 100 * _mb},
-          ],
-        });
-        async.flushMicrotasks();
-        expect(h.state.storageAlert, isNull);
-        h.container.dispose();
-      });
-    });
-
-    test('is not warned again when a camera comes back with the same space', () {
-      fakeAsync((async) {
-        final h = RecordHarness();
-        h.controller.createRoom(2);
-        async.flushMicrotasks();
-        status(h, async, camera2Free: 1 * _gb);
-        final alert = h.state.storageAlert;
-        status(h, async); // the camera rejoined: not reported yet
-        status(h, async, camera2Free: 1 * _gb);
-        expect(identical(h.state.storageAlert, alert), isTrue);
-        h.container.dispose();
-      });
-    });
+    expect(await warningsWith(3 * _gb), 0);
+    expect(await warningsWith(1 * _gb), 1);
+    expect(await warningsWith(900 * _mb), 0);
+    expect(await warningsWith(400 * _mb), 1);
+    h.controller.leaveRoom();
+    await tester.pumpWidget(const SizedBox());
+    h.container.dispose();
+    await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('a device row shows the space left, coloured by how short it is', (tester) async {
+  testWidgets('the device list shows the space of this phone only', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DeviceList(
+                state: RecordState(
+                  role: RecordRole.master,
+                  status: RecordStatus.ready,
+                  expectedCameraCount: 2,
+                  myMemberId: 'me',
+                  myCameraIndex: 0,
+                  myFreeStorageBytes: 1 * _gb,
+                  members: [
+                    RecordMember.fromJson({'id': 'me', 'cameraIndex': 0, 'isMaster': true}),
+                    // an older App still reports its space to the room
+                    RecordMember.fromJson({
+                      'id': 'other',
+                      'cameraIndex': 1,
+                      'freeStorageBytes': 300 * _mb,
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.widgetWithText(ListTile, '剩餘空間 1.0 GB'), findsOneWidget);
+    expect(find.textContaining('剩餘空間'), findsOneWidget);
+  });
+
+  testWidgets('the space left is coloured by how short it is', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Column(

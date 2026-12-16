@@ -26,7 +26,7 @@ enum StorageLevel {
 String formatStorage(int bytes) =>
     bytes >= _gb ? '${(bytes / _gb).toStringAsFixed(1)} GB' : '${bytes ~/ _mb} MB';
 
-/// The space a recording phone has left, in a device row.
+/// The space this phone has left, in its own device row.
 class FreeStorageLine extends StatelessWidget {
   const FreeStorageLine({super.key, required this.freeBytes});
 

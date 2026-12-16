@@ -32,7 +32,6 @@ class RecordMember {
   final int pendingUploadCount;
   final bool isUploading;
   final CameraSpecs? cameraSpecs; // what this device's camera actually delivers
-  final int? freeStorageBytes; // space left on this device; null when unknown
   final String deviceName; // the name its user gave it; empty when none (or an older App)
 
   RecordMember({
@@ -43,7 +42,6 @@ class RecordMember {
     this.pendingUploadCount = 0,
     this.isUploading = false,
     this.cameraSpecs,
-    this.freeStorageBytes,
     this.deviceName = '',
   });
 
@@ -58,7 +56,6 @@ class RecordMember {
       cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
           ? CameraSpecs.fromJson(json['cameraSpecs'])
           : null,
-      freeStorageBytes: json['freeStorageBytes'] as int?,
       deviceName: json['deviceName'] is String ? json['deviceName'] : '',
     );
   }
@@ -96,7 +93,6 @@ enum RecordMessageType {
   ping,
   pong,
   levelAlert,
-  updateStorage,
 
   /// from the server: a camera has no video of a take, or could not upload it
   cameraFailed,
