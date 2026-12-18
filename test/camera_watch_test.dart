@@ -81,17 +81,12 @@ void main() {
         h.joinAsCamera(async);
 
         h.controller.sendCameraPreview('img', level: _level(1.25, -2.5));
-        h.controller.sendLevelAlert(6.04);
         async.flushMicrotasks();
 
         expect(h.channel.sentData('cameraPreview').single, {
           'image': 'img',
           'levelRoll': 1.25,
           'levelPitch': -2.5,
-        });
-        expect(h.channel.sentData('levelAlert').single, {
-          'driftDegrees': 6.0,
-          'isRecording': false,
         });
         h.container.dispose();
       });
@@ -108,15 +103,63 @@ void main() {
       });
     });
 
-    test('an alert during a take says so', () {
+    test('a camera moved between takes alerts nobody: it is being set up', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.joinAsCamera(async);
+        h.controller.sendLevelAlert(7);
+        async.flushMicrotasks();
+        expect(h.channel.sentData('levelAlert'), isEmpty);
+        h.container.dispose();
+      });
+    });
+
+    test('a camera moved during a take alerts the room', () {
       fakeAsync((async) {
         final h = RecordHarness();
         h.joinAsCamera(async);
         h.channel.fromServer('startRecording', {'recordingSessionId': 's1'});
         async.flushMicrotasks();
+        h.controller.sendLevelAlert(6.04);
+        async.flushMicrotasks();
+        expect(h.channel.sentData('levelAlert').single, {'driftDegrees': 6.0, 'isRecording': true});
+        h.container.dispose();
+      });
+    });
+
+    test('a camera sitting out a take does not alert', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.controller.joinRoom('123', 1);
+        async.flushMicrotasks();
+        h.roomStatus(
+          extra: {
+            'recordingStatus': 'recording',
+            'recording': {'recordingSessionId': 's1'},
+          },
+        );
+        async.flushMicrotasks();
+        expect(h.state.sittingOutTake, isTrue);
         h.controller.sendLevelAlert(7);
         async.flushMicrotasks();
-        expect(h.channel.sentData('levelAlert').single['isRecording'], isTrue);
+        expect(h.channel.sentData('levelAlert'), isEmpty);
+        h.container.dispose();
+      });
+    });
+
+    test('the host ignores an alert an older App sends between takes', () {
+      fakeAsync((async) {
+        final h = RecordHarness();
+        h.hostRoom(async);
+        h.channel.fromServer('levelAlert', {
+          'cameraIndex': 1,
+          'driftDegrees': 6.2,
+          'isRecording': false,
+        });
+        h.channel.fromServer('levelAlert', {'cameraIndex': 1, 'driftDegrees': 6.2});
+        async.flushMicrotasks();
+        expect(h.state.levelAlert, isNull);
+        expect(h.state.cameraLevelShifts, isEmpty);
         h.container.dispose();
       });
     });
@@ -151,15 +194,15 @@ void main() {
           'memberId': 'cam',
           'cameraIndex': 1,
           'driftDegrees': 6.2,
-          'isRecording': false,
+          'isRecording': true,
         });
         async.flushMicrotasks();
         expect(h.state.levelAlert?.cameraIndex, 1);
         expect(h.state.levelAlert?.driftDegrees, 6.2);
-        expect(h.state.levelAlert?.isRecording, isFalse);
+        expect(h.state.levelAlert?.isRecording, isTrue);
         expect(h.state.cameraLevelShifts, {1: 6.2});
 
-        h.channel.fromServer('startRecording', {'recordingSessionId': 's1'});
+        h.channel.fromServer('startRecording', {'recordingSessionId': 's2'});
         async.flushMicrotasks();
         expect(h.state.cameraLevelShifts, isEmpty);
         h.container.dispose();
@@ -181,7 +224,11 @@ void main() {
       'levelRoll': -1.5,
       'levelPitch': 2.3,
     });
-    h.channel.fromServer('levelAlert', {'cameraIndex': 1, 'driftDegrees': 6.2});
+    h.channel.fromServer('levelAlert', {
+      'cameraIndex': 1,
+      'driftDegrees': 6.2,
+      'isRecording': true,
+    });
     await tester.pump();
 
     await tester.pumpWidget(

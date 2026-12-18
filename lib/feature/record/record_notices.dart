@@ -169,7 +169,7 @@ void _showLevelAlert(BuildContext context, CameraLevelAlert alert) {
   final drift = alert.driftDegrees == null ? '' : ' ${alert.driftDegrees!.toStringAsFixed(1)}°';
   _showRecordToast(
     context,
-    title: alert.isRecording ? '錄影中相機$camera 被移動了' : '相機$camera 被移動了',
+    title: '錄影中相機$camera 被移動了',
     description: '水平儀偏了$drift，請確認取景，必要時重新標定錨點。',
     type: ToastificationType.warning,
     seconds: 8,

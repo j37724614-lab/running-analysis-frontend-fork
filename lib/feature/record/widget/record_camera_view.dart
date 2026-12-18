@@ -186,7 +186,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   }
 
   /// A camera that was knocked or moved has a different framing, and its anchors no longer fit:
-  /// the host is told, with the new framing right away.
+  /// the host sees the new framing right away, and during a take is also alerted.
   void _onLevel(CameraLevelData level) {
     if (!level.isAvailable) return;
     _latestLevel = level;

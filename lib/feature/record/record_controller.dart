@@ -296,6 +296,8 @@ class RecordController extends StateNotifier<RecordState> {
         _onCameraPreview(msg.data);
         break;
       case RecordMessageType.levelAlert:
+        // older Apps also alert between takes, while the cameras are being moved on purpose
+        if (msg.data['isRecording'] != true) break;
         final cameraIndex = msg.data['cameraIndex'];
         final drift = (msg.data['driftDegrees'] as num?)?.toDouble();
         state = state.copyWith(
@@ -1333,15 +1335,14 @@ class RecordController extends StateNotifier<RecordState> {
     _send(msg, reportError: false, connectIfNeeded: false);
   }
 
-  /// This camera was knocked or moved by [driftDegrees]: the host is told.
+  /// This camera was knocked or moved by [driftDegrees] during a take: the host and monitors are
+  /// told. Between takes the cameras are being set up and moved on purpose: nothing is sent.
   void sendLevelAlert(double driftDegrees) {
+    if (state.status != RecordStatus.recording || state.sittingOutTake) return;
     _send(
       RecordMessage(
         type: RecordMessageType.levelAlert,
-        data: {
-          'driftDegrees': double.parse(driftDegrees.toStringAsFixed(1)),
-          'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
-        },
+        data: {'driftDegrees': double.parse(driftDegrees.toStringAsFixed(1)), 'isRecording': true},
       ),
       reportError: false,
       connectIfNeeded: false,
