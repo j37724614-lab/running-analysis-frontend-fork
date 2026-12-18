@@ -47,7 +47,7 @@ class RoomView extends StatelessWidget {
               CameraPositionPicker(state: state),
             if (state.slowNetworkMode && state.analysisMode == AnalysisMode.server)
               const SlowNetworkBadge(),
-            if (state.role == RecordRole.master) const CameraPreviewGrid(),
+            if (state.role.watchesCameras) const CameraPreviewGrid(),
             DeviceList(state: state),
             if (state.role == RecordRole.master) TakeControls(state: state),
             if (state.role == RecordRole.slave || state.isRecordingEnabled || isTourDemo)
@@ -58,7 +58,7 @@ class RoomView extends StatelessWidget {
                     : const RecordCameraView(),
               ),
             if (state.uploadQueue.isNotEmpty) UploadQueueCard(state: state),
-            if (state.role == RecordRole.slave) ...[
+            if (state.role == RecordRole.slave || state.role == RecordRole.monitor) ...[
               const SizedBox(height: 16),
               ControlRequestButton(state: state),
             ],

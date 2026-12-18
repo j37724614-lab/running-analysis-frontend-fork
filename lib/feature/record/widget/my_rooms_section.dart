@@ -9,11 +9,15 @@ class MyRoomsSection extends StatefulWidget {
     super.key,
     required this.load,
     required this.onSelect,
+    this.onMonitor,
     this.selectedRoomId,
   });
 
   final Future<List<MyRoom>> Function() load;
   final ValueChanged<MyRoom> onSelect;
+
+  /// Joins the room as a monitor right away (also while it records); no button when null.
+  final ValueChanged<MyRoom>? onMonitor;
   final String? selectedRoomId;
 
   @override
@@ -76,6 +80,13 @@ class _MyRoomsSectionState extends State<MyRoomsSection> {
                     selected: room.roomId == widget.selectedRoomId,
                     enabled: !room.isRecording,
                     onTap: () => widget.onSelect(room),
+                    trailing: widget.onMonitor == null
+                        ? null
+                        : TextButton.icon(
+                            icon: const Icon(Icons.grid_view_rounded, size: 16),
+                            label: Text(l10n.joinRoomAsMonitorShort),
+                            onPressed: () => widget.onMonitor!(room),
+                          ),
                   ),
               ],
             );

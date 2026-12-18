@@ -125,6 +125,10 @@ class _JoinRoomCardState extends ConsumerState<_JoinRoomCard> {
           Text(l10n.slaveDevice, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           MyRoomsSection(
             load: () => ref.read(backendProvider).getMyRooms(),
+            onMonitor: (room) {
+              choices.roomNumber.text = room.roomId;
+              ref.read(recordControllerProvider.notifier).joinRoomAsMonitor(room.roomId);
+            },
             selectedRoomId: choices.pickedRoom?.roomId,
             onSelect: (room) => setState(() {
               choices.pickedRoom = room;
@@ -181,6 +185,26 @@ class _JoinRoomCardState extends ConsumerState<_JoinRoomCard> {
               l10n.joinRecordingRoom,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.teal[900],
+              minimumSize: const Size(double.infinity, 44),
+            ),
+            icon: const Icon(Icons.grid_view_rounded),
+            onPressed: () {
+              if (choices.roomNumber.text.isNotEmpty) {
+                ref
+                    .read(recordControllerProvider.notifier)
+                    .joinRoomAsMonitor(choices.roomNumber.text);
+              }
+            },
+            label: Text(l10n.joinAsMonitor),
+          ),
+          Text(
+            l10n.joinAsMonitorDescription,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: Colors.grey[700]),
           ),
         ],
       ),

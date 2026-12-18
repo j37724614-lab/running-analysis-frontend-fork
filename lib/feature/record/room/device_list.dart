@@ -59,9 +59,9 @@ class _DeviceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final room = RoomReadiness(state);
     final hasCamera = room.films(member);
-    // A host that is not recording needs no camera; everyone else needs a
+    // A host that is not recording and a monitor need no camera; everyone else needs a
     // unique, valid position and to report ready.
-    final isMemberReady = member.isMaster && !hasCamera
+    final isMemberReady = (member.isMaster || member.isMonitor) && !hasCamera
         ? true
         : hasCamera && !room.isDuplicated(member.cameraIndex) && member.isReady;
     final isThisDevice = state.myMemberId != null
@@ -111,6 +111,7 @@ class _DeviceTitle extends StatelessWidget {
         ),
         if (isThisDevice) const _ThisDeviceBadge(),
         if (member.isMaster) const _HostBadge(),
+        if (member.isMonitor) const _MonitorBadge(),
       ],
     );
   }
@@ -166,6 +167,22 @@ class _HostBadge extends StatelessWidget {
   }
 }
 
+class _MonitorBadge extends StatelessWidget {
+  const _MonitorBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: Colors.teal[100], borderRadius: BorderRadius.circular(4)),
+      child: Text(
+        context.l10n.monitor,
+        style: TextStyle(color: Colors.teal[900], fontSize: 10, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+}
+
 class _DeviceDetails extends StatelessWidget {
   const _DeviceDetails({required this.state, required this.member, required this.isThisDevice});
 
@@ -187,7 +204,7 @@ class _DeviceDetails extends StatelessWidget {
             role: cameraRoleInRoom(state, member.cameraIndex),
           )
         else
-          Text(context.l10n.cameraNotAssigned),
+          Text(member.isMonitor ? context.l10n.monitorWatchesOnly : context.l10n.cameraNotAssigned),
         if (hasCamera && member.cameraSpecs != null)
           CameraSpecsLine(
             specs: member.cameraSpecs!,

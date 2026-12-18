@@ -260,7 +260,11 @@ class RecordController extends StateNotifier<RecordState> {
         break;
       case RecordMessageType.controlRevoked:
         unawaited(LastHostRoomStore.clear());
-        state = state.copyWith(role: RecordRole.slave, isRecordingEnabled: false);
+        // a host that filmed nothing goes on watching the cameras (the server makes it a monitor)
+        state = state.copyWith(
+          role: state.myCameraIndex == null ? RecordRole.monitor : RecordRole.slave,
+          isRecordingEnabled: false,
+        );
         break;
       case RecordMessageType.controlRejected:
         state = state.copyWith(
@@ -331,7 +335,7 @@ class RecordController extends StateNotifier<RecordState> {
     ];
     final notice = data['reason'] == 'masterLost'
         ? 'masterLost'
-        : state.role == RecordRole.master && missing.isNotEmpty
+        : state.role.watchesCameras && missing.isNotEmpty
         ? 'missingCameras:${missing.join(',')}'
         : null;
     if (state.sittingOutTake) {
@@ -367,7 +371,7 @@ class RecordController extends StateNotifier<RecordState> {
     final cameraIndex = data['cameraIndex'];
     final waiting =
         state.status == RecordStatus.uploading && state.stoppedRecording?.runSessionId == session;
-    final notice = state.role == RecordRole.master && cameraIndex is int
+    final notice = state.role.watchesCameras && cameraIndex is int
         ? 'cameraFailed:${cameraIndex + 1}:${data['reason']}'
         : null;
     state = state.copyWith(status: waiting ? RecordStatus.ready : null, error: notice);
@@ -383,6 +387,11 @@ class RecordController extends StateNotifier<RecordState> {
       _applyStop(Map<String, dynamic>.from(data['lastStop'] as Map? ?? const {}));
     } else if (roomRecording == 'recording') {
       final session = (data['recording'] as Map?)?['recordingSessionId'];
+      if (state.role == RecordRole.monitor) {
+        // films nothing: it just follows the room's take
+        state = state.copyWith(status: RecordStatus.recording, recordingSessionId: session);
+        return;
+      }
       final recordsAnotherTake =
           state.status == RecordStatus.recording &&
           !state.sittingOutTake &&
@@ -651,6 +660,7 @@ class RecordController extends StateNotifier<RecordState> {
           'roomId': roomId,
           'cameraIndex': state.myCameraIndex,
           'isMaster': state.role == RecordRole.master,
+          if (state.role == RecordRole.monitor) 'isMonitor': true,
           'deviceId': _deviceId,
           'deviceName': _deviceName,
           'isRecording': state.status == RecordStatus.recording && !state.sittingOutTake,
@@ -671,7 +681,13 @@ class RecordController extends StateNotifier<RecordState> {
     state = state.copyWith(
       isReconnecting: false,
       // a host gets its role back unless another phone took control meanwhile
-      role: me == null ? state.role : (me.isMaster ? RecordRole.master : RecordRole.slave),
+      role: me == null
+          ? state.role
+          : me.isMaster
+          ? RecordRole.master
+          : me.isMonitor
+          ? RecordRole.monitor
+          : RecordRole.slave,
     );
     // a room opened again starts with the server's defaults: give it this host's settings back
     final recreated = _recreatedRoomSettings;
@@ -829,6 +845,33 @@ class RecordController extends StateNotifier<RecordState> {
       },
     );
     _send(msg);
+  }
+
+  /// Joins [roomId] only to watch its cameras: no camera position, nothing filmed (a tablet beside
+  /// the runway, say). It can still ask for control.
+  void joinRoomAsMonitor(String roomId) {
+    state = state.copyWith(
+      status: RecordStatus.connecting,
+      role: RecordRole.monitor,
+      roomId: roomId,
+      clearMyCameraIndex: true,
+      isRecordingEnabled: false,
+      clearSharedRunSessionId: true,
+      clearMembers: true,
+    );
+    _connect();
+    _send(
+      RecordMessage(
+        type: RecordMessageType.joinRoom,
+        data: {
+          'roomId': roomId,
+          'cameraIndex': null,
+          'isMonitor': true,
+          'deviceId': _deviceId,
+          'deviceName': _deviceName,
+        },
+      ),
+    );
   }
 
   void setRunnerSource(RunnerSource source) {
@@ -1254,7 +1297,7 @@ class RecordController extends StateNotifier<RecordState> {
 
   /// A camera shows the host what it sees (with its [level] when it has level sensors).
   void sendCameraPreview(String base64Image, {CameraLevelData? level}) {
-    if (state.role != RecordRole.slave) return;
+    if (!sendsCameraPreview(state)) return;
     final msg = RecordMessage(
       type: RecordMessageType.cameraPreview,
       data: {
@@ -1412,6 +1455,13 @@ final recordControllerProvider = StateNotifierProvider<RecordController, RecordS
   ref.watch(authProvider);
   return RecordController(ref);
 });
+
+/// A camera shows the host and monitors what it sees; a filming host does too, once a monitor
+/// watches the room.
+bool sendsCameraPreview(RecordState state) =>
+    state.myCameraIndex != null &&
+    (state.role == RecordRole.slave ||
+        (state.role == RecordRole.master && state.members.any((member) => member.isMonitor)));
 
 final recordTourDemoInRoomProvider = StateProvider<bool>((ref) => false);
 final recordTourDemoRoleProvider = StateProvider<RecordRole>((ref) => RecordRole.master);

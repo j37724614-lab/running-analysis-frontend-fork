@@ -539,6 +539,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roleSlave => '錄影端 (Slave)';
 
   @override
+  String get roleMonitor => '監控端';
+
+  @override
+  String get monitor => '監控';
+
+  @override
+  String get joinAsMonitor => '以監控模式加入';
+
+  @override
+  String get joinAsMonitorDescription => '監控：不錄影、不佔相機位置，只看各台相機的畫面（例如場邊的平板）';
+
+  @override
+  String get joinRoomAsMonitorShort => '監控';
+
+  @override
+  String get monitorWatchesOnly => '只看各台相機畫面，不錄影';
+
+  @override
   String get localRecording => '本機參與錄影';
 
   @override

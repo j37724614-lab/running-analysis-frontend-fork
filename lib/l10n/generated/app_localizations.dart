@@ -1131,6 +1131,42 @@ abstract class AppLocalizations {
   /// **'錄影端 (Slave)'**
   String get roleSlave;
 
+  /// No description provided for @roleMonitor.
+  ///
+  /// In zh, this message translates to:
+  /// **'監控端'**
+  String get roleMonitor;
+
+  /// No description provided for @monitor.
+  ///
+  /// In zh, this message translates to:
+  /// **'監控'**
+  String get monitor;
+
+  /// No description provided for @joinAsMonitor.
+  ///
+  /// In zh, this message translates to:
+  /// **'以監控模式加入'**
+  String get joinAsMonitor;
+
+  /// No description provided for @joinAsMonitorDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'監控：不錄影、不佔相機位置，只看各台相機的畫面（例如場邊的平板）'**
+  String get joinAsMonitorDescription;
+
+  /// No description provided for @joinRoomAsMonitorShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'監控'**
+  String get joinRoomAsMonitorShort;
+
+  /// No description provided for @monitorWatchesOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'只看各台相機畫面，不錄影'**
+  String get monitorWatchesOnly;
+
   /// No description provided for @localRecording.
   ///
   /// In zh, this message translates to:

@@ -54,19 +54,17 @@ class _RoleBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isMaster = role == RecordRole.master;
+    final (label, background, foreground) = switch (role) {
+      RecordRole.master => (l10n.roleMaster, Colors.amber[100], Colors.amber[900]),
+      RecordRole.monitor => (l10n.roleMonitor, Colors.teal[100], Colors.teal[900]),
+      _ => (l10n.roleSlave, Colors.blue[100], Colors.blue[900]),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: isMaster ? Colors.amber[100] : Colors.blue[100],
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(20)),
       child: Text(
-        '${l10n.currentRole}: ${isMaster ? l10n.roleMaster : l10n.roleSlave}',
-        style: TextStyle(
-          color: isMaster ? Colors.amber[900] : Colors.blue[900],
-          fontWeight: FontWeight.bold,
-        ),
+        '${l10n.currentRole}: $label',
+        style: TextStyle(color: foreground, fontWeight: FontWeight.bold),
       ),
     );
   }

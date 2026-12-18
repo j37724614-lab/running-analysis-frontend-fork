@@ -546,6 +546,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleSlave => 'Slave';
 
   @override
+  String get roleMonitor => 'Monitor';
+
+  @override
+  String get monitor => 'Monitor';
+
+  @override
+  String get joinAsMonitor => 'Join as Monitor';
+
+  @override
+  String get joinAsMonitorDescription =>
+      'Monitor: films nothing and takes no camera position; it only watches each camera\'s preview (a tablet beside the runway, say)';
+
+  @override
+  String get joinRoomAsMonitorShort => 'Monitor';
+
+  @override
+  String get monitorWatchesOnly => 'Watches the cameras; does not film';
+
+  @override
   String get localRecording => 'Local Device Records';
 
   @override

@@ -128,13 +128,13 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     if (!kIsWeb) unawaited(photosBackup.retryPending()); // videos Photos refused last time
   }
 
-  /// Shows the host what this camera sees, from the preview on screen (the camera itself is not
-  /// touched, so a recording goes on undisturbed). Not while a video uploads, which needs the
-  /// bandwidth, nor on the host's own phone.
+  /// Shows the host and monitors what this camera sees, from the preview on screen (the camera
+  /// itself is not touched, so a recording goes on undisturbed). Not while a video uploads, which
+  /// needs the bandwidth, nor on the host's own phone unless a monitor watches.
   Future<void> _sendSnapshot() async {
     if (!mounted || _isCapturingSnapshot || !_isInitialized || _isUploading) return;
     final state = ref.read(recordControllerProvider);
-    if (state.role != RecordRole.slave || state.roomId == null) return;
+    if (!sendsCameraPreview(state) || state.roomId == null) return;
     if (state.status == RecordStatus.uploading) return;
     _isCapturingSnapshot = true;
     try {

@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_state.dart';
 
-/// Host: what each camera shows (updated every 10 s and right after a camera was moved), so the
-/// framing can be checked without walking to every phone.
+/// Host and monitors: what each camera shows (updated every 10 s and right after a camera was
+/// moved), so the framing can be checked without walking to every phone.
 class CameraPreviewGrid extends ConsumerWidget {
   const CameraPreviewGrid({super.key});
 

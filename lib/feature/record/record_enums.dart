@@ -1,6 +1,15 @@
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 
-enum RecordRole { master, slave, none }
+/// master: the host; slave: a camera; monitor: only watches the cameras' previews (films nothing).
+enum RecordRole {
+  master,
+  slave,
+  monitor,
+  none;
+
+  /// Sees each camera's preview and level alerts: the host and monitors.
+  bool get watchesCameras => this == master || this == monitor;
+}
 
 enum RecordStatus { idle, connecting, ready, recording, uploading, finished }
 
@@ -28,6 +37,8 @@ class RecordMember {
   final int? cameraIndex;
   final bool isReady;
   final bool isMaster;
+  // only watches the cameras' previews: takes no camera position and films nothing
+  final bool isMonitor;
   // 網路慢模式：這台裝置的待上傳影片數、是否正在上傳
   final int pendingUploadCount;
   final bool isUploading;
@@ -39,6 +50,7 @@ class RecordMember {
     this.cameraIndex,
     this.isReady = false,
     this.isMaster = false,
+    this.isMonitor = false,
     this.pendingUploadCount = 0,
     this.isUploading = false,
     this.cameraSpecs,
@@ -51,6 +63,7 @@ class RecordMember {
       cameraIndex: json['cameraIndex'],
       isReady: json['isReady'] ?? false,
       isMaster: json['isMaster'] ?? false,
+      isMonitor: json['isMonitor'] == true,
       pendingUploadCount: json['pendingUploadCount'] ?? 0,
       isUploading: json['isUploading'] ?? false,
       cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
