@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/room/camera_position_label.dart';
 import 'package:frontend/feature/record/room_readiness.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:toastification/toastification.dart';
@@ -16,7 +17,8 @@ void startTakeIfReady(
 }) {
   final l10n = context.l10n;
   final room = RoomReadiness(state);
-  String names(List<int> indexes) => indexes.map((i) => '${l10n.camera} ${i + 1}').join('、');
+  String names(List<int> indexes) =>
+      indexes.map((i) => cameraPositionName(l10n, i, role: cameraRoleInRoom(state, i))).join('、');
 
   if (state.runnerId == null) {
     _showNotice(context, noRunnerNotice);

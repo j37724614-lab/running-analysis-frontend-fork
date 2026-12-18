@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/anchor/anchor_widgets.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
+import 'package:frontend/feature/record/camera_page/camera_role_badge.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
 /// The sizes measured on the ground, in metres.
@@ -18,16 +20,25 @@ Future<AnchorDistances?> showAnchorDistanceDialog({
   required BuildContext context,
   required AnchorResult? previous,
   required bool asksBoardOffset,
+  LongJumpCameraRole? role,
 }) => showDialog<AnchorDistances>(
   context: context,
   barrierDismissible: false,
-  builder: (_) => _AnchorDistanceDialog(previous: previous, asksBoardOffset: asksBoardOffset),
+  builder: (_) =>
+      _AnchorDistanceDialog(previous: previous, asksBoardOffset: asksBoardOffset, role: role),
 );
 
 class _AnchorDistanceDialog extends StatefulWidget {
-  const _AnchorDistanceDialog({required this.previous, required this.asksBoardOffset});
+  const _AnchorDistanceDialog({
+    required this.previous,
+    required this.asksBoardOffset,
+    required this.role,
+  });
 
   final AnchorResult? previous;
+
+  /// Long jump: what this camera films, said above the fields.
+  final LongJumpCameraRole? role;
 
   /// Long jump, pit camera: this site's take-off line to sand-pit distance (blank = 2.0 m).
   final bool asksBoardOffset;
@@ -96,6 +107,10 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.role != null) ...[
+                CameraRoleHint(role: widget.role!),
+                const SizedBox(height: 12),
+              ],
               Text(
                 l10n.distanceDialogSubtitle,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),

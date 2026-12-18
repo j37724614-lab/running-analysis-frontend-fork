@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/entities/runner_info.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/room/camera_position_label.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
 import 'package:frontend/utils/download_helper/download_helper.dart';
@@ -198,11 +200,20 @@ class _ItemTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final snapshot = item.snapshot;
+    final camera = cameraPositionName(
+      context.l10n,
+      snapshot.cameraIndex,
+      role: longJumpCameraRole(
+        isLongJump: snapshot.isLongJump,
+        cameraIndex: snapshot.cameraIndex,
+        cameraCount: snapshot.cameraCount,
+      ),
+    );
     return Row(
       children: [
         Expanded(
           child: Text(
-            '$runnerName • ${context.l10n.camera} ${snapshot.cameraIndex + 1}'
+            '$runnerName • $camera'
             '${snapshot.isLongJump ? ' • ${context.l10n.longJumpMode}' : ''}',
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
           ),

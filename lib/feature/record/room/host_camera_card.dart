@@ -70,6 +70,7 @@ class _HostCameraCardState extends ConsumerState<HostCameraCard> {
               ? CameraPositionLabel(
                   cameraIndex: state.myCameraIndex!,
                   isDuplicated: RoomReadiness(state).isDuplicated(state.myCameraIndex),
+                  role: cameraRoleInRoom(state, state.myCameraIndex),
                 )
               : Text(l10n.roleMaster),
           trailing: Switch(value: state.isRecordingEnabled, onChanged: _setRecording),
@@ -107,7 +108,9 @@ class _HostCameraPositionPicker extends ConsumerWidget {
               children: List.generate(
                 state.expectedCameraCount,
                 (index) => ChoiceChip(
-                  label: Text('${l10n.camera} ${index + 1}'),
+                  label: Text(
+                    cameraPositionName(l10n, index, role: cameraRoleInRoom(state, index)),
+                  ),
                   selected: state.myCameraIndex == index,
                   onSelected: (selected) {
                     if (selected) {

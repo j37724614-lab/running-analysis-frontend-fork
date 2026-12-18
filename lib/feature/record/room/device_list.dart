@@ -184,6 +184,7 @@ class _DeviceDetails extends StatelessWidget {
           CameraPositionLabel(
             cameraIndex: member.cameraIndex!,
             isDuplicated: room.isDuplicated(member.cameraIndex),
+            role: cameraRoleInRoom(state, member.cameraIndex),
           )
         else
           Text(context.l10n.cameraNotAssigned),

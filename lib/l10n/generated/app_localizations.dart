@@ -1287,6 +1287,42 @@ abstract class AppLocalizations {
   /// **'相機'**
   String get camera;
 
+  /// No description provided for @cameraRoleRunway.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑道'**
+  String get cameraRoleRunway;
+
+  /// No description provided for @cameraRolePit.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑・踏板'**
+  String get cameraRolePit;
+
+  /// No description provided for @cameraWithRole.
+  ///
+  /// In zh, this message translates to:
+  /// **'{camera}（{role}）'**
+  String cameraWithRole(String camera, String role);
+
+  /// No description provided for @cameraRoleBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{camera}：拍{role}'**
+  String cameraRoleBadge(String camera, String role);
+
+  /// No description provided for @cameraRoleRunwayHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑機：框住起跳線前約 10 m 的助跑道，畫面要拍到起跳線'**
+  String get cameraRoleRunwayHint;
+
+  /// No description provided for @cameraRolePitHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑機：框住整個沙坑，畫面要拍到白色踏板'**
+  String get cameraRolePitHint;
+
   /// No description provided for @clickToUpload.
   ///
   /// In zh, this message translates to:

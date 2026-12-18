@@ -619,6 +619,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get camera => '相機';
 
   @override
+  String get cameraRoleRunway => '助跑道';
+
+  @override
+  String get cameraRolePit => '沙坑・踏板';
+
+  @override
+  String cameraWithRole(String camera, String role) {
+    return '$camera（$role）';
+  }
+
+  @override
+  String cameraRoleBadge(String camera, String role) {
+    return '$camera：拍$role';
+  }
+
+  @override
+  String get cameraRoleRunwayHint => '助跑機：框住起跳線前約 10 m 的助跑道，畫面要拍到起跳線';
+
+  @override
+  String get cameraRolePitHint => '沙坑機：框住整個沙坑，畫面要拍到白色踏板';
+
+  @override
   String get clickToUpload => '點擊上傳';
 
   @override

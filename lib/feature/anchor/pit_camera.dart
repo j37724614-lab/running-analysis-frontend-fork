@@ -13,3 +13,20 @@ bool isLongJumpPitCamera({
     cameraIndex != null &&
     cameraCount != null &&
     cameraIndex == math.max(1, cameraCount) - 1;
+
+/// What a long-jump camera films, told by its position: the last camera films the sand pit and the
+/// take-off board, the ones before it the runway.
+enum LongJumpCameraRole { runway, pit }
+
+/// The role of camera [cameraIndex] (0-based) of [cameraCount]; null when this is not a long jump,
+/// when the position is not picked yet, or when it is not one of the room's cameras.
+LongJumpCameraRole? longJumpCameraRole({
+  required bool isLongJump,
+  required int? cameraIndex,
+  required int cameraCount,
+}) {
+  if (!isLongJump || cameraIndex == null || cameraIndex < 0 || cameraIndex >= cameraCount) {
+    return null;
+  }
+  return cameraIndex == cameraCount - 1 ? LongJumpCameraRole.pit : LongJumpCameraRole.runway;
+}

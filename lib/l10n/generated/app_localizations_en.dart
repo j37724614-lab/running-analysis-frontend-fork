@@ -628,6 +628,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get camera => 'Camera';
 
   @override
+  String get cameraRoleRunway => 'runway';
+
+  @override
+  String get cameraRolePit => 'pit & board';
+
+  @override
+  String cameraWithRole(String camera, String role) {
+    return '$camera ($role)';
+  }
+
+  @override
+  String cameraRoleBadge(String camera, String role) {
+    return '$camera: films the $role';
+  }
+
+  @override
+  String get cameraRoleRunwayHint =>
+      'Runway camera: frame about 10 m of runway before the take-off line, with the line in view';
+
+  @override
+  String get cameraRolePitHint =>
+      'Pit camera: frame the whole sand pit, with the white take-off board in view';
+
+  @override
   String get clickToUpload => 'Click to upload';
 
   @override

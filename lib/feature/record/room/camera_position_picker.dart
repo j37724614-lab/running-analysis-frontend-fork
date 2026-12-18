@@ -36,7 +36,10 @@ class CameraPositionPicker extends ConsumerWidget {
           ),
           items: List.generate(
             count,
-            (index) => DropdownMenuItem(value: index, child: Text('${l10n.camera} ${index + 1}')),
+            (index) => DropdownMenuItem(
+              value: index,
+              child: Text(cameraPositionName(l10n, index, role: cameraRoleInRoom(state, index))),
+            ),
           ),
           onChanged: (value) {
             if (value != null) {

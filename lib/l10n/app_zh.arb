@@ -249,6 +249,32 @@
   "date": "日期",
   "time": "時間",
   "camera": "相機",
+  "cameraRoleRunway": "助跑道",
+  "cameraRolePit": "沙坑・踏板",
+  "cameraWithRole": "{camera}（{role}）",
+  "@cameraWithRole": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRoleBadge": "{camera}：拍{role}",
+  "@cameraRoleBadge": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRoleRunwayHint": "助跑機：框住起跳線前約 10 m 的助跑道，畫面要拍到起跳線",
+  "cameraRolePitHint": "沙坑機：框住整個沙坑，畫面要拍到白色踏板",
   "clickToUpload": "點擊上傳",
   "upload": "上傳",
   "newRecord": "新增紀錄",

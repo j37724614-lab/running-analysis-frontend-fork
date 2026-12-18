@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/anchor/anchor_widgets.dart';
 import 'package:frontend/feature/record/camera_page/camera_corner_buttons.dart';
 import 'package:frontend/feature/record/camera_page/camera_loading_shimmer.dart';
+import 'package:frontend/feature/record/camera_page/camera_role_badge.dart';
 import 'package:frontend/feature/record/camera_page/camera_zoom_controls.dart';
 import 'package:frontend/feature/record/camera_page/full_screen_record_button.dart';
 import 'package:frontend/feature/record/camera_page/record_camera.dart';
@@ -110,9 +111,17 @@ class CameraPreviewStack extends ConsumerWidget {
           Positioned(
             top: 16,
             left: 16,
-            child: GestureDetector(
-              onTap: camera.enterFullscreen, // 引導進入全螢幕設定
-              child: _AnchorStatusBadge(isSet: state.anchorIsSet),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  onTap: camera.enterFullscreen, // 引導進入全螢幕設定
+                  child: _AnchorStatusBadge(isSet: state.anchorIsSet),
+                ),
+                const SizedBox(width: 8),
+                // 跳遠：這台拍助跑道還是沙坑・踏板
+                const CameraRoleBadge(),
+              ],
             ),
           ),
           // 白色踏板偵測結果（跳遠，錨點設定後），在錨點 badge 下方

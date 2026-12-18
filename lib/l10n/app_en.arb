@@ -221,6 +221,32 @@
   "date": "Date",
   "time": "Time",
   "camera": "Camera",
+  "cameraRoleRunway": "runway",
+  "cameraRolePit": "pit & board",
+  "cameraWithRole": "{camera} ({role})",
+  "@cameraWithRole": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRoleBadge": "{camera}: films the {role}",
+  "@cameraRoleBadge": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "cameraRoleRunwayHint": "Runway camera: frame about 10 m of runway before the take-off line, with the line in view",
+  "cameraRolePitHint": "Pit camera: frame the whole sand pit, with the white take-off board in view",
   "clickToUpload": "Click to upload",
   "upload": "Upload",
   "newRecord": "New Session",

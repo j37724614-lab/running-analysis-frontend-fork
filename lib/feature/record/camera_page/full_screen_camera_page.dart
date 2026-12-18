@@ -8,9 +8,11 @@ import 'package:frontend/feature/anchor/anchor_editor.dart';
 import 'package:frontend/feature/anchor/anchor_widgets.dart';
 import 'package:frontend/feature/record/camera_page/camera_loading_shimmer.dart';
 import 'package:frontend/feature/record/camera_page/camera_preview_stack.dart';
+import 'package:frontend/feature/record/camera_page/camera_role_badge.dart';
 import 'package:frontend/feature/record/camera_page/record_camera.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/room/camera_position_label.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/widget/anchor_distance_dialog.dart';
 import 'package:frontend/utils/locale_provider.dart';
@@ -76,10 +78,12 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
   }
 
   Future<void> _confirmAnchor() async {
+    final state = ref.read(recordControllerProvider);
     final distances = await showAnchorDistanceDialog(
       context: context,
       previous: _savedAnchors,
-      asksBoardOffset: isTakeoffBoardCamera(ref.read(recordControllerProvider)),
+      asksBoardOffset: isTakeoffBoardCamera(state),
+      role: cameraRoleInRoom(state, state.myCameraIndex),
     );
     if (distances == null || !mounted) return;
     final result = AnchorResult(
@@ -221,38 +225,46 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
       top: 16,
       left: 16,
       child: SafeArea(
-        child: GestureDetector(
-          onTap: _enterAnchorMode,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSet ? const Color(0xFF00BFA5).withValues(alpha: 0.85) : Colors.black54,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isSet ? const Color(0xFF00BFA5) : Colors.white24,
-                width: 1.5,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isSet ? Icons.my_location : Icons.location_off_outlined,
-                  size: 16,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isSet ? l10n.anchorSet : l10n.setAnchor,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: _enterAnchorMode,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSet ? const Color(0xFF00BFA5).withValues(alpha: 0.85) : Colors.black54,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: isSet ? const Color(0xFF00BFA5) : Colors.white24,
+                    width: 1.5,
                   ),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isSet ? Icons.my_location : Icons.location_off_outlined,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isSet ? l10n.anchorSet : l10n.setAnchor,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            // 跳遠：這台拍助跑道還是沙坑・踏板
+            const CameraRoleBadge(),
+          ],
         ),
       ),
     );
@@ -262,6 +274,8 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
     final labels = anchorLabels(context);
     final isTouch = isTouchLayout(context);
     final dragged = _editor.dragged;
+    final state = ref.watch(recordControllerProvider);
+    final role = cameraRoleInRoom(state, state.myCameraIndex);
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (_, constraints) {
@@ -296,6 +310,21 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
                           text: labels[_editor.points.length],
                           color: anchorColors[_editor.points.length],
                           look: _look,
+                        ),
+                      ),
+                    ),
+
+                  // 跳遠：這台要框什麼
+                  if (role != null)
+                    Positioned(
+                      top: 68,
+                      left: 80,
+                      right: 80,
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          opacity: dragged != null ? 0.08 : 1.0,
+                          duration: const Duration(milliseconds: 150),
+                          child: Center(child: CameraRoleHint(role: role)),
                         ),
                       ),
                     ),
