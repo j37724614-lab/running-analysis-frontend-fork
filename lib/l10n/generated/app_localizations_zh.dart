@@ -885,7 +885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRecordMasterTitle => '主控端：建立房間';
 
   @override
-  String get tourRecordMasterDesc => '欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~5 台)，點擊「建立錄影房間」生成專屬房號。';
+  String get tourRecordMasterDesc => '欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。';
 
   @override
   String get tourRecordSlaveTitle => '從機端：加入房間與機位';
@@ -897,7 +897,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRecordConfigTitle => '主控端：參數配置與跑者設定';
 
   @override
-  String get tourRecordConfigDesc => '主控端可指定跑者、預期相機總數 (1~5 台)、幀率 (FPS) 與備註資訊。';
+  String get tourRecordConfigDesc => '主控端可指定跑者、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。';
 
   @override
   String get tourRecordLocalTitle => '主控端：本機鏡頭錄影';
@@ -1075,7 +1075,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourUploadConfigTitle => '拍攝參數與錄影配置';
 
   @override
-  String get tourUploadConfigDesc => '設定影片拍攝日期與時間、預期機位總數 (1~5 台)、相機幀率 (FPS) 及相關備註資訊。';
+  String get tourUploadConfigDesc => '設定影片拍攝日期與時間、預期機位總數 (1~7 台)、相機幀率 (FPS) 及相關備註資訊。';
 
   @override
   String get tourUploadVideoTitle => '影片檔案選取與預覽';
@@ -1111,7 +1111,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourUploadSepNewTitle => '新增紀錄（拍攝參數設定）';
 
   @override
-  String get tourUploadSepNewDesc => '設定全新場次的錄製日期與時間、預期相機總數 (1~5 台)、FPS 與備註，從第 1 台相機開始依序上傳。';
+  String get tourUploadSepNewDesc => '設定全新場次的錄製日期與時間、預期相機總數 (1~7 台)、FPS 與備註，從第 1 台相機開始依序上傳。';
 
   @override
   String get tourUploadSepSelectTitle => '選擇紀錄（接續未完成場次）';

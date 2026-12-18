@@ -913,7 +913,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourRecordMasterDesc =>
-      'The Master controller creates a recording room with the expected camera count (1-5 devices).';
+      'The Master controller creates a recording room with the expected camera count (1-7 devices).';
 
   @override
   String get tourRecordSlaveTitle => 'Slave: Join Room & Camera Slot';
@@ -1124,7 +1124,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourUploadConfigDesc =>
-      'Configure recording date/time, expected camera count (1-5), video frame rate (FPS), and session notes.';
+      'Configure recording date/time, expected camera count (1-7), video frame rate (FPS), and session notes.';
 
   @override
   String get tourUploadVideoTitle => 'Video Selection & Preview';
@@ -1163,7 +1163,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourUploadSepNewDesc =>
-      'Set recording date/time, expected cameras (1-5), FPS, and notes for a new session, uploading from camera 1 sequentially.';
+      'Set recording date/time, expected cameras (1-7), FPS, and notes for a new session, uploading from camera 1 sequentially.';
 
   @override
   String get tourUploadSepSelectTitle => 'Select Record (Resume Session)';

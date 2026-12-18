@@ -1806,7 +1806,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordMasterDesc.
   ///
   /// In zh, this message translates to:
-  /// **'欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~5 台)，點擊「建立錄影房間」生成專屬房號。'**
+  /// **'欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。'**
   String get tourRecordMasterDesc;
 
   /// No description provided for @tourRecordSlaveTitle.
@@ -1830,7 +1830,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordConfigDesc.
   ///
   /// In zh, this message translates to:
-  /// **'主控端可指定跑者、預期相機總數 (1~5 台)、幀率 (FPS) 與備註資訊。'**
+  /// **'主控端可指定跑者、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。'**
   String get tourRecordConfigDesc;
 
   /// No description provided for @tourRecordLocalTitle.
@@ -2172,7 +2172,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourUploadConfigDesc.
   ///
   /// In zh, this message translates to:
-  /// **'設定影片拍攝日期與時間、預期機位總數 (1~5 台)、相機幀率 (FPS) 及相關備註資訊。'**
+  /// **'設定影片拍攝日期與時間、預期機位總數 (1~7 台)、相機幀率 (FPS) 及相關備註資訊。'**
   String get tourUploadConfigDesc;
 
   /// No description provided for @tourUploadVideoTitle.
@@ -2238,7 +2238,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourUploadSepNewDesc.
   ///
   /// In zh, this message translates to:
-  /// **'設定全新場次的錄製日期與時間、預期相機總數 (1~5 台)、FPS 與備註，從第 1 台相機開始依序上傳。'**
+  /// **'設定全新場次的錄製日期與時間、預期相機總數 (1~7 台)、FPS 與備註，從第 1 台相機開始依序上傳。'**
   String get tourUploadSepNewDesc;
 
   /// No description provided for @tourUploadSepSelectTitle.

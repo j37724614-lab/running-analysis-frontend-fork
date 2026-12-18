@@ -5,6 +5,7 @@ import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/record/record_card.dart';
 import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/room_entry/room_entry_choices.dart';
 import 'package:frontend/feature/record/widget/my_rooms_section.dart';
 import 'package:frontend/utils/locale_provider.dart';
@@ -65,7 +66,7 @@ class _CreateRoomCardState extends ConsumerState<_CreateRoomCard> {
               Text(l10n.expectedDeviceCount),
               DropdownButton2<int>(
                 value: choices.expectedDeviceCount,
-                items: [1, 2, 3, 4, 5]
+                items: cameraCountChoices
                     .map((count) => DropdownMenuItem(value: count, child: Text(count.toString())))
                     .toList(),
                 onChanged: (value) => setState(() => choices.expectedDeviceCount = value!),
@@ -156,7 +157,7 @@ class _JoinRoomCardState extends ConsumerState<_JoinRoomCard> {
               prefixIcon: const Icon(Icons.camera_alt),
             ),
             items: List.generate(
-              choices.pickedRoom?.expectedCameraCount ?? 5,
+              choices.pickedRoom?.expectedCameraCount ?? maxCameraCount,
               (index) => DropdownMenuItem(
                 value: index,
                 child: Text(

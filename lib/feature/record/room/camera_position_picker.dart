@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/record/record_controller.dart';
+import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/room/camera_position_label.dart';
 import 'package:frontend/feature/record/room_readiness.dart';
@@ -16,7 +17,7 @@ class CameraPositionPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final count = state.expectedCameraCount > 0 ? state.expectedCameraCount : 5;
+    final count = state.expectedCameraCount > 0 ? state.expectedCameraCount : maxCameraCount;
     final isDuplicated = RoomReadiness(state).isDuplicated(state.myCameraIndex);
 
     return Column(

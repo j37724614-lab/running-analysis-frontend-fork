@@ -1,5 +1,6 @@
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
+import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/upload/widget/running_direction_selector.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
@@ -170,7 +171,7 @@ class DateTimeSelectionWidget extends StatelessWidget {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    items: [1, 2, 3, 4, 5]
+                    items: cameraCountChoices
                         .map(
                           (item) => DropdownMenuItem<int>(
                             value: item,

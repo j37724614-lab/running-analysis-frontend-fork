@@ -11,6 +11,12 @@ enum RecordRole {
   bool get watchesCameras => this == master || this == monitor;
 }
 
+/// The most cameras a room (or a manual upload) films with at once. The server sets no limit.
+const int maxCameraCount = 7;
+
+/// The camera counts a host or an uploader can pick: 1 to [maxCameraCount].
+final List<int> cameraCountChoices = [for (var count = 1; count <= maxCameraCount; count++) count];
+
 enum RecordStatus { idle, connecting, ready, recording, uploading, finished }
 
 /// Why this camera has no video of a take, or could not upload it (sent with its sync report; the
