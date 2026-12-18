@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/storage/storage_level.dart';
+import 'package:frontend/feature/record/widget/host_gone_banner.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:toastification/toastification.dart';
 
@@ -49,6 +50,19 @@ class RecordNotices extends ConsumerWidget {
     ref.listen(recordControllerProvider.select((state) => state.levelAlert), (previous, next) {
       if (next == null || identical(next, previous)) return;
       _showLevelAlert(context, next);
+    });
+
+    // The room lost its host: a camera on a tripod may be in full screen, where the banner is not.
+    ref.listen(recordControllerProvider.select((state) => state.hostGone), (previous, next) {
+      if (next && previous != true) {
+        _showRecordToast(
+          context,
+          title: '房主離開了',
+          description: hostGoneMessage(ref.read(recordControllerProvider)),
+          type: ToastificationType.warning,
+          seconds: 10,
+        );
+      }
     });
 
     // The host changed the FPS; this camera already switched (and kept its anchor).

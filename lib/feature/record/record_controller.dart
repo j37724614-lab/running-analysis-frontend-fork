@@ -75,6 +75,10 @@ class RecordController extends StateNotifier<RecordState> {
   // Nothing heard for ~6 s: e.g. walked out of Wi-Fi, which the socket itself does not report.
   static const int _silentHeartbeatsBeforeDrop = 3;
   static const int _maxRejoinDelaySeconds = 5;
+  /// A host whose connection drops usually rejoins within seconds: only a room without one for
+  /// this long tells its phones (see [RecordState.hostGone]).
+  static const Duration hostGoneNoticeDelay = Duration(seconds: 10);
+  Timer? _hostGoneTimer;
   static const Duration _rejoinGiveUpAfter = Duration(minutes: 15);
   Timer? _heartbeatTimer;
   int _silentHeartbeats = 0;
@@ -209,6 +213,7 @@ class RecordController extends StateNotifier<RecordState> {
         }
         if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
         if (state.role == RecordRole.master) _rememberHostRoom();
+        _watchForHost();
         break;
       case RecordMessageType.startRecording:
         _scheduledStartTime = parseServerTime(msg.data['scheduledStartTime']);
@@ -261,6 +266,7 @@ class RecordController extends StateNotifier<RecordState> {
       case RecordMessageType.controlGranted:
         state = state.copyWith(
           role: RecordRole.master,
+          hostGone: false,
           isWaitingForControlApproval: false,
           // the last take left the former host's mode here, which this phone may not offer
           analysisMode: _ref.read(localAnalysisFeatureEnabledProvider)
@@ -390,6 +396,25 @@ class RecordController extends StateNotifier<RecordState> {
         ? 'cameraFailed:${cameraIndex + 1}:${data['reason']}'
         : null;
     state = state.copyWith(status: waiting ? RecordStatus.ready : null, error: notice);
+  }
+
+  /// A room without a host for [hostGoneNoticeDelay] tells this phone, so that someone takes
+  /// control; a host coming back (or this phone taking control) ends it.
+  void _watchForHost() {
+    bool hostHere() =>
+        state.role == RecordRole.master || state.members.any((member) => member.isMaster);
+    if (hostHere()) {
+      _hostGoneTimer?.cancel();
+      _hostGoneTimer = null;
+      if (state.hostGone) state = state.copyWith(hostGone: false);
+      return;
+    }
+    _hostGoneTimer ??= Timer(hostGoneNoticeDelay, () {
+      _hostGoneTimer = null;
+      if (mounted && state.roomId != null && !hostHere()) {
+        state = state.copyWith(hostGone: true);
+      }
+    });
   }
 
   /// Catches up with the room on (re)joining it: a take that ended meanwhile is stopped (right
@@ -1445,6 +1470,7 @@ class RecordController extends StateNotifier<RecordState> {
     }
     _stopRejoining();
     _heartbeatTimer?.cancel();
+    _hostGoneTimer?.cancel();
     // left on purpose, not a lost connection: written straight away, the socket closes next
     if (state.roomId != null) {
       try {
@@ -1466,6 +1492,7 @@ class RecordController extends StateNotifier<RecordState> {
     }
     _stopRejoining();
     _heartbeatTimer?.cancel();
+    _hostGoneTimer?.cancel();
     _storageTimer?.cancel();
     final channel = _channel;
     _channel = null;

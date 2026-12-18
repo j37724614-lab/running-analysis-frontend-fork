@@ -69,6 +69,9 @@ class RecordState {
   final bool isReconnecting; // the connection dropped; rejoining the room automatically
   // Joined or came back during a take: follows the room's recording but records nothing.
   final bool sittingOutTake;
+  // the room has had no host for a while (see RecordController.hostGoneNoticeDelay): nobody can
+  // start or stop a take until a phone takes control
+  final bool hostGone;
   // Host: the latest preview of each camera (by camera index), the cameras that were moved since
   // the take started (degrees), and the latest such alert.
   final Map<int, CameraPreviewFrame> cameraPreviews;
@@ -119,6 +122,7 @@ class RecordState {
     this.fpsChangedNoticeTick = 0,
     this.isReconnecting = false,
     this.sittingOutTake = false,
+    this.hostGone = false,
     this.cameraPreviews = const {},
     this.cameraLevelShifts = const {},
     this.levelAlert,
@@ -183,6 +187,7 @@ class RecordState {
     int? fpsChangedNoticeTick,
     bool? isReconnecting,
     bool? sittingOutTake,
+    bool? hostGone,
     Map<int, CameraPreviewFrame>? cameraPreviews,
     Map<int, double>? cameraLevelShifts,
     CameraLevelAlert? levelAlert,
@@ -233,6 +238,7 @@ class RecordState {
       fpsChangedNoticeTick: fpsChangedNoticeTick ?? this.fpsChangedNoticeTick,
       isReconnecting: isReconnecting ?? this.isReconnecting,
       sittingOutTake: sittingOutTake ?? this.sittingOutTake,
+      hostGone: hostGone ?? this.hostGone,
       cameraPreviews: cameraPreviews ?? this.cameraPreviews,
       cameraLevelShifts: cameraLevelShifts ?? this.cameraLevelShifts,
       levelAlert: levelAlert ?? this.levelAlert,
