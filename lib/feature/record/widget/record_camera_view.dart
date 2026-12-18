@@ -23,6 +23,7 @@ import 'package:frontend/feature/upload/local_video_stager_factory.dart';
 import 'package:mime/mime.dart';
 import 'package:toastification/toastification.dart';
 import 'package:frontend/feature/record/camera_snapshot/camera_snapshot.dart';
+import 'package:frontend/feature/record/camera_snapshot/snapshot_schedule.dart';
 import 'package:frontend/feature/record/takeoff_board/takeoff_board_check.dart';
 import 'package:frontend/feature/record/camera_specs/camera_track.dart';
 import 'package:frontend/feature/record/lens/back_lens_ids.dart';
@@ -102,8 +103,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   double _maxZoom = 1.0;
   double _currentZoom = 1.0;
 
-  // The host sees what this camera shows (see _sendSnapshot) and is told when it was moved.
-  static const _snapshotInterval = Duration(seconds: 10);
+  // The host sees what this camera shows (see _sendSnapshot and snapshot_schedule.dart) and is
+  // told when it was moved.
+  DateTime? _lastSnapshotAt;
   @override
   final GlobalKey pagePreviewKey = GlobalKey();
   @override
@@ -122,10 +124,19 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initializeCamera();
-    _snapshotTimer = Timer.periodic(_snapshotInterval, (_) => _sendSnapshot());
+    _snapshotTimer = Timer.periodic(snapshotCheckInterval, (_) => _sendSnapshotIfDue());
     _boardTimer = Timer.periodic(kTakeoffBoardLiveInterval, (_) => checkBoard());
     _levelSubscription = CameraLevelHelper.instance.levelStream.listen(_onLevel);
     if (!kIsWeb) unawaited(photosBackup.retryPending()); // videos Photos refused last time
+  }
+
+  void _sendSnapshotIfDue() {
+    final due = isSnapshotDue(
+      lastSentAt: _lastSnapshotAt,
+      now: DateTime.now(),
+      isRecording: ref.read(recordControllerProvider).status == RecordStatus.recording,
+    );
+    if (due) unawaited(_sendSnapshot());
   }
 
   /// Shows the host and monitors what this camera sees, from the preview on screen (the camera
@@ -143,6 +154,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       );
       if (image != null && mounted) {
         ref.read(recordControllerProvider.notifier).sendCameraPreview(image, level: _latestLevel);
+        _lastSnapshotAt = DateTime.now();
       }
     } catch (e) {
       if (kDebugMode) print('相機畫面截圖失敗: $e');
