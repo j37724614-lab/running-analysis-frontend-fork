@@ -45,6 +45,8 @@ class RecordMember {
   final bool isMaster;
   // only watches the cameras' previews: takes no camera position and films nothing
   final bool isMonitor;
+  // degrees this camera moved since its anchors were set; null when it did not
+  final double? anchorShiftDegrees;
   // 網路慢模式：這台裝置的待上傳影片數、是否正在上傳
   final int pendingUploadCount;
   final bool isUploading;
@@ -57,6 +59,7 @@ class RecordMember {
     this.isReady = false,
     this.isMaster = false,
     this.isMonitor = false,
+    this.anchorShiftDegrees,
     this.pendingUploadCount = 0,
     this.isUploading = false,
     this.cameraSpecs,
@@ -70,6 +73,7 @@ class RecordMember {
       isReady: json['isReady'] ?? false,
       isMaster: json['isMaster'] ?? false,
       isMonitor: json['isMonitor'] == true,
+      anchorShiftDegrees: (json['anchorShiftDegrees'] as num?)?.toDouble(),
       pendingUploadCount: json['pendingUploadCount'] ?? 0,
       isUploading: json['isUploading'] ?? false,
       cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
@@ -114,6 +118,7 @@ enum RecordMessageType {
   ping,
   pong,
   levelAlert,
+  anchorShift,
 
   /// from the server: a camera has no video of a take, or could not upload it
   cameraFailed,

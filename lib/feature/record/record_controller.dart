@@ -757,6 +757,7 @@ class RecordController extends StateNotifier<RecordState> {
     _sendCameraSpecs();
     if (state.pendingQueueCount > 0) _reportQueueToRoom();
     if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
+    if (state.anchorMovedDegrees != null) _sendAnchorShift();
   }
 
   void _giveUpRejoining() {
@@ -835,6 +836,8 @@ class RecordController extends StateNotifier<RecordState> {
   /// Sets the anchor calibration result and re-evaluates ready status.
   void setAnchor(AnchorResult? anchor) {
     state = state.copyWith(anchorResult: anchor, clearAnchor: anchor == null);
+    // anchors set again fit the picture as it is now
+    reportAnchorMoved(null);
     // Re-send ready status if we now have (or lost) the anchor
     if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
   }
@@ -1345,6 +1348,35 @@ class RecordController extends StateNotifier<RecordState> {
     if (state.status != RecordStatus.ready) return;
     final msg = RecordMessage(type: RecordMessageType.updateReady, data: {'isReady': isReady});
     _send(msg);
+  }
+
+  /// This camera moved [degrees] since its anchors were set (null: it did not, or no longer): its
+  /// own banner asks to check them, and the host and monitors see it on the camera's tile.
+  void reportAnchorMoved(double? degrees) {
+    if (degrees == state.anchorMovedDegrees) return;
+    state = degrees == null
+        ? state.copyWith(clearAnchorMoved: true)
+        : state.copyWith(anchorMovedDegrees: degrees);
+    _sendAnchorShift();
+  }
+
+  /// This camera's user checked the picture after it was moved: its anchors still fit.
+  void confirmAnchorsStillFit() {
+    state = state.copyWith(anchorConfirmTick: state.anchorConfirmTick + 1);
+    reportAnchorMoved(null);
+  }
+
+  void _sendAnchorShift() {
+    if (state.roomId == null || state.myCameraIndex == null) return;
+    final degrees = state.anchorMovedDegrees;
+    _send(
+      RecordMessage(
+        type: RecordMessageType.anchorShift,
+        data: {'driftDegrees': degrees == null ? null : double.parse(degrees.toStringAsFixed(1))},
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
   }
 
   /// This camera's video of take [sessionId] is kept on the phone ([savedTo]: queue, photos or

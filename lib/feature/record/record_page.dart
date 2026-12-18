@@ -14,6 +14,7 @@ import 'package:frontend/feature/record/room_entry/room_connecting_view.dart';
 import 'package:frontend/feature/record/room_entry/room_entry_choices.dart';
 import 'package:frontend/feature/record/room_entry/room_entry_view.dart';
 import 'package:frontend/feature/record/screen_awake/screen_awake.dart';
+import 'package:frontend/feature/record/widget/anchor_moved_banner.dart';
 import 'package:frontend/feature/record/widget/host_gone_banner.dart';
 import 'package:frontend/feature/record/widget/reconnecting_banner.dart';
 import 'package:frontend/feature/record/widget/sitting_out_banner.dart';
@@ -129,6 +130,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         children: [
           const ReconnectingBanner(),
           const HostGoneBanner(),
+          const AnchorMovedBanner(),
           const SittingOutBanner(),
           Expanded(child: body),
         ],

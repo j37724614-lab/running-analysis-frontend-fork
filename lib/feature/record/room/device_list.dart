@@ -205,6 +205,26 @@ class _DeviceDetails extends StatelessWidget {
           )
         else
           Text(member.isMonitor ? context.l10n.monitorWatchesOnly : context.l10n.cameraNotAssigned),
+        if (hasCamera && member.anchorShiftDegrees != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              spacing: 4,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 14, color: Colors.orange[900]),
+                Flexible(
+                  child: Text(
+                    '標好錨點後被移動 ${member.anchorShiftDegrees!.toStringAsFixed(1)}°，請確認錨點',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.orange[900],
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (hasCamera && member.cameraSpecs != null)
           CameraSpecsLine(
             specs: member.cameraSpecs!,

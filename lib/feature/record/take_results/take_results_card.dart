@@ -84,6 +84,11 @@ class _CameraRow extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 TextSpan(text: cameraTakeText(camera, recordOnly: take.recordOnly)),
+                if (camera.movedDuringTake)
+                  TextSpan(
+                    text: '\n錄影中被移動最多 ${camera.levelMaxDrift!.toStringAsFixed(1)}°，請看影片確認',
+                    style: TextStyle(color: Colors.orange[900], fontWeight: FontWeight.bold),
+                  ),
               ],
             ),
           ),

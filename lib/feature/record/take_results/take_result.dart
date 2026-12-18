@@ -34,6 +34,7 @@ class CameraTakeResult {
     this.savedTo,
     this.sizeBytes,
     this.serverSizeBytes,
+    this.levelMaxDrift,
   });
 
   final int cameraIndex;
@@ -42,6 +43,7 @@ class CameraTakeResult {
   final String? savedTo; // queue, photos or download
   final int? sizeBytes; // the file on the phone
   final int? serverSizeBytes; // the file on the server
+  final double? levelMaxDrift; // the most it moved during the take (degrees)
 
   factory CameraTakeResult.fromJson(Map<String, dynamic> json) => CameraTakeResult(
     cameraIndex: (json['cameraIndex'] as num).toInt(),
@@ -50,7 +52,11 @@ class CameraTakeResult {
     savedTo: json['savedTo'] as String?,
     sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
     serverSizeBytes: (json['serverSizeBytes'] as num?)?.toInt(),
+    levelMaxDrift: (json['levelMaxDrift'] as num?)?.toDouble(),
   );
+
+  /// Moved enough during the take to say so (the level alert's threshold).
+  bool get movedDuringTake => (levelMaxDrift ?? 0) >= 5;
 
   /// The video is safe where it should end up: on the server, or (record-only) on the phone.
   bool isDone({required bool recordOnly}) =>

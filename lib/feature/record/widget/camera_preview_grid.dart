@@ -22,6 +22,11 @@ class CameraPreviewGrid extends ConsumerWidget {
         if (member.cameraIndex != null && member.deviceName.isNotEmpty)
           member.cameraIndex!: member.deviceName,
     };
+    final anchorShifts = {
+      for (final member in members)
+        if (member.cameraIndex != null && member.anchorShiftDegrees != null)
+          member.cameraIndex!: member.anchorShiftDegrees!,
+    };
     if (cameraCount <= 0) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -46,6 +51,7 @@ class CameraPreviewGrid extends ConsumerWidget {
                         name: names[index],
                         frame: previews[index],
                         shift: shifts[index],
+                        anchorShift: anchorShifts[index],
                       ),
                     ),
                 ],
@@ -64,12 +70,14 @@ class _PreviewTile extends StatelessWidget {
     required this.name,
     required this.frame,
     required this.shift,
+    this.anchorShift,
   });
 
   final int cameraIndex;
   final String? name;
   final CameraPreviewFrame? frame;
-  final double? shift;
+  final double? shift; // moved during the take
+  final double? anchorShift; // moved after its anchors were set, before a take
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +122,15 @@ class _PreviewTile extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                if (anchorShift != null)
+                  Text(
+                    '標好錨點後被移動 ${anchorShift!.toStringAsFixed(1)}°，請確認錨點',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.orange[900],
                       fontWeight: FontWeight.bold,
                     ),
                   ),

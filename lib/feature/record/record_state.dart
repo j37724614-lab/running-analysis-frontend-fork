@@ -75,6 +75,10 @@ class RecordState {
   final bool hostGone;
   // host and monitors: how far each camera's video of the last takes got, newest first
   final List<TakeResult> takeResults;
+  // this camera moved by this many degrees since its anchors were set; null when it did not
+  final double? anchorMovedDegrees;
+  // bumped when this camera's user says its anchors still fit after it was moved
+  final int anchorConfirmTick;
   // Host: the latest preview of each camera (by camera index), the cameras that were moved since
   // the take started (degrees), and the latest such alert.
   final Map<int, CameraPreviewFrame> cameraPreviews;
@@ -127,6 +131,8 @@ class RecordState {
     this.sittingOutTake = false,
     this.hostGone = false,
     this.takeResults = const [],
+    this.anchorMovedDegrees,
+    this.anchorConfirmTick = 0,
     this.cameraPreviews = const {},
     this.cameraLevelShifts = const {},
     this.levelAlert,
@@ -193,6 +199,9 @@ class RecordState {
     bool? sittingOutTake,
     bool? hostGone,
     List<TakeResult>? takeResults,
+    double? anchorMovedDegrees,
+    bool clearAnchorMoved = false,
+    int? anchorConfirmTick,
     Map<int, CameraPreviewFrame>? cameraPreviews,
     Map<int, double>? cameraLevelShifts,
     CameraLevelAlert? levelAlert,
@@ -245,6 +254,8 @@ class RecordState {
       sittingOutTake: sittingOutTake ?? this.sittingOutTake,
       hostGone: hostGone ?? this.hostGone,
       takeResults: takeResults ?? this.takeResults,
+      anchorMovedDegrees: clearAnchorMoved ? null : (anchorMovedDegrees ?? this.anchorMovedDegrees),
+      anchorConfirmTick: anchorConfirmTick ?? this.anchorConfirmTick,
       cameraPreviews: cameraPreviews ?? this.cameraPreviews,
       cameraLevelShifts: cameraLevelShifts ?? this.cameraLevelShifts,
       levelAlert: levelAlert ?? this.levelAlert,

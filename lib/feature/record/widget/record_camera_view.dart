@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
+import 'package:frontend/feature/record/level/anchor_shift_watch.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/camera_in_use.dart';
 import 'package:frontend/feature/record/camera_page/camera_loading_shimmer.dart';
@@ -118,6 +119,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   Timer? _boardTimer;
   bool _isCheckingBoard = false;
   final LevelShiftMonitor _levelShiftMonitor = LevelShiftMonitor();
+  final AnchorShiftWatch _anchorShiftWatch = AnchorShiftWatch();
   StreamSubscription<CameraLevelData>? _levelSubscription;
   CameraLevelData? _latestLevel;
 
@@ -190,6 +192,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   void _onLevel(CameraLevelData level) {
     if (!level.isAvailable) return;
     _latestLevel = level;
+    _watchAnchors(level);
     final moved = _levelShiftMonitor.update(level, DateTime.now());
     if (moved == null || !mounted) return;
     final state = ref.read(recordControllerProvider);
@@ -198,6 +201,28 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     if (isTakeoffBoardCamera(state)) record.invalidateCameraCalibration();
     record.sendLevelAlert(moved);
     unawaited(_sendSnapshot());
+  }
+
+  /// Between takes, a camera moved after its anchors were set says so (no popup: a banner on this
+  /// phone, a mark for the host); during a take the level alert does.
+  void _watchAnchors(CameraLevelData level) {
+    final state = ref.read(recordControllerProvider);
+    if (state.status == RecordStatus.recording || state.myCameraIndex == null) return;
+    if (_anchorShiftWatch.update(level, DateTime.now())) {
+      ref.read(recordControllerProvider.notifier).reportAnchorMoved(_anchorShiftWatch.moved);
+    }
+  }
+
+  void _listenToAnchors() {
+    // the anchors' level: when they are set, and when the user says they still fit
+    ref.listen(recordControllerProvider.select((s) => s.anchorResult), (previous, next) {
+      _anchorShiftWatch.anchorsSetAt(next == null ? null : _latestLevel);
+    });
+    ref.listen<int>(recordControllerProvider.select((s) => s.anchorConfirmTick), (previous, next) {
+      _anchorShiftWatch.anchorsSetAt(
+        ref.read(recordControllerProvider).anchorIsSet ? _latestLevel : null,
+      );
+    });
   }
 
   /// Opens the camera; an opening already under way is waited for instead of starting another.
@@ -976,6 +1001,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     _listenToRecordingStatus();
     _listenToRecordingFps();
     _listenToQueuedStops();
+    _listenToAnchors();
 
     // 在進入全螢幕模式時，原位顯示 Shimmer，避免兩個 CameraPreview 同時渲染
     if (!_isInitialized || _isShowingFullscreen) return const CameraLoadingShimmer();

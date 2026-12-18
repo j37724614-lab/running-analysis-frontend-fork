@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -43,9 +45,47 @@ void startTakeIfReady(
     }
     controller.notifyNotReady();
     _showNotice(context, missing.join('\n'), isWarning: true);
+  } else if (room.anchorMovedCameras.isNotEmpty) {
+    unawaited(_startDespiteMovedCameras(context, controller, room.anchorMovedCameras, names));
   } else {
     controller.startRecording();
   }
+}
+
+/// Cameras moved since their anchors were set: a take now is measured with anchors that may not
+/// fit. The host decides.
+Future<void> _startDespiteMovedCameras(
+  BuildContext context,
+  RecordController controller,
+  Map<int, double> moved,
+  String Function(List<int>) names,
+) async {
+  final start = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('有相機標好錨點後被移動過'),
+      content: Text(
+        [
+          for (final entry in moved.entries)
+            '${names([entry.key])}：${entry.value.toStringAsFixed(1)}°',
+          '',
+          '錨點可能對不上畫面，量出來的距離和速度會不準。建議先到那台重新標錨點，或確認後按「錨點沒問題」。',
+        ].join('\n'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('先去確認')),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('仍要開始'),
+        ),
+      ],
+    ),
+  );
+  if (start == true) controller.startRecording();
 }
 
 void _showNotice(BuildContext context, String message, {bool isWarning = false}) {

@@ -221,6 +221,10 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
   Widget _buildAnchorToggleButton() {
     final l10n = context.l10n;
     final isSet = ref.watch(recordControllerProvider.select((s) => s.anchorIsSet));
+    // moved after the anchors were set: they may no longer fit
+    final moved =
+        isSet && ref.watch(recordControllerProvider.select((s) => s.anchorMovedDegrees != null));
+    final setColor = moved ? Colors.orange.shade800 : const Color(0xFF00BFA5);
     return Positioned(
       top: 16,
       left: 16,
@@ -233,24 +237,25 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSet ? const Color(0xFF00BFA5).withValues(alpha: 0.85) : Colors.black54,
+                  color: isSet ? setColor.withValues(alpha: 0.85) : Colors.black54,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isSet ? const Color(0xFF00BFA5) : Colors.white24,
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: isSet ? setColor : Colors.white24, width: 1.5),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isSet ? Icons.my_location : Icons.location_off_outlined,
+                      moved
+                          ? Icons.warning_amber_rounded
+                          : isSet
+                          ? Icons.my_location
+                          : Icons.location_off_outlined,
                       size: 16,
                       color: Colors.white,
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      isSet ? l10n.anchorSet : l10n.setAnchor,
+                      moved ? '被移動過，請確認錨點' : (isSet ? l10n.anchorSet : l10n.setAnchor),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,

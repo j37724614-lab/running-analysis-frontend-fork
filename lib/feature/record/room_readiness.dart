@@ -36,6 +36,14 @@ class RoomReadiness {
 
   bool get areAllReady => !isHostNotReady && _cameras.every((camera) => camera.isReady);
 
+  /// The cameras moved since their anchors were set, by position (none in a 純錄影 room, which
+  /// needs no anchors).
+  late final Map<int, double> anchorMovedCameras = {
+    if (!_state.recordOnly)
+      for (final camera in _cameras)
+        if (camera.anchorShiftDegrees != null) camera.cameraIndex!: camera.anchorShiftDegrees!,
+  };
+
   /// The positions of the other phones that are not ready.
   List<int> get notReadyIndexes => [
     for (final camera in _cameras)
