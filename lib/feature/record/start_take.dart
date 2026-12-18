@@ -20,7 +20,8 @@ void startTakeIfReady(
   String names(List<int> indexes) =>
       indexes.map((i) => cameraPositionName(l10n, i, role: cameraRoleInRoom(state, i))).join('、');
 
-  if (state.runnerId == null) {
+  // 純錄影 analyses nothing: no runner is needed (the name only helps tell the videos apart)
+  if (state.runnerId == null && !state.recordOnly) {
     _showNotice(context, noRunnerNotice);
   } else if (room.duplicatedIndexes.isNotEmpty) {
     _showNotice(context, l10n.duplicateCameraPositionError(names(room.duplicatedIndexes)));
@@ -30,12 +31,16 @@ void startTakeIfReady(
     final missing = [
       if (room.isHostNotReady) ...[
         if (!state.isPhysicallyReady) l10n.orientationLandscapeRequired,
-        if (!state.anchorIsSet) l10n.pleaseSetAnchorFullscreen,
+        if (!state.anchorIsSet && !state.recordOnly) l10n.pleaseSetAnchorFullscreen,
       ],
       if (room.notReadyIndexes.isNotEmpty) l10n.slavesNotReadyWarning(names(room.notReadyIndexes)),
     ];
     // nothing found: the server has not heard yet that this phone became ready
-    if (missing.isEmpty) missing.add(l10n.pleaseSetAnchorFullscreen);
+    if (missing.isEmpty) {
+      missing.add(
+        state.recordOnly ? l10n.orientationLandscapeRequired : l10n.pleaseSetAnchorFullscreen,
+      );
+    }
     controller.notifyNotReady();
     _showNotice(context, missing.join('\n'), isWarning: true);
   } else {

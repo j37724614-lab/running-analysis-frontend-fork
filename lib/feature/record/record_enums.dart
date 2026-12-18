@@ -91,6 +91,7 @@ enum RecordMessageType {
   controlRevoked,
   controlRejected,
   setSlowNetworkMode,
+  setRecordOnly,
   updateQueueStatus,
   triggerQueueUpload,
   notifyNotReady,

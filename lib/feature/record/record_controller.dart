@@ -161,6 +161,7 @@ class RecordController extends StateNotifier<RecordState> {
             state.status == RecordStatus.idle || state.status == RecordStatus.connecting;
         final newStatus = justConnected ? RecordStatus.ready : state.status;
         final wasPaused = state.pauseAutoUpload;
+        final wasRecordOnly = state.recordOnly;
         final expectedCount =
             (msg.data['expectedCameraCount'] as int?) ?? state.expectedCameraCount;
         // A camera position beyond the room's camera count (e.g. camera 3 in a 2-camera room).
@@ -177,8 +178,16 @@ class RecordController extends StateNotifier<RecordState> {
           error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
           slowNetworkMode: msg.data['slowNetworkMode'] ?? state.slowNetworkMode,
           pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
+          // not during a take, which keeps the mode it started with
+          recordOnly: state.status == RecordStatus.recording
+              ? null
+              : msg.data['recordOnly'] == true,
           myMemberId: msg.data['myMemberId'],
         );
+        // a record-only room needs no anchors: a camera may be ready now, or no longer
+        if (state.recordOnly != wasRecordOnly && state.myCameraIndex != null) {
+          updateReadyStatus(state.cameraIsReady);
+        }
         if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
         _followRoomRecording(msg.data, joined: justConnected || wasReconnecting);
         if (justConnected || wasReconnecting) _startStorageChecks();
@@ -214,6 +223,7 @@ class RecordController extends StateNotifier<RecordState> {
           fps: msg.data['fps'] ?? 60,
           note: msg.data['note'] ?? '',
           isLongJump: msg.data['isLongJump'] ?? false,
+          recordOnly: msg.data['recordOnly'] ?? state.recordOnly,
           runningDirection: RunningDirection.normalize(msg.data['runningDirection']),
           analysisMode: requestedMode.isEmpty ? state.analysisMode : requestedMode.first,
           recordingSessionId: msg.data['recordingSessionId'],
@@ -275,7 +285,7 @@ class RecordController extends StateNotifier<RecordState> {
       case RecordMessageType.notifyNotReady:
         // The host tried to start recording; prompt this camera if it is not ready yet.
         final isCamera = state.role == RecordRole.slave && state.myCameraIndex != null;
-        if (isCamera && !(state.isPhysicallyReady && state.anchorIsSet)) {
+        if (isCamera && !state.cameraIsReady) {
           state = state.copyWith(notReadyAlertTick: state.notReadyAlertTick + 1);
         }
         break;
@@ -336,7 +346,7 @@ class RecordController extends StateNotifier<RecordState> {
     final notice = data['reason'] == 'masterLost'
         ? 'masterLost'
         : state.role.watchesCameras && missing.isNotEmpty
-        ? 'missingCameras:${missing.join(',')}'
+        ? '${state.recordOnly ? 'recordOnlyMissing' : 'missingCameras'}:${missing.join(',')}'
         : null;
     if (state.sittingOutTake) {
       state = state.copyWith(status: RecordStatus.ready, sittingOutTake: false, error: notice);
@@ -348,9 +358,11 @@ class RecordController extends StateNotifier<RecordState> {
     // Without every camera's video the server does not analyse the take, so nobody waits for that
     // either: the videos are kept and queued as in slow-network mode. Queued, the camera view stops
     // recording and queues the video, and the room is free right away.
+    // A record-only take is not analysed either: each camera keeps its video and the room is free.
     final queued =
-        (slowNetworkMode || missing.isNotEmpty || keepForLater) &&
-        state.analysisMode == AnalysisMode.server;
+        state.recordOnly ||
+        ((slowNetworkMode || missing.isNotEmpty || keepForLater) &&
+            state.analysisMode == AnalysisMode.server);
     state = state.copyWith(
       slowNetworkMode: slowNetworkMode,
       pauseAutoUpload: data['pauseAutoUpload'] ?? state.pauseAutoUpload,
@@ -359,6 +371,7 @@ class RecordController extends StateNotifier<RecordState> {
       isAllUploaded: false,
       queuedStopCount: queued ? state.queuedStopCount + 1 : state.queuedStopCount,
       stoppedTakeIncomplete: missing.isNotEmpty || keepForLater,
+      stoppedTakeRecordOnly: state.recordOnly,
       error: notice,
     );
   }
@@ -714,9 +727,7 @@ class RecordController extends StateNotifier<RecordState> {
     _startClockSync();
     _sendCameraSpecs();
     if (state.pendingQueueCount > 0) _reportQueueToRoom();
-    if (state.myCameraIndex != null) {
-      updateReadyStatus(state.isPhysicallyReady && state.anchorIsSet);
-    }
+    if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
   }
 
   void _giveUpRejoining() {
@@ -785,7 +796,7 @@ class RecordController extends StateNotifier<RecordState> {
       _send(msg);
 
       // 2. 同步 Ready 狀態（必須同時橫放且已標註錨點才算 Ready；不當相機時視為 Ready）
-      updateReadyStatus(enabled ? (state.isPhysicallyReady && state.anchorIsSet) : true);
+      updateReadyStatus(enabled ? state.cameraIsReady : true);
 
       // 3. 開始當相機：馬上看這台手機的剩餘空間，不等下一次每分鐘的檢查
       if (enabled) unawaited(_checkFreeStorage());
@@ -796,9 +807,7 @@ class RecordController extends StateNotifier<RecordState> {
   void setAnchor(AnchorResult? anchor) {
     state = state.copyWith(anchorResult: anchor, clearAnchor: anchor == null);
     // Re-send ready status if we now have (or lost) the anchor
-    if (state.myCameraIndex != null) {
-      updateReadyStatus(state.isPhysicallyReady && state.anchorIsSet);
-    }
+    if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
   }
 
   void setTakeoffBoardLine(TakeoffBoardLine? line) {
@@ -820,9 +829,7 @@ class RecordController extends StateNotifier<RecordState> {
 
     // 只有在已分配相機編號（正式參與錄影）時才需要發送給後端
     // 同時必須錨點也設定完畢，才算真正 Ready
-    if (state.myCameraIndex != null) {
-      updateReadyStatus(isReady && state.anchorIsSet);
-    }
+    if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
   }
 
   void joinRoom(String roomId, int cameraIndex) {
@@ -961,6 +968,10 @@ class RecordController extends StateNotifier<RecordState> {
 
   void startRecording() {
     if (state.role != RecordRole.master) return;
+    if (state.recordOnly) {
+      _sendStart();
+      return;
+    }
     if (!state.analysisMode.canAnalyze(isLongJump: state.isLongJump)) {
       state = state.copyWith(error: 'longJumpServerOnly');
       return;
@@ -974,6 +985,10 @@ class RecordController extends StateNotifier<RecordState> {
         return;
       }
     }
+    _sendStart();
+  }
+
+  void _sendStart() {
     final msg = RecordMessage(
       type: RecordMessageType.startRecording,
       data: {
@@ -1112,6 +1127,13 @@ class RecordController extends StateNotifier<RecordState> {
       ),
     );
     if (wasPaused && !pause) unawaited(_processUploadQueue());
+  }
+
+  /// Host only, not during a take: 純錄影 for the whole room (the server tells every phone).
+  void setRecordOnly(bool recordOnly) {
+    if (state.role != RecordRole.master || state.status == RecordStatus.recording) return;
+    state = state.copyWith(recordOnly: recordOnly);
+    _send(RecordMessage(type: RecordMessageType.setRecordOnly, data: {'recordOnly': recordOnly}));
   }
 
   /// Master only: every device starts uploading its queue now (and the room is unpaused).

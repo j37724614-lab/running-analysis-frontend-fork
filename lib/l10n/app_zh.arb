@@ -216,6 +216,8 @@
   "currentRole": "目前身份",
   "roleMaster": "主控端 (Master)",
   "roleSlave": "錄影端 (Slave)",
+  "recordOnlyMode": "純錄影",
+  "recordOnlyModeDescription": "各台同步錄影，影片只存到各台手機的相簿，不上傳、不分析；不需要標錨點，也不用選選手",
   "roleMonitor": "監控端",
   "monitor": "監控",
   "joinAsMonitor": "以監控模式加入",

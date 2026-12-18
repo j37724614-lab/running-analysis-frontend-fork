@@ -183,4 +183,47 @@ void main() {
       expect(pending(), isEmpty);
     });
   });
+
+  group('純錄影', () {
+    test('a take goes to Photos under the name given, and the recording is deleted', () async {
+      final path = recording('take1');
+
+      expect(
+        await backup.keep(path, name: '純錄影_相機1_20261218-103512.mp4'),
+        PhotosBackupResult.inPhotos,
+      );
+
+      expect(photos.saved, ['take1']);
+      expect(photos.names, ['純錄影_相機1_20261218-103512.mp4']);
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    test(
+      'when Photos refuses, the copy waits in the App under its name and the recording goes',
+      () async {
+        photos.refusing = true;
+        final path = recording('take1');
+
+        expect(await backup.keep(path, name: '純錄影_相機2.mp4'), PhotosBackupResult.pending);
+
+        expect(pending(), ['take1']);
+        final waiting = Directory('${documents.path}/pending_photos').listSync().single.path;
+        expect(waiting, endsWith('_純錄影_相機2.mp4'));
+        expect(File(path).existsSync(), isFalse);
+      },
+    );
+
+    test('a recording with no copy anywhere is not deleted', () async {
+      photos.refusing = true;
+      final path = recording('take1');
+      // the waiting folder cannot be made (a file is in its way): no copy anywhere
+      final blockedDocuments = await Directory.systemTemp.createTemp('photos_blocked');
+      addTearDown(() => blockedDocuments.delete(recursive: true));
+      File('${blockedDocuments.path}/pending_photos').writeAsStringSync('');
+      final blocked = PhotosBackup(() async => blockedDocuments, photos.put);
+
+      expect(await blocked.keep(path, name: 'x.mp4'), PhotosBackupResult.failed);
+      expect(File(path).existsSync(), isTrue);
+    });
+  });
 }

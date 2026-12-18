@@ -539,6 +539,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roleSlave => '錄影端 (Slave)';
 
   @override
+  String get recordOnlyMode => '純錄影';
+
+  @override
+  String get recordOnlyModeDescription => '各台同步錄影，影片只存到各台手機的相簿，不上傳、不分析；不需要標錨點，也不用選選手';
+
+  @override
   String get roleMonitor => '監控端';
 
   @override

@@ -106,6 +106,11 @@ _ErrorNotice _errorNotice(BuildContext context, String errorCode, RecordState cu
       isWarning: true,
       seconds: 4,
     ),
+    final value when value.startsWith('recordOnlyMissing:') => (
+      message: '這一趟相機 ${value.split(':').last} 沒有影片（純錄影）',
+      isWarning: true,
+      seconds: 6,
+    ),
     'masterLost' => (message: '房主離開超過 10 分鐘，伺服器已自動停止錄影', isWarning: true, seconds: 4),
     'roomClosed' => (message: '房間閒置超過 1 小時，已自動關閉', isWarning: true, seconds: 4),
     final value when value.startsWith('cameraFailed:') => (
@@ -173,7 +178,9 @@ void _showLevelAlert(BuildContext context, CameraLevelAlert alert) {
 
 void _showNotReadyWarning(BuildContext context, RecordState current) {
   final l10n = context.l10n;
-  final prompt = !current.isPhysicallyReady && !current.anchorIsSet
+  final prompt = current.recordOnly
+      ? l10n.hostPromptRotateOnly
+      : !current.isPhysicallyReady && !current.anchorIsSet
       ? l10n.hostPromptRotateAndAnchor
       : (!current.isPhysicallyReady ? l10n.hostPromptRotateOnly : l10n.hostPromptAnchorOnly);
   _showRecordToast(

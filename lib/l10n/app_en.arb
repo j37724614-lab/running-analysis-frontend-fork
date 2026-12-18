@@ -195,6 +195,8 @@
   "currentRole": "Current Role",
   "roleMaster": "Master",
   "roleSlave": "Slave",
+  "recordOnlyMode": "Record Only",
+  "recordOnlyModeDescription": "The cameras film in sync and each keeps its video in its Photos; nothing is uploaded or analysed, and no anchors or runner are needed",
   "roleMonitor": "Monitor",
   "monitor": "Monitor",
   "joinAsMonitor": "Join as Monitor",

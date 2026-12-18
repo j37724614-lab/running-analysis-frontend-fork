@@ -34,6 +34,7 @@ class RoomHeader extends StatelessWidget {
           runSpacing: 8,
           children: [
             _RoleBadge(role: state.role),
+            if (state.recordOnly) const _RecordOnlyBadge(),
             if (state.role == RecordRole.master && state.roomId != null)
               KeyedSubtree(
                 key: GuideKeys.recordRoomShareKey,
@@ -42,6 +43,29 @@ class RoomHeader extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Every phone in a 純錄影 room sees it: its videos stay on the phones and nothing is analysed.
+class _RecordOnlyBadge extends StatelessWidget {
+  const _RecordOnlyBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: context.l10n.recordOnlyModeDescription,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.deepPurple[50],
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          context.l10n.recordOnlyMode,
+          style: TextStyle(color: Colors.deepPurple[900], fontWeight: FontWeight.bold),
+        ),
+      ),
     );
   }
 }

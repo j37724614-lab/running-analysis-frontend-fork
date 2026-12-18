@@ -546,6 +546,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleSlave => 'Slave';
 
   @override
+  String get recordOnlyMode => 'Record Only';
+
+  @override
+  String get recordOnlyModeDescription =>
+      'The cameras film in sync and each keeps its video in its Photos; nothing is uploaded or analysed, and no anchors or runner are needed';
+
+  @override
   String get roleMonitor => 'Monitor';
 
   @override

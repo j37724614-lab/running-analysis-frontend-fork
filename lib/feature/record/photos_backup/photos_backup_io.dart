@@ -28,12 +28,13 @@ class PhotosBackup {
   static String _asVideoName(String name) =>
       _videoName.hasMatch(name) ? name : '${name.replaceFirst(RegExp(r'\.[^.]*$'), '')}.mp4';
 
-  /// Puts [path] in Photos; a file without a video extension goes as an .mp4 copy, removed after.
-  Future<void> _put(String path) async {
-    if (_videoName.hasMatch(path)) return _putVideo(path);
+  /// Puts [path] in Photos, as [name] when given; a file without a video extension goes as an .mp4
+  /// copy, removed after.
+  Future<void> _put(String path, {String? name}) async {
+    if (name == null && _videoName.hasMatch(path)) return _putVideo(path);
     final dir = await Directory.systemTemp.createTemp('photos_backup');
     try {
-      final copy = await File(path).copy('${dir.path}/${_asVideoName(_fileName(path))}');
+      final copy = await File(path).copy('${dir.path}/${_asVideoName(name ?? _fileName(path))}');
       await _putVideo(copy.path);
     } finally {
       await dir.delete(recursive: true);
@@ -42,24 +43,39 @@ class PhotosBackup {
 
   static String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;
 
-  Future<PhotosBackupResult> save(String videoPath) async {
+  /// [name]: the file name the video gets in Photos (its own name when null).
+  Future<PhotosBackupResult> save(String videoPath, {String? name}) async {
     try {
-      await _put(videoPath);
+      await _put(videoPath, name: name);
       unawaited(retryPending()); // Photos takes videos again: the waiting ones too
       return PhotosBackupResult.inPhotos;
     } catch (e) {
       if (kDebugMode) print('影片存進相簿失敗，先留在 App 內: $e');
     }
     try {
-      final name = _asVideoName(_fileName(videoPath));
+      final kept = _asVideoName(name ?? _fileName(videoPath));
       // the time first, so the folder lists the videos in recording order
-      final target = '${(await _pendingDir()).path}/${DateTime.now().millisecondsSinceEpoch}_$name';
+      final target = '${(await _pendingDir()).path}/${DateTime.now().millisecondsSinceEpoch}_$kept';
       await File(videoPath).copy(target);
       return PhotosBackupResult.pending;
     } catch (e) {
       if (kDebugMode) print('影片也無法留在 App 內: $e');
       return PhotosBackupResult.failed;
     }
+  }
+
+  /// For a recording nothing else needs (純錄影): saved like [save], then deleted once Photos, or
+  /// the App's waiting folder, has its copy, so a session of takes does not fill the phone twice.
+  Future<PhotosBackupResult> keep(String videoPath, {String? name}) async {
+    final result = await save(videoPath, name: name);
+    if (result != PhotosBackupResult.failed) {
+      try {
+        await File(videoPath).delete();
+      } catch (e) {
+        if (kDebugMode) print('存進相簿後刪不掉原本的錄影檔: $e');
+      }
+    }
+    return result;
   }
 
   /// Saves the waiting videos to Photos, oldest first, deleting each once it is there; stops at the

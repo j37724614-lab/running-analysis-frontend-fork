@@ -1131,6 +1131,18 @@ abstract class AppLocalizations {
   /// **'錄影端 (Slave)'**
   String get roleSlave;
 
+  /// No description provided for @recordOnlyMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'純錄影'**
+  String get recordOnlyMode;
+
+  /// No description provided for @recordOnlyModeDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'各台同步錄影，影片只存到各台手機的相簿，不上傳、不分析；不需要標錨點，也不用選選手'**
+  String get recordOnlyModeDescription;
+
   /// No description provided for @roleMonitor.
   ///
   /// In zh, this message translates to:

@@ -54,6 +54,11 @@ class RecordState {
   final int queuedStopCount; // bumped when a slow-mode stop should go straight to the queue
   // the last stopped take misses a camera, or this phone's video runs past it: a copy goes to Photos
   final bool stoppedTakeIncomplete;
+  // the last stopped take was record-only: its video goes to Photos, not to the upload queue
+  final bool stoppedTakeRecordOnly;
+  // 純錄影 (set by the host for the room): the cameras film in sync and each keeps its video;
+  // nothing is uploaded or analysed, and no anchors are needed
+  final bool recordOnly;
   final List<PendingVideoUpload> uploadQueue;
 
   // This device's member id in the room (sent by the server in roomStatus)
@@ -105,6 +110,8 @@ class RecordState {
     this.stoppedRecording,
     this.queuedStopCount = 0,
     this.stoppedTakeIncomplete = false,
+    this.stoppedTakeRecordOnly = false,
+    this.recordOnly = false,
     this.uploadQueue = const [],
     this.myMemberId,
     this.notReadyAlertTick = 0,
@@ -119,6 +126,10 @@ class RecordState {
   });
 
   bool get anchorIsSet => anchorResult != null;
+
+  /// This phone can film the next take: held sideways, with its anchors unless the room only
+  /// records.
+  bool get cameraIsReady => isPhysicallyReady && (recordOnly || anchorIsSet);
 
   int get pendingQueueCount => uploadQueue.where((item) => item.isPending).length;
 
@@ -160,6 +171,8 @@ class RecordState {
     RecordingSnapshot? stoppedRecording,
     int? queuedStopCount,
     bool? stoppedTakeIncomplete,
+    bool? stoppedTakeRecordOnly,
+    bool? recordOnly,
     List<PendingVideoUpload>? uploadQueue,
     bool clearRoomId = false,
     bool clearMembers = false,
@@ -211,6 +224,8 @@ class RecordState {
       stoppedRecording: stoppedRecording ?? this.stoppedRecording,
       queuedStopCount: queuedStopCount ?? this.queuedStopCount,
       stoppedTakeIncomplete: stoppedTakeIncomplete ?? this.stoppedTakeIncomplete,
+      stoppedTakeRecordOnly: stoppedTakeRecordOnly ?? this.stoppedTakeRecordOnly,
+      recordOnly: recordOnly ?? this.recordOnly,
       uploadQueue: uploadQueue ?? this.uploadQueue,
       myMemberId: myMemberId ?? this.myMemberId,
       notReadyAlertTick: notReadyAlertTick ?? this.notReadyAlertTick,

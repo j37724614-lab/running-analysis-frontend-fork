@@ -16,6 +16,8 @@ import 'package:frontend/feature/record/camera_lifecycle.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/photos_backup/keep_takes_in_photos.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
+import 'package:frontend/feature/record/record_only_filename.dart';
+import 'package:frontend/utils/download_helper/download_helper.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
@@ -484,7 +486,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     if (state.myCameraIndex == null) return;
     ref
         .read(recordControllerProvider.notifier)
-        .updateReadyStatus(cameraOpen && state.isPhysicallyReady && state.anchorIsSet);
+        .updateReadyStatus(cameraOpen && state.cameraIsReady);
   }
 
   void _listenToRecordingFps() {
@@ -747,7 +749,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       if (prev == null || next <= prev) return;
       final state = ref.read(recordControllerProvider);
       final snapshot = state.stoppedRecording;
-      if (snapshot != null) {
+      if (snapshot != null && state.stoppedTakeRecordOnly) {
+        unawaited(_stopAndKeep(snapshot));
+      } else if (snapshot != null) {
         unawaited(
           _stopAndQueue(
             snapshot,
@@ -757,6 +761,56 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         );
       }
     });
+  }
+
+  /// 純錄影: the video stays with this phone, in Photos (in the App) or as a download (on the web);
+  /// nothing is uploaded.
+  Future<void> _stopAndKeep(RecordingSnapshot snapshot) async {
+    final controller = ref.read(recordControllerProvider.notifier);
+    try {
+      final file = await _stopAtScheduledTime(controller);
+      if (file == null) {
+        controller.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+        return;
+      }
+      final name = recordOnlyFilename(
+        cameraIndex: snapshot.cameraIndex,
+        recordedAt: snapshot.recordedAt,
+        deviceName: controller.deviceName,
+        runnerName: snapshot.runnerName,
+        extension: kIsWeb
+            ? extensionFromMime(lookupMimeType(file.name) ?? file.mimeType ?? 'video/webm') ??
+                  'webm'
+            : 'mp4',
+      );
+      final String message;
+      if (kIsWeb) {
+        await saveBytesToFile(await file.readAsBytes(), name);
+        message = '影片已下載：$name';
+      } else {
+        message = switch (await photosBackup.keep(file.path, name: name)) {
+          PhotosBackupResult.inPhotos => '影片已存到相簿：$name',
+          PhotosBackupResult.pending => '存進相簿失敗（可能沒有權限或空間不足），先留在 App 內，之後會自動再存。',
+          PhotosBackupResult.failed => throw Exception('影片存不進相簿，也無法留在 App 內'),
+        };
+      }
+      if (mounted) {
+        toastification.show(
+          context: context,
+          title: const Text('純錄影完成', style: TextStyle(fontWeight: FontWeight.bold)),
+          description: Text(message),
+          type: ToastificationType.success,
+          style: ToastificationStyle.minimal,
+          alignment: Alignment.bottomCenter,
+          autoCloseDuration: const Duration(seconds: 4),
+        );
+      }
+    } on TimeoutException {
+      controller.reportRecordingFailure('停止錄影超過 30 秒沒有回應，影片沒有保存，請重新錄影。');
+    } catch (e) {
+      if (kDebugMode) print('純錄影停止或保存失敗: $e');
+      controller.reportRecordingFailure('純錄影的影片沒有保存：$e', failure: RecordingFailure.notSaved);
+    }
   }
 
   /// A take that misses a camera, or that this phone recorded past, may never be analysed: its video
@@ -852,7 +906,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       if (kDebugMode) print('自動上傳完成: 相機 ${snapshot.cameraIndex + 1}');
 
       final finalState = ref.read(recordControllerProvider);
-      controller.updateReadyStatus(finalState.isPhysicallyReady && finalState.anchorIsSet);
+      controller.updateReadyStatus(finalState.cameraIsReady);
 
       if (mounted) {
         setState(() {

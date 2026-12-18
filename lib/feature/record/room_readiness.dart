@@ -31,8 +31,8 @@ class RoomReadiness {
 
   bool get _hostFilms => _state.isRecordingEnabled && _state.myCameraIndex != null;
 
-  /// This phone films and is not held sideways, or has no anchors.
-  bool get isHostNotReady => _hostFilms && !(_state.isPhysicallyReady && _state.anchorIsSet);
+  /// This phone films and is not held sideways, or has no anchors (which 純錄影 does not need).
+  bool get isHostNotReady => _hostFilms && !_state.cameraIsReady;
 
   bool get areAllReady => !isHostNotReady && _cameras.every((camera) => camera.isReady);
 

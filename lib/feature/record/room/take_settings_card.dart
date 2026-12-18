@@ -33,7 +33,18 @@ class TakeSettingsCard extends ConsumerWidget {
             context.l10n.cameraSettings,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
-          if (localEnabled) _AnalysisModePicker(state: state, longJumpAllowed: longJumpAllowed),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              context.l10n.recordOnlyMode,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(context.l10n.recordOnlyModeDescription),
+            value: state.recordOnly,
+            onChanged: controller.setRecordOnly,
+          ),
+          if (localEnabled && !state.recordOnly)
+            _AnalysisModePicker(state: state, longJumpAllowed: longJumpAllowed),
           RunnerPicker(state: state),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
@@ -55,7 +66,8 @@ class TakeSettingsCard extends ConsumerWidget {
           ),
           _FpsPicker(fps: state.fps),
           const _NoteField(),
-          if (state.analysisMode == AnalysisMode.server) SlowNetworkControls(state: state),
+          if (state.analysisMode == AnalysisMode.server && !state.recordOnly)
+            SlowNetworkControls(state: state),
         ],
       ),
     );
