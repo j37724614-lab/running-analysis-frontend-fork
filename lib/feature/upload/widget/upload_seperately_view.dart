@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
 import 'package:frontend/feature/upload/upload_provider.dart';
@@ -31,6 +32,8 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
   int _selectedCameraCount = 5;
   int _index = 0;
   List<int> unuploadedCameraIndexes = [0, 1, 2, 3, 4];
+  // camera count of the record picked in 選擇紀錄 (null until one is picked)
+  int? _recordCameraCount;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +50,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
     ref.listen(uploadExternalSessionInfoProvider, (previous, next) {
       if (next != null) {
         setState(() {
+          _recordCameraCount = next.cameraCount;
           unuploadedCameraIndexes = next.unuploadedCameraIndexes;
           if (unuploadedCameraIndexes.isNotEmpty && !unuploadedCameraIndexes.contains(_index)) {
             _index = unuploadedCameraIndexes.first;
@@ -63,6 +67,15 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
     final effectiveIndex = effectiveCameraIndexes.contains(_index)
         ? _index
         : effectiveCameraIndexes.first;
+
+    // only the take's last camera (the pit camera) gets the pit corners and the board distance
+    final suggestPitCorners = isLongJumpPitCamera(
+      isLongJump: formData.isLongJump,
+      cameraIndex: effectiveIndex,
+      cameraCount: selectedRunnerSource == SperatedType.newOne
+          ? _selectedCameraCount
+          : _recordCameraCount,
+    );
 
     final isRecordSelected =
         selectedRunnerSource == SperatedType.newOne ||
@@ -174,6 +187,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
             child: UnanalyzedHistoryView(
               onVideoSelected: (video) {
                 setState(() {
+                  _recordCameraCount = video.cameraCount;
                   unuploadedCameraIndexes = video.unuploadedCameraIndexes;
                   if (unuploadedCameraIndexes.isNotEmpty) {
                     _index = unuploadedCameraIndexes.first;
@@ -297,7 +311,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                               if (context.mounted && thumbnailUrl != null) {
                                 final anchor = await showAnchorPointDialog(
                                   context: context,
-                                  suggestPitCorners: ref.read(uploadSeperatelyFormProvider).isLongJump,
+                                  suggestPitCorners: suggestPitCorners,
                                   thumbnail: NetworkImage(thumbnailUrl),
                                   cameraIndex: effectiveIndex,
                                   initialAnchor: ref
@@ -342,7 +356,7 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                                         onTap: () async {
                                           final anchor = await showAnchorPointDialog(
                                             context: context,
-                                            suggestPitCorners: ref.read(uploadSeperatelyFormProvider).isLongJump,
+                                            suggestPitCorners: suggestPitCorners,
                                             thumbnail: NetworkImage(state.thumbnail!),
                                             cameraIndex: effectiveIndex,
                                             initialAnchor: state.anchorResult,

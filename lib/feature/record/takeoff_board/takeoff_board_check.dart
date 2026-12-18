@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/record/record_controller.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -19,9 +20,12 @@ const kTakeoffBoardLiveInterval = Duration(seconds: 3);
 
 /// Only the pit camera's anchors describe the landing pit. The other cameras calibrate the runway.
 bool isTakeoffBoardCamera(RecordState state) =>
-    state.isLongJump &&
     state.roomId != null &&
-    state.myCameraIndex == math.max(1, state.expectedCameraCount) - 1;
+    isLongJumpPitCamera(
+      isLongJump: state.isLongJump,
+      cameraIndex: state.myCameraIndex,
+      cameraCount: state.expectedCameraCount,
+    );
 
 bool canSelectTakeoffBoard(RecordState state) =>
     isTakeoffBoardCamera(state) &&

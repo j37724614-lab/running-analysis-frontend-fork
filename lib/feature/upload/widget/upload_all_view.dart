@@ -5,6 +5,7 @@ import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/analysis_run_controller.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
 import 'package:frontend/feature/upload/upload_provider.dart';
@@ -518,7 +519,11 @@ Future<void> _promptAnchor(BuildContext context, WidgetRef ref, int index) async
   if (thumbnail == null) return;
   final anchor = await showAnchorPointDialog(
     context: context,
-    suggestPitCorners: ref.read(uploadAllFormProvider).isLongJump,
+    suggestPitCorners: isLongJumpPitCamera(
+      isLongJump: ref.read(uploadAllFormProvider).isLongJump,
+      cameraIndex: index,
+      cameraCount: ref.read(uploadAllControllerProvider).cameraCount,
+    ),
     thumbnail: thumbnail,
     cameraIndex: index,
     initialAnchor: video.anchorResult,
