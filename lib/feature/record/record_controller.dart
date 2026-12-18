@@ -23,6 +23,7 @@ import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/storage/free_storage.dart';
 import 'package:frontend/feature/record/sync/clock_sync.dart';
+import 'package:frontend/feature/record/take_results/take_result.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
@@ -187,6 +188,7 @@ class RecordController extends StateNotifier<RecordState> {
               ? null
               : msg.data['recordOnly'] == true,
           myMemberId: msg.data['myMemberId'],
+          takeResults: TakeResult.listFromJson(msg.data['takeResults']),
         );
         // a record-only room needs no anchors: a camera may be ready now, or no longer
         if (state.recordOnly != wasRecordOnly && state.myCameraIndex != null) {
@@ -1190,6 +1192,7 @@ class RecordController extends StateNotifier<RecordState> {
     );
     try {
       item = await _queueStore.save(item);
+      reportVideoSaved(snapshot.runSessionId, savedTo: 'queue', sizeBytes: video.length);
     } catch (e) {
       if (kDebugMode) print('無法把影片存到本機佇列: $e');
     }
@@ -1342,6 +1345,20 @@ class RecordController extends StateNotifier<RecordState> {
     if (state.status != RecordStatus.ready) return;
     final msg = RecordMessage(type: RecordMessageType.updateReady, data: {'isReady': isReady});
     _send(msg);
+  }
+
+  /// This camera's video of take [sessionId] is kept on the phone ([savedTo]: queue, photos or
+  /// download), [sizeBytes] large: the host sees that it really recorded.
+  void reportVideoSaved(String? sessionId, {required String savedTo, int? sizeBytes}) {
+    if (sessionId == null || state.roomId == null) return;
+    _send(
+      RecordMessage(
+        type: RecordMessageType.videoSaved,
+        data: {'recordingSessionId': sessionId, 'savedTo': savedTo, 'sizeBytes': sizeBytes},
+      ),
+      reportError: false,
+      connectIfNeeded: false,
+    );
   }
 
   /// A camera shows the host what it sees (with its [level] when it has level sensors).

@@ -783,6 +783,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
                   'webm'
             : 'mp4',
       );
+      final size = await file.length();
       final String message;
       if (kIsWeb) {
         await saveBytesToFile(await file.readAsBytes(), name);
@@ -794,6 +795,11 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
           PhotosBackupResult.failed => throw Exception('影片存不進相簿，也無法留在 App 內'),
         };
       }
+      controller.reportVideoSaved(
+        snapshot.runSessionId,
+        savedTo: kIsWeb ? 'download' : 'photos',
+        sizeBytes: size,
+      );
       if (mounted) {
         toastification.show(
           context: context,

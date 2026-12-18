@@ -110,6 +110,7 @@ enum RecordMessageType {
   setFps,
   sync,
   syncReport,
+  videoSaved,
   ping,
   pong,
   levelAlert,

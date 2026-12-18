@@ -5,6 +5,7 @@ import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/camera_specs/camera_specs.dart';
 import 'package:frontend/feature/record/record_enums.dart';
+import 'package:frontend/feature/record/take_results/take_result.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
 
@@ -72,6 +73,8 @@ class RecordState {
   // the room has had no host for a while (see RecordController.hostGoneNoticeDelay): nobody can
   // start or stop a take until a phone takes control
   final bool hostGone;
+  // host and monitors: how far each camera's video of the last takes got, newest first
+  final List<TakeResult> takeResults;
   // Host: the latest preview of each camera (by camera index), the cameras that were moved since
   // the take started (degrees), and the latest such alert.
   final Map<int, CameraPreviewFrame> cameraPreviews;
@@ -123,6 +126,7 @@ class RecordState {
     this.isReconnecting = false,
     this.sittingOutTake = false,
     this.hostGone = false,
+    this.takeResults = const [],
     this.cameraPreviews = const {},
     this.cameraLevelShifts = const {},
     this.levelAlert,
@@ -188,6 +192,7 @@ class RecordState {
     bool? isReconnecting,
     bool? sittingOutTake,
     bool? hostGone,
+    List<TakeResult>? takeResults,
     Map<int, CameraPreviewFrame>? cameraPreviews,
     Map<int, double>? cameraLevelShifts,
     CameraLevelAlert? levelAlert,
@@ -239,6 +244,7 @@ class RecordState {
       isReconnecting: isReconnecting ?? this.isReconnecting,
       sittingOutTake: sittingOutTake ?? this.sittingOutTake,
       hostGone: hostGone ?? this.hostGone,
+      takeResults: takeResults ?? this.takeResults,
       cameraPreviews: cameraPreviews ?? this.cameraPreviews,
       cameraLevelShifts: cameraLevelShifts ?? this.cameraLevelShifts,
       levelAlert: levelAlert ?? this.levelAlert,

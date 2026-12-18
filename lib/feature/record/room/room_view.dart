@@ -12,6 +12,7 @@ import 'package:frontend/feature/record/room/slow_network_controls.dart';
 import 'package:frontend/feature/record/room/take_controls.dart';
 import 'package:frontend/feature/record/room/take_settings_card.dart';
 import 'package:frontend/feature/record/room/upload_queue_card.dart';
+import 'package:frontend/feature/record/take_results/take_results_card.dart';
 import 'package:frontend/feature/record/widget/camera_preview_grid.dart';
 import 'package:frontend/feature/record/widget/record_camera_view.dart';
 import 'package:frontend/feature/record/widget/record_tour_placeholder_view.dart';
@@ -48,6 +49,7 @@ class RoomView extends StatelessWidget {
             if (state.slowNetworkMode && state.analysisMode == AnalysisMode.server)
               const SlowNetworkBadge(),
             if (state.role.watchesCameras) const CameraPreviewGrid(),
+            if (state.role.watchesCameras) TakeResultsCard(state: state),
             DeviceList(state: state),
             if (state.role == RecordRole.master) TakeControls(state: state),
             if (state.role == RecordRole.slave || state.isRecordingEnabled || isTourDemo)
