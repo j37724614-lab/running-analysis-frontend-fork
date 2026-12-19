@@ -18,7 +18,7 @@
 3. 用 Xcode 打開 `ios/Runner.xcworkspace`（不是 `.xcodeproj`）。
 4. Runner → Signing & Capabilities：
    - 勾 **Automatically manage signing**，Team 選**老師的團隊**（Chih-Hsien Huang，`DZ58MPC7C3`）。老師帳號登入過期時，Xcode 也會用 Mac 上已有的憑證和萬用描述檔。
-   - Bundle ID 是跳遠 App 的 `tw.edu.ncku.catslab.longjump.app`（git 裡已設定好）。不要用 `…runninganalysis.app`（跑步 App）或 `…fitnessanalysis.app`（健力 App），會蓋掉手機上那支 App；也不要用 `…longjumpanalysis.app`，它被個人帳號登記走了。
+   - Bundle ID 是跳遠 App 的 `tw.edu.ncku.catslab.longjumpanalysis.app`（git 裡已設定好；老師的團隊已登記為 CATS for Long Jump，上架描述檔叫 Jeter）。不要用 `…runninganalysis.app`（跑步 App）或 `…fitnessanalysis.app`（健力 App），會蓋掉手機上那支 App。
    - 用個人免費帳號（Personal Team）也能裝，但 7 天後打不開，每次都要到「設定 → 一般 → VPN 與裝置管理」信任。
    - **換了 Team 之後一定要先 `flutter clean`，並刪掉手機上的舊 App**：不然 `build/ios/iphoneos/` 裡的舊簽名會被裝上去，一直跳「未受信任的開發者」。
    - 不要按 Sign Out、Revoke、「Update to recommended settings」。
