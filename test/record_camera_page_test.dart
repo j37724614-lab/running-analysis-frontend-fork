@@ -1,10 +1,30 @@
 // What the recording page's camera shows and does, small in the room page and full screen.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/backend/backend_interface.dart';
+import 'package:frontend/backend/fake_backend_repo.dart';
+import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
+import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
+import 'package:frontend/feature/record/widget/record_camera_view.dart';
+import 'package:frontend/utils/upload_stall_guard.dart';
 
 import 'helpers/record_camera_page.dart';
+
+/// A server that takes the video only when the test says so; never, as over a stalled network.
+class _HeldUploads extends FakeBackendRepo {
+  final arrived = Completer<String>();
+  var asked = false;
+
+  @override
+  Future<String> uploadVideo(int index, UploadVideoFile file) {
+    asked = true;
+    return arrived.future;
+  }
+}
 
 /// copyWith cannot clear the runner.
 RecordState _withoutRunner(RecordState host) => RecordState(
@@ -25,12 +45,13 @@ void main() {
     Future<void> Function(RecordCameraPage page) body, {
     Size size = const Size(1200, 700),
     bool showsRoom = false,
+    BackendInterface Function()? backend,
   }) {
     testWidgets(description, (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final page = RecordCameraPage(tester, showsRoom: showsRoom);
+      final page = RecordCameraPage(tester, showsRoom: showsRoom, backend: backend?.call());
       try {
         await body(page);
       } finally {
@@ -190,6 +211,88 @@ void main() {
     await page.tap(find.byIcon(Icons.photo_library_outlined));
     expect(colorOf(Icons.photo_library), on);
   });
+
+  /// The take is filmed and stopped; this camera's video is on its way to the server.
+  Future<void> filmAndStop(RecordCameraPage page) async {
+    await page.change((s) => s.copyWith(status: RecordStatus.recording));
+    await page.letCameraWork();
+    await page.stopTake();
+    expect(page.state.status, RecordStatus.uploading);
+  }
+
+  /// Lets the video's upload end: the phone's queue files take real time, and the take's details
+  /// follow the video a second later.
+  Future<void> letUploadEnd(RecordCameraPage page) async {
+    for (var i = 0; i < 10; i++) {
+      await page.letCameraWork();
+      await page.tester.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  /// The server, once the phone has started sending it the video.
+  Future<_HeldUploads> server(RecordCameraPage page) async {
+    final server = page.backend as _HeldUploads;
+    for (var i = 0; i < 10 && !server.asked; i++) {
+      await page.letCameraWork(); // the phone's queue files take real time
+    }
+    expect(server.asked, isTrue);
+    return server;
+  }
+
+  // At the track a stalled network kept a video uploading, with no way out of full screen.
+  testPage('full screen can be left while a video is still uploading', (page) async {
+    await page.open(readyHost());
+    await page.enterFullScreen();
+    await filmAndStop(page);
+    expect(find.text(page.l10n.autoUploading), findsOneWidget);
+
+    // the cover keeps a new take from starting meanwhile
+    expect(find.text(page.l10n.startRecording).hitTestable(), findsNothing);
+    await page.tap(find.byIcon(Icons.fullscreen_exit));
+    expect(find.byIcon(Icons.fullscreen_exit), findsNothing);
+  }, backend: _HeldUploads.new);
+
+  testPage('a video given up says why, and waits in the upload queue', (page) async {
+    await page.open(readyHost());
+    await filmAndStop(page);
+
+    (await server(page)).arrived.completeError(const UploadStalled(uploadStallTimeout));
+    await letUploadEnd(page);
+    expect(find.text(page.l10n.autoUploading), findsNothing);
+    expect(page.state.status, RecordStatus.ready);
+    expect(page.state.error, contains('上傳超過 60 秒沒有進度'));
+    expect(page.state.uploadQueue.single.status, PendingUploadStatus.failed);
+  }, backend: _HeldUploads.new);
+
+  // Leaving the room before the video's upload ended must not bring the room back when it does.
+  for (final getsThrough in [true, false]) {
+    testPage(
+      'a video that ${getsThrough ? 'gets through' : 'fails'} after the room was left leaves the '
+      'phone out of it',
+      (page) async {
+        await page.open(readyHost());
+        await filmAndStop(page);
+        page.room.controller.leaveRoom();
+        await page.settle();
+        expect(find.byType(RecordCameraView), findsNothing);
+
+        if (getsThrough) {
+          (await server(page)).arrived.complete('temp-video');
+        } else {
+          (await server(page)).arrived.completeError(const UploadStalled(uploadStallTimeout));
+        }
+        await letUploadEnd(page);
+        expect(page.state.status, RecordStatus.idle);
+        expect(page.state.error, isNull);
+        expect(
+          page.state.uploadQueue.single.status,
+          getsThrough ? PendingUploadStatus.completed : PendingUploadStatus.failed,
+        );
+      },
+      showsRoom: true,
+      backend: _HeldUploads.new,
+    );
+  }
 
   testPage('leaving the room closes full screen', (page) async {
     await page.open(readyHost());

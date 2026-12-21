@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/anchor_result.dart';
@@ -59,10 +60,15 @@ class RecordCameraPage {
     FakeCamera? camera,
     this.showsRoom = false,
     this.overrides = const [],
-  }) : camera = camera ?? FakeCamera(kTestPicture, maxZoom: 5, hasUltraWide: true);
+    BackendInterface? backend,
+  }) : camera = camera ?? FakeCamera(kTestPicture, maxZoom: 5, hasUltraWide: true),
+       backend = backend ?? FakeBackendRepo();
 
   final bool showsRoom;
   final List<Override> overrides;
+
+  /// The server the page talks to.
+  final BackendInterface backend;
 
   final WidgetTester tester;
   final FakeCamera camera;
@@ -82,9 +88,7 @@ class RecordCameraPage {
     };
     CameraPlatform.instance = camera;
     fakePhonePlugins(tester);
-    room = RecordHarness(
-      overrides: [backendProvider.overrideWithValue(FakeBackendRepo()), ...overrides],
-    );
+    room = RecordHarness(overrides: [backendProvider.overrideWithValue(backend), ...overrides]);
     state = initial;
     l10n = await AppLocalizations.delegate.load(const Locale('zh'));
     await tester.pumpWidget(
@@ -131,6 +135,15 @@ class RecordCameraPage {
   }
 
   Future<void> enterFullScreen() => tap(find.byIcon(Icons.fullscreen));
+
+  /// The room stops the take now: this camera stops recording and starts on its video.
+  Future<void> stopTake() async {
+    room.controller.receive(
+      '{"type":"stopRecording","data":{"scheduledStopTime":'
+      '"${DateTime.now().toUtc().toIso8601String()}"}}',
+    );
+    await letCameraWork();
+  }
 
   /// Closes the page and the room, and lets the timers and notices they left run out.
   Future<void> close() async {

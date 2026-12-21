@@ -926,44 +926,58 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         return;
       }
 
-      final snapshot = ref.read(recordControllerProvider).stoppedRecording;
+      // read before the awaits: the phone may leave the room meanwhile, and this view with it
+      final snapshot = initialState.stoppedRecording;
       if (snapshot == null) throw Exception('找不到這次錄影的資料');
       final uploadFile = await _toUploadFile(_recordedFile!);
       // 先存進待上傳佇列再上傳：上傳失敗時影片留在佇列裡，可以重試或下載備份。
       final uploaded = await controller.queueRecording(uploadFile, snapshot, uploadNow: true);
       failure = RecordingFailure.uploadFailed;
-      if (!uploaded) throw Exception('上傳失敗，影片已保留在待上傳佇列');
+      // left the room meanwhile: the queue has the outcome, and the room is no longer this phone's
+      if (!mounted) return;
+      if (!uploaded) throw Exception('${_whyNotUploaded(snapshot)}，影片已保留在待上傳佇列');
 
       if (kDebugMode) print('自動上傳完成: 相機 ${snapshot.cameraIndex + 1}');
 
-      final finalState = ref.read(recordControllerProvider);
-      controller.updateReadyStatus(finalState.cameraIsReady);
-
-      if (mounted) {
-        setState(() {
-          _isUploading = false;
-          _recordedFile = null; // Prevent re-uploading
-        });
-      }
+      controller.updateReadyStatus(ref.read(recordControllerProvider).cameraIsReady);
+      setState(() {
+        _isUploading = false;
+        _recordedFile = null; // Prevent re-uploading
+      });
     } catch (e) {
       if (kDebugMode) print('上傳過程發生錯誤: $e');
+      // left the room meanwhile: a failed video waits in the upload queue; the room is not told
+      if (!mounted) return;
       controller.reportRecordingFailure('錄影分析無法開始：$e', failure: failure);
-      if (mounted) {
-        setState(() {
-          _isUploading = false;
-          _recordedFile = null;
-        });
-        toastification.show(
-          context: context,
-          title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
-          description: Text('上傳失敗: $e'),
-          type: ToastificationType.error,
-          style: ToastificationStyle.minimal,
-          alignment: Alignment.bottomCenter,
-          autoCloseDuration: const Duration(seconds: 4),
-        );
-      }
+      setState(() {
+        _isUploading = false;
+        _recordedFile = null;
+      });
+      toastification.show(
+        context: context,
+        title: const Text('Error', style: TextStyle(fontWeight: FontWeight.bold)),
+        description: Text('上傳失敗: $e'),
+        type: ToastificationType.error,
+        style: ToastificationStyle.minimal,
+        alignment: Alignment.bottomCenter,
+        autoCloseDuration: const Duration(seconds: 4),
+      );
     }
+  }
+
+  /// Why the upload queue gave up on this take's video, such as a network that stopped carrying it.
+  String _whyNotUploaded(RecordingSnapshot snapshot) {
+    final error = ref
+        .read(recordControllerProvider)
+        .uploadQueue
+        .where(
+          (item) =>
+              item.snapshot.recordedAt == snapshot.recordedAt &&
+              item.snapshot.cameraIndex == snapshot.cameraIndex,
+        )
+        .lastOrNull
+        ?.error;
+    return error == null ? '上傳失敗' : '上傳失敗（$error）';
   }
 
   @override

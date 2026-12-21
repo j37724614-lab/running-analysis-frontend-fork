@@ -74,6 +74,11 @@ class CameraPreviewStack extends ConsumerWidget {
             child: Center(child: CameraZoomPresets(camera: camera)),
           ),
         ],
+        if (!isAnchorMode && isFullscreen && state.role == RecordRole.master)
+          const Positioned(bottom: 24, right: 24, child: FullScreenRecordButton()),
+        // under the corner buttons: an upload stalled by the network must not trap the user in full
+        // screen; over the record button, so that no take starts meanwhile
+        if (camera.isUploading) Positioned.fill(child: _UploadingCover(borderRadius: borderRadius)),
         if (!isAnchorMode)
           Positioned(
             top: 16,
@@ -99,9 +104,6 @@ class CameraPreviewStack extends ConsumerWidget {
               ],
             ),
           ),
-        if (!isAnchorMode && isFullscreen && state.role == RecordRole.master)
-          const Positioned(bottom: 24, right: 24, child: FullScreenRecordButton()),
-        if (camera.isUploading) Positioned.fill(child: _UploadingCover(borderRadius: borderRadius)),
         if (isUpright)
           Positioned.fill(
             child: IgnorePointer(child: _TurnPhoneHint(borderRadius: borderRadius)),

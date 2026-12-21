@@ -17,6 +17,7 @@ import 'package:frontend/backend/local_bundle_form_stub.dart'
     if (dart.library.io) 'package:frontend/backend/local_bundle_form_io.dart';
 import 'package:frontend/utils/api.dart';
 import 'package:frontend/utils/net_utils.dart';
+import 'package:frontend/utils/upload_stall_guard.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:intl/intl.dart';
 import 'package:frontend/entities/running_direction.dart';
@@ -145,10 +146,15 @@ class RestBackendRepo implements BackendInterface {
           : MultipartFile.fromBytes(file.bytes!, filename: file.filename, contentType: contentType),
     });
 
-    final response = await NetUtils().reqeustData(
-      API.uploadVideo(index)[1],
-      method: API.uploadVideo(index)[0],
-      postData: formData,
+    // a network that stops carrying the video would otherwise keep the take uploading for good
+    final response = await guardAgainstStall(
+      (cancelToken, onSendProgress) => NetUtils().reqeustData(
+        API.uploadVideo(index)[1],
+        method: API.uploadVideo(index)[0],
+        postData: formData,
+        cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
+      ),
     );
     return response['tempVideoId'];
   }
