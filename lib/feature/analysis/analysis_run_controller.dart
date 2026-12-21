@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/analysis/analysis_event.dart';
 import 'package:frontend/feature/analysis/analysis_executor.dart';
+import 'package:frontend/feature/analysis/analysis_journal.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/analysis/analysis_request.dart';
 import 'package:frontend/feature/analysis/backend_local_result_synchronizer.dart';
@@ -276,6 +277,9 @@ final analysisRunControllerProvider =
           syncJobStore: SharedPreferencesLocalSyncJobStore(),
         ),
       );
-      unawaited(controller.restorePendingLocalSync());
+      final journal = createAnalysisJournal();
+      controller.addListener(journal.record, fireImmediately: false);
+      // Recover first: restoring a pending sync re-opens that run's marker.
+      unawaited(journal.recoverInterrupted().whenComplete(controller.restorePendingLocalSync));
       return controller;
     });
