@@ -102,6 +102,7 @@ enum RecordMessageType {
   controlRejected,
   setSlowNetworkMode,
   setRecordOnly,
+  setLongJump,
   updateQueueStatus,
   triggerQueueUpload,
   notifyNotReady,

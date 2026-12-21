@@ -39,6 +39,20 @@ RecordState _withoutRunner(RecordState host) => RecordState(
   members: host.members,
 );
 
+/// The same room with no anchors yet (copyWith cannot clear them).
+RecordState _withoutAnchors(RecordState host) => RecordState(
+  role: host.role,
+  status: host.status,
+  roomId: host.roomId,
+  expectedCameraCount: host.expectedCameraCount,
+  isRecordingEnabled: host.isRecordingEnabled,
+  myCameraIndex: host.myCameraIndex,
+  isPhysicallyReady: host.isPhysicallyReady,
+  runnerId: host.runnerId,
+  members: host.members,
+  isLongJump: host.isLongJump,
+);
+
 void main() {
   void testPage(
     String description,
@@ -58,6 +72,30 @@ void main() {
         await page.close(); // a notice left open would hide those of the next test
       }
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
+
+  // Before any anchor is set, both long-jump cameras keep saying whether the white board is in
+  // view (the fake camera shows no board): the host filming the runway, and the pit camera, which
+  // knows the room is long jump from the room's status.
+  final longJumpCameras = {
+    'the host on the runway': readyHost().copyWith(isLongJump: true),
+    'the pit camera': readyHost().copyWith(
+      role: RecordRole.slave,
+      myCameraIndex: 1,
+      isLongJump: true,
+    ),
+  };
+  for (final MapEntry(key: camera, value: state) in longJumpCameras.entries) {
+    testPage('$camera says whether it sees the white board before its anchors', (page) async {
+      await page.open(_withoutAnchors(state));
+      expect(find.text('正在找踏板'), findsOneWidget);
+      final notInView = find.text('看不到白色踏板，請讓踏板入鏡');
+      for (var i = 0; i < 5 && notInView.evaluate().isEmpty; i++) {
+        await page.tester.pump(const Duration(seconds: 3)); // the live check's interval
+        await page.letCameraWork();
+      }
+      expect(notInView, findsOneWidget);
+    });
   }
 
   int started(RecordCameraPage page) =>

@@ -187,6 +187,8 @@ class RecordController extends StateNotifier<RecordState> {
           recordOnly: state.status == RecordStatus.recording
               ? null
               : msg.data['recordOnly'] == true,
+          // the room's 跳遠模式, known before the first take; a server that does not say keeps it
+          isLongJump: state.status == RecordStatus.recording ? null : msg.data['isLongJump'],
           myMemberId: msg.data['myMemberId'],
           takeResults: TakeResult.listFromJson(msg.data['takeResults']),
         );
@@ -797,6 +799,7 @@ class RecordController extends StateNotifier<RecordState> {
     data: {
       'expectedCameraCount': state.expectedCameraCount,
       'fps': state.fps,
+      'isLongJump': state.isLongJump,
       // lets phones on the same account find this room in their list of open rooms
       'token': _ref.read(authProvider).token,
       'deviceId': _deviceId,
@@ -944,8 +947,16 @@ class RecordController extends StateNotifier<RecordState> {
     state = state.copyWith(note: note);
   }
 
+  /// Host only, not during a take: 跳遠模式 for the whole room (the server tells every phone, so
+  /// the pit camera knows before the first take). Before a room it is what the room opens with.
   void setLongJump(bool isLongJump) {
+    if (state.roomId != null &&
+        (state.role != RecordRole.master || state.status == RecordStatus.recording)) {
+      return;
+    }
     state = state.copyWith(isLongJump: isLongJump);
+    if (state.roomId == null) return;
+    _send(RecordMessage(type: RecordMessageType.setLongJump, data: {'isLongJump': isLongJump}));
   }
 
   void setRunningDirection(String runningDirection) {

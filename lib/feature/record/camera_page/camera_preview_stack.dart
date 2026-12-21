@@ -126,7 +126,7 @@ class CameraPreviewStack extends ConsumerWidget {
               ],
             ),
           ),
-          // 白色踏板偵測結果（跳遠，錨點設定後），在錨點 badge 下方
+          // 白色踏板：看不看得到（跳遠，點錨點前就有）；沙坑機設好錨點後改成選候選，在錨點 badge 下方
           Positioned(
             top: 64,
             left: 16,

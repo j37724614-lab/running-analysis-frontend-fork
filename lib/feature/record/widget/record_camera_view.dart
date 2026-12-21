@@ -173,8 +173,6 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   @override
   Future<void> checkBoard() async {
     if (!mounted || _isCheckingBoard || !_isInitialized || _isUploading) return;
-    final state = ref.read(recordControllerProvider);
-    if (!canSelectTakeoffBoard(state) || state.anchorResult?.takeoffLine != null) return;
     if (_controller?.value.isRecordingVideo ?? false) return;
     _isCheckingBoard = true;
     try {

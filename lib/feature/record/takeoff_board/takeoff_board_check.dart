@@ -27,11 +27,39 @@ bool isTakeoffBoardCamera(RecordState state) =>
       cameraCount: state.expectedCameraCount,
     );
 
-bool canSelectTakeoffBoard(RecordState state) =>
-    isTakeoffBoardCamera(state) &&
-    state.anchorResult?.points.length == 6 &&
-    state.status != RecordStatus.recording &&
-    state.status != RecordStatus.uploading;
+/// The pit camera with its six anchors, which say where the board's candidates can be.
+bool _pitIsCalibrated(RecordState state) =>
+    isTakeoffBoardCamera(state) && state.anchorResult?.points.length == 6;
+
+bool _betweenTakes(RecordState state) =>
+    state.status != RecordStatus.recording && state.status != RecordStatus.uploading;
+
+bool canSelectTakeoffBoard(RecordState state) => _pitIsCalibrated(state) && _betweenTakes(state);
+
+/// Whether the white board is in view at all: every long-jump camera between takes, until the pit
+/// camera's six anchors let it list the board's candidates instead.
+bool _checksBoardInView(RecordState state) =>
+    state.isLongJump &&
+    state.roomId != null &&
+    state.myCameraIndex != null &&
+    _betweenTakes(state) &&
+    !_pitIsCalibrated(state);
+
+/// This camera's latest whole-frame look; [box] is the board seen, as fractions of the preview.
+class _BoardSighting {
+  const _BoardSighting(this.room, this.camera, this.box);
+
+  final String? room;
+  final int? camera;
+  final Rect? box;
+
+  bool matches(RecordState state) => room == state.roomId && camera == state.myCameraIndex;
+}
+
+final _boardSightingProvider = StateProvider.autoDispose<_BoardSighting?>((ref) => null);
+
+_BoardSighting? _matchingSighting(_BoardSighting? sighting, RecordState state) =>
+    sighting?.matches(state) == true ? sighting : null;
 
 class _BoardChoice {
   const _BoardChoice(this.room, this.anchor, this.runningDirection, this.candidates);
@@ -52,9 +80,12 @@ final _boardChoiceProvider = StateProvider.autoDispose<_BoardChoice?>((ref) => n
 _BoardChoice? _matchingChoice(_BoardChoice? choice, RecordState state) =>
     choice?.matches(state) == true ? choice : null;
 
+/// Looks at what the preview shows now, when this camera has something to look for: whether the
+/// white board is in view at all, or (pit camera with its anchors) the candidates to choose from.
 /// A set of displayed candidates stays in place until the user chooses or requests a rescan.
 Future<void> checkTakeoffBoardOnPreview(WidgetRef ref, GlobalKey previewKey) async {
   final record = ref.read(recordControllerProvider);
+  if (_checksBoardInView(record)) return _findBoardInView(ref, previewKey, record);
   final anchor = record.anchorResult;
   if (!canSelectTakeoffBoard(record) || anchor == null || anchor.takeoffLine != null) return;
   final choiceProvider = ref.read(_boardChoiceProvider.notifier);
@@ -63,24 +94,12 @@ Future<void> checkTakeoffBoardOnPreview(WidgetRef ref, GlobalKey previewKey) asy
   if (current?.candidates.isNotEmpty == true) return;
   final choice = _BoardChoice(record.roomId, anchor, record.runningDirection, []);
   try {
-    final image = await _capturePreview(previewKey);
-    if (image == null) return;
-    List<TakeoffBoardCandidate> candidates;
-    try {
-      final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (rgba == null) return;
-      final search = TakeoffBoardSearch([
-        for (final p in anchor.points) Offset(p.x, p.y),
-      ], record.runningDirection);
-      candidates = await compute(_detect, (
-        rgba.buffer.asUint8List(),
-        image.width,
-        image.height,
-        search,
-      ));
-    } finally {
-      image.dispose();
-    }
+    final frame = await _previewFrame(previewKey);
+    if (frame == null) return;
+    final search = TakeoffBoardSearch([
+      for (final p in anchor.points) Offset(p.x, p.y),
+    ], record.runningDirection);
+    final candidates = await compute(_detectCandidates, (frame, search));
     if (!ref.context.mounted) return;
     final latest = ref.read(recordControllerProvider);
     if (!choice.matches(latest) ||
@@ -99,6 +118,53 @@ Future<void> checkTakeoffBoardOnPreview(WidgetRef ref, GlobalKey previewKey) asy
   }
 }
 
+Future<void> _findBoardInView(WidgetRef ref, GlobalKey previewKey, RecordState record) async {
+  final sighting = _BoardSighting(record.roomId, record.myCameraIndex, null);
+  try {
+    final frame = await _previewFrame(previewKey);
+    if (frame == null) return;
+    final box = await compute(_detectBoardInView, frame);
+    if (!ref.context.mounted) return;
+    final latest = ref.read(recordControllerProvider);
+    if (!sighting.matches(latest) || !_checksBoardInView(latest)) return;
+    ref.read(_boardSightingProvider.notifier).state = _BoardSighting(
+      sighting.room,
+      sighting.camera,
+      box,
+    );
+  } catch (e) {
+    if (kDebugMode) print('即時踏板偵測失敗: $e');
+  }
+}
+
+/// The preview's pixels at the analysis size, as raw RGBA.
+typedef _Frame = ({Uint8List rgba, int width, int height});
+
+Future<_Frame?> _previewFrame(GlobalKey previewKey) async {
+  final image = await _capturePreview(previewKey);
+  if (image == null) return null;
+  try {
+    final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (rgba == null) return null;
+    return (rgba: rgba.buffer.asUint8List(), width: image.width, height: image.height);
+  } finally {
+    image.dispose();
+  }
+}
+
+/// The board found anywhere in the frame, as fractions of it; null when there is none.
+Rect? _detectBoardInView(_Frame frame) {
+  final (:rgba, :width, :height) = frame;
+  final d = detectTakeoffBoard(rgba, width, height);
+  if (!d.found) return null;
+  return Rect.fromLTRB(
+    d.left! / width,
+    d.top! / height,
+    (d.right! + 1) / width,
+    (d.bottom! + 1) / height,
+  );
+}
+
 Future<ui.Image?> _capturePreview(GlobalKey previewKey) async {
   final boundary = previewKey.currentContext?.findRenderObject();
   if (boundary is! RenderRepaintBoundary ||
@@ -111,8 +177,10 @@ Future<ui.Image?> _capturePreview(GlobalKey previewKey) async {
   return boundary.toImage(pixelRatio: ratio);
 }
 
-List<TakeoffBoardCandidate> _detect((Uint8List, int, int, TakeoffBoardSearch) input) =>
-    detectTakeoffBoard(input.$1, input.$2, input.$3, search: input.$4).candidates;
+List<TakeoffBoardCandidate> _detectCandidates((_Frame, TakeoffBoardSearch) input) {
+  final ((:rgba, :width, :height), search) = input;
+  return detectTakeoffBoard(rgba, width, height, search: search).candidates;
+}
 
 class TakeoffBoardBadge extends ConsumerWidget {
   const TakeoffBoardBadge({super.key, required this.previewKey});
@@ -122,10 +190,16 @@ class TakeoffBoardBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(recordControllerProvider);
-    final choice = _matchingChoice(ref.watch(_boardChoiceProvider), state);
-    if (!isTakeoffBoardCamera(state) || state.anchorResult?.points.length != 6) {
-      return const SizedBox.shrink();
+    if (_checksBoardInView(state)) {
+      final (icon, label) = switch (_matchingSighting(ref.watch(_boardSightingProvider), state)) {
+        null => (Icons.search, '正在找踏板'),
+        _BoardSighting(box: null) => (Icons.visibility_off, '看不到白色踏板，請讓踏板入鏡'),
+        _ => (Icons.check_circle, '看得到白色踏板'),
+      };
+      return _Badge(icon: icon, label: label);
     }
+    final choice = _matchingChoice(ref.watch(_boardChoiceProvider), state);
+    if (!_pitIsCalibrated(state)) return const SizedBox.shrink();
     final locked = state.anchorResult!.takeoffLine != null;
     final canEdit = canSelectTakeoffBoard(state);
     if (!canEdit && !locked) return const SizedBox.shrink();
@@ -172,26 +246,50 @@ class TakeoffBoardBadge extends ConsumerWidget {
       ref.read(_boardChoiceProvider.notifier).state = null;
     }
 
-    return Material(
-      color: locked ? const Color(0xDC007D64) : const Color(0xE3233144),
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          children: [
-            Icon(icon, size: 15, color: locked ? Colors.white : const Color(0xFFFFDE67)),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-            if (canEdit) ...[
-              if (locked || count > 0) _BoardAction(label: '重搜', onPressed: searchAgain),
-              if (!locked) _BoardAction(label: '手動選板', onPressed: manual),
-            ],
-          ],
-        ),
-      ),
+    return _Badge(
+      icon: icon,
+      label: label,
+      locked: locked,
+      actions: [
+        if (canEdit) ...[
+          if (locked || count > 0) _BoardAction(label: '重搜', onPressed: searchAgain),
+          if (!locked) _BoardAction(label: '手動選板', onPressed: manual),
+        ],
+      ],
     );
   }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({
+    required this.icon,
+    required this.label,
+    this.locked = false,
+    this.actions = const [],
+  });
+
+  final IconData icon;
+  final String label;
+  final bool locked;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: locked ? const Color(0xDC007D64) : const Color(0xE3233144),
+    borderRadius: BorderRadius.circular(18),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          Icon(icon, size: 15, color: locked ? Colors.white : const Color(0xFFFFDE67)),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ...actions,
+        ],
+      ),
+    ),
+  );
 }
 
 class _BoardAction extends StatelessWidget {
@@ -219,6 +317,18 @@ class TakeoffBoardBoxOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(recordControllerProvider);
+    if (_checksBoardInView(state)) {
+      final box = _matchingSighting(ref.watch(_boardSightingProvider), state)?.box;
+      if (box == null) return const SizedBox.shrink();
+      return IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) => CustomPaint(
+            painter: TakeoffBoardOverlayPainter(constraints.biggest, sighted: box),
+            size: constraints.biggest,
+          ),
+        ),
+      );
+    }
     if (!isTakeoffBoardCamera(state)) return const SizedBox.shrink();
     final line = state.anchorResult?.takeoffLine;
     final canEdit = canSelectTakeoffBoard(state) && line == null;
@@ -231,7 +341,7 @@ class TakeoffBoardBoxOverlay extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final painter = TakeoffBoardOverlayPainter(size, candidates, line);
+        final painter = TakeoffBoardOverlayPainter(size, candidates: candidates, line: line);
         return GestureDetector(
           onTapUp: canEdit
               ? (details) {
@@ -251,11 +361,19 @@ class TakeoffBoardBoxOverlay extends ConsumerWidget {
 
 @visibleForTesting
 class TakeoffBoardOverlayPainter extends CustomPainter {
-  const TakeoffBoardOverlayPainter(this.imageSize, this.candidates, this.line);
+  const TakeoffBoardOverlayPainter(
+    this.imageSize, {
+    this.candidates = const [],
+    this.line,
+    this.sighted,
+  });
 
   final Size imageSize;
   final List<TakeoffBoardCandidate> candidates;
   final TakeoffBoardLine? line;
+
+  /// The white board seen in the whole frame, as fractions of the preview.
+  final Rect? sighted;
 
   Offset pixel(Offset point) => Offset(point.dx * imageSize.width, point.dy * imageSize.height);
   Rect _box(TakeoffBoardCandidate c) =>
@@ -287,16 +405,23 @@ class TakeoffBoardOverlayPainter extends CustomPainter {
       ..color = Colors.black87
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5;
-    for (final candidate in candidates) {
-      final box = _box(candidate).inflate(4);
-      canvas.drawRect(box, outline);
+    void frame(Rect box, Color color) {
+      final rect = box.inflate(4);
+      canvas.drawRect(rect, outline);
       canvas.drawRect(
-        box,
+        rect,
         Paint()
-          ..color = yellow
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
+    }
+
+    for (final candidate in candidates) {
+      frame(_box(candidate), yellow);
+    }
+    if (sighted case final box?) {
+      frame(Rect.fromPoints(pixel(box.topLeft), pixel(box.bottomRight)), green);
     }
     if (line case final selected?) {
       final (a, b) = (pixel(selected.first), pixel(selected.second));
@@ -315,5 +440,8 @@ class TakeoffBoardOverlayPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(TakeoffBoardOverlayPainter old) =>
-      old.imageSize != imageSize || old.candidates != candidates || old.line != line;
+      old.imageSize != imageSize ||
+      old.candidates != candidates ||
+      old.line != line ||
+      old.sighted != sighted;
 }
