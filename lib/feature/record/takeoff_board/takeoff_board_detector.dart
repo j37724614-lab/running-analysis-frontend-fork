@@ -12,7 +12,8 @@ import 'package:frontend/feature/record/takeoff_board/takeoff_board_search.dart'
 /// Same rule, same numbers: the white blob (HSV S < 60, V > 160, opened 3x3) whose 6-px ring is
 /// most red (H <= 10 or >= 165, S > 70, V > 50), 150–5000 px in area; no board when that ring is
 /// less than half red. The pixel thresholds hold for a 1920-px-wide frame, the size the analysis
-/// reads: scale the photo to [kBoardFrameLongSide] first.
+/// reads: scale the photo to [kBoardFrameLongSide] first. With the pit anchors' search area and no
+/// candidate in it, the same rule runs again on the colour-corrected frame ([grayWorld]).
 
 const int kBoardFrameLongSide = 1920;
 
@@ -69,6 +70,10 @@ class TakeoffBoardCandidate {
 }
 
 /// Detects the board in an RGBA frame ([rgba] holds width * height * 4 bytes).
+///
+/// With a [search] area and no candidate in it, looks again on the colour-corrected frame
+/// ([grayWorld]), as the pipeline does (`detect_board_color_corrected`): in dusk shade the board
+/// turns light blue and the runway purple, and neither passes the colour rule until corrected.
 TakeoffBoardDetection detectTakeoffBoard(
   Uint8List rgba,
   int width,
@@ -76,6 +81,56 @@ TakeoffBoardDetection detectTakeoffBoard(
   BoardRule rule = const BoardRule(),
   TakeoffBoardSearch? search,
 }) {
+  final asFilmed = _detect(rgba, width, height, rule, search);
+  if (search == null || asFilmed.candidates.isNotEmpty) return asFilmed;
+  final corrected = _detect(grayWorld(rgba), width, height, rule, search);
+  if (corrected.candidates.isEmpty) return asFilmed;
+  return TakeoffBoardDetection(
+    found: asFilmed.found,
+    width: width,
+    height: height,
+    left: asFilmed.left,
+    top: asFilmed.top,
+    right: asFilmed.right,
+    bottom: asFilmed.bottom,
+    areaPx: asFilmed.areaPx,
+    ringRed: asFilmed.ringRed,
+    candidates: corrected.candidates,
+  );
+}
+
+/// The frame with its red, green and blue means made equal (the pipeline's `gray_world`): an
+/// overall colour cast, such as blue skylight in the shade, is taken out.
+Uint8List grayWorld(Uint8List rgba) {
+  final n = rgba.length ~/ 4;
+  var r = 0.0, g = 0.0, b = 0.0;
+  for (var i = 0; i < n; i++) {
+    r += rgba[i * 4];
+    g += rgba[i * 4 + 1];
+    b += rgba[i * 4 + 2];
+  }
+  if (n == 0) return Uint8List.fromList(rgba);
+  final means = [r / n, g / n, b / n];
+  final grey = (means[0] + means[1] + means[2]) / 3;
+  final gains = [for (final m in means) grey / (m < 1e-6 ? 1e-6 : m)];
+  final out = Uint8List(rgba.length);
+  for (var i = 0; i < n; i++) {
+    for (var c = 0; c < 3; c++) {
+      final v = rgba[i * 4 + c] * gains[c];
+      out[i * 4 + c] = v >= 255 ? 255 : v.floor();
+    }
+    out[i * 4 + 3] = rgba[i * 4 + 3];
+  }
+  return out;
+}
+
+TakeoffBoardDetection _detect(
+  Uint8List rgba,
+  int width,
+  int height,
+  BoardRule rule,
+  TakeoffBoardSearch? search,
+) {
   final n = width * height;
   final white = Uint8List(n);
   final red = Uint8List(n);
