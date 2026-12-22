@@ -217,6 +217,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabOverallPerformance => 'Kinematic Metrics';
 
   @override
+  String get chartsPastMeasuredAreaLongJump =>
+      'The athlete has left the runway camera\'s measured area and the pit camera measures no speed, so the curves stop at their last point';
+
+  @override
+  String get chartsPastMeasuredArea =>
+      'The athlete has left the measured area, so the curves stop at their last point';
+
+  @override
   String get tabJointAngles => 'Joint Angles';
 
   @override

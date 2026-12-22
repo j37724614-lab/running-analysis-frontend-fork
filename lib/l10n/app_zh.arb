@@ -72,6 +72,8 @@
   "deleteSessionConfirmTitle": "刪除分析紀錄",
   "deleteSessionConfirmMessage": "確認要刪除此筆分析紀錄嗎？此動作無法復原。",
   "tabOverallPerformance": "運動學指標",
+  "chartsPastMeasuredAreaLongJump": "選手已跑出助跑機的測速範圍，沙坑機不量速度，所以曲線停在最後一點",
+  "chartsPastMeasuredArea": "選手已跑出測速範圍，所以曲線停在最後一點",
   "tabJointAngles": "關節角度",
   "tabSymmetry": "左右腳步對稱",
   "noChartData": "暫無圖表資料",

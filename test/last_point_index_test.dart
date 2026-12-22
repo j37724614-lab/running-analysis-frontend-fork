@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/entities/graph_data.dart';
+import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/feature/playback/widget/graph_list_view.dart';
 
 void main() {
@@ -32,5 +34,69 @@ void main() {
 
   test('an empty chart has no point played', () {
     expect(lastPointIndexAt(const [], const Duration(seconds: 5)), -1);
+  });
+
+  group('video past the charts\' end', pastEndTests);
+
+  group('which note: a two-camera long jump has a pit camera', () {
+    RunSessionInfo session({required int cameras, bool longJump = false, String? status}) =>
+        RunSessionInfo.fromJson({
+          'runSessionId': 's',
+          'runnerId': 'r',
+          'runnerName': 'n',
+          'date': '2026-12-21T14:04:41',
+          'cameraCount': cameras,
+          'fps': 60,
+          'note': '',
+          'status': 'completed',
+          'isLongJump': longJump,
+          'longJumpStatus': status,
+        });
+
+    test('two cameras, recorded as a long jump', () {
+      expect(session(cameras: 2, longJump: true).hasPitCamera, isTrue);
+    });
+    test('an older long jump without the flag but with a long-jump result', () {
+      expect(session(cameras: 2, status: 'jump').hasPitCamera, isTrue);
+    });
+    test('one camera, or not a long jump', () {
+      expect(session(cameras: 1, longJump: true).hasPitCamera, isFalse);
+      expect(session(cameras: 2).hasPitCamera, isFalse);
+    });
+  });
+}
+
+GraphData _chart(List<double> x) => GraphData(
+  title: 'Velocity',
+  yLabel: 'Velocity (m/s)',
+  yMin: 0,
+  yMax: 1,
+  x: x,
+  series: [
+    GraphSeries(name: 'main', y: [for (final _ in x) 0.0]),
+  ],
+);
+
+void pastEndTests() {
+  final speed = _chart([0, 1.84, 3.68]);
+
+  test('the note waits until the video has passed the charts end', () {
+    expect(videoPastChartsEnd([speed], const Duration(milliseconds: 3000)), isFalse);
+    expect(videoPastChartsEnd([speed], const Duration(milliseconds: 3700)), isFalse);
+    expect(videoPastChartsEnd([speed], const Duration(milliseconds: 4000)), isTrue);
+    expect(videoPastChartsEnd([speed], const Duration(seconds: 9)), isTrue);
+  });
+
+  test('a placeholder chart with no data (one point at 0 s) gives no note', () {
+    expect(
+      videoPastChartsEnd([
+        _chart([0]),
+      ], const Duration(seconds: 2)),
+      isFalse,
+    );
+  });
+
+  test('no charts, no note', () {
+    expect(videoPastChartsEnd(const [], const Duration(seconds: 9)), isFalse);
   });
 }

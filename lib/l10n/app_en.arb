@@ -72,6 +72,8 @@
   "deleteSessionConfirmTitle": "Delete Analysis Record",
   "deleteSessionConfirmMessage": "Are you sure you want to delete this analysis record? This action cannot be undone.",
   "tabOverallPerformance": "Kinematic Metrics",
+  "chartsPastMeasuredAreaLongJump": "The athlete has left the runway camera's measured area and the pit camera measures no speed, so the curves stop at their last point",
+  "chartsPastMeasuredArea": "The athlete has left the measured area, so the curves stop at their last point",
   "tabJointAngles": "Joint Angles",
   "tabSymmetry": "Symmetry & Footwork",
   "noChartData": "No chart data available",

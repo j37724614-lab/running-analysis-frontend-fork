@@ -507,6 +507,18 @@ abstract class AppLocalizations {
   /// **'運動學指標'**
   String get tabOverallPerformance;
 
+  /// No description provided for @chartsPastMeasuredAreaLongJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'選手已跑出助跑機的測速範圍，沙坑機不量速度，所以曲線停在最後一點'**
+  String get chartsPastMeasuredAreaLongJump;
+
+  /// No description provided for @chartsPastMeasuredArea.
+  ///
+  /// In zh, this message translates to:
+  /// **'選手已跑出測速範圍，所以曲線停在最後一點'**
+  String get chartsPastMeasuredArea;
+
   /// No description provided for @tabJointAngles.
   ///
   /// In zh, this message translates to:

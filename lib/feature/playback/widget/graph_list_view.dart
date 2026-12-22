@@ -13,12 +13,14 @@ import 'package:frontend/feature/playback/shimmer/graph_list_shimmer.dart';
 import 'package:frontend/widget/processing_progress_widget.dart';
 import 'package:frontend/widget/rounded_box_widget.dart';
 
+double _seconds(Duration position) => position.inMicroseconds / Duration.microsecondsPerSecond;
+
 /// Index of the last chart point at or before the video's [position], by the chart's own times in
 /// seconds (the server gives them on the playback video's clock); -1 before the first point. A
 /// chart that ends before the video stays on its last point instead of being stretched over the
 /// whole video.
 int lastPointIndexAt(List<double> times, Duration position) {
-  final seconds = position.inMicroseconds / Duration.microsecondsPerSecond;
+  final seconds = _seconds(position);
   var low = 0, high = times.length - 1, found = -1;
   while (low <= high) {
     final mid = (low + high) >> 1;
@@ -30,6 +32,22 @@ int lastPointIndexAt(List<double> times, Duration position) {
     }
   }
   return found;
+}
+
+/// How far past a chart's last point the video must be before the charts say why they stopped,
+/// so a last point a frame short of the video does not flash the note.
+const _pastEndMargin = 0.1; // s
+
+/// Whether the video has played past the end of every chart in [graphs]. Long-jump distance, speed
+/// and acceleration end where the athlete leaves the runway camera's measured area. The server's
+/// placeholder for a chart with no data (a single point at 0 s) does not count.
+bool videoPastChartsEnd(List<GraphData> graphs, Duration position) {
+  final ends = [
+    for (final graph in graphs)
+      if (graph.x.length >= 2) graph.x.last,
+  ];
+  if (ends.isEmpty) return false;
+  return _seconds(position) > ends.reduce((a, b) => a > b ? a : b) + _pastEndMargin;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -145,6 +163,13 @@ class GraphListView extends ConsumerWidget {
                     graphs: metricsGraphs,
                     videoPlayback: videoPlayback,
                     initiallyExpanded: true,
+                    note: info.hasPitCamera
+                        ? l10n.chartsPastMeasuredAreaLongJump
+                        : l10n.chartsPastMeasuredArea,
+                    showNote: videoPastChartsEnd(
+                      metricsGraphs,
+                      Duration(milliseconds: videoPlayback.position),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -175,12 +200,19 @@ class _GraphSection extends StatelessWidget {
   final VideoPlayback videoPlayback;
   final bool initiallyExpanded;
 
+  /// A line above the charts, e.g. why the speed curve has stopped. Its space is kept while it is
+  /// hidden, so the charts do not jump when it appears during playback.
+  final String? note;
+  final bool showNote;
+
   const _GraphSection({
     required this.title,
     required this.icon,
     required this.graphs,
     required this.videoPlayback,
     required this.initiallyExpanded,
+    this.note,
+    this.showNote = false,
   });
 
   @override
@@ -202,6 +234,29 @@ class _GraphSection extends StatelessWidget {
         iconColor: Colors.white70,
         collapsedIconColor: Colors.white54,
         children: [
+          if (note case final note?)
+            Visibility(
+              visible: showNote,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline_rounded, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        note,
+                        style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

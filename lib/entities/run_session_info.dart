@@ -22,6 +22,9 @@ class RunSessionInfo {
   String? longJumpStatus;
   double? longJumpDistanceM;
 
+  /// Recorded as a long jump (also for results without a long-jump summary).
+  bool isLongJump;
+
   RunSessionInfo({
     required this.runSessionId,
     required this.runnerId,
@@ -41,7 +44,11 @@ class RunSessionInfo {
     this.comparisonGroupId,
     this.longJumpStatus,
     this.longJumpDistanceM,
+    this.isLongJump = false,
   });
+
+  /// A two-camera long jump: the runway camera measures speed, the pit camera after it does not.
+  bool get hasPitCamera => (isLongJump || longJumpStatus != null) && cameraCount >= 2;
 
   factory RunSessionInfo.fromJson(Map<String, dynamic> json) {
     return RunSessionInfo(
@@ -65,6 +72,7 @@ class RunSessionInfo {
       comparisonGroupId: json['comparisonGroupId'] as String?,
       longJumpStatus: json['longJumpStatus'] as String?,
       longJumpDistanceM: (json['longJumpDistanceM'] as num?)?.toDouble(),
+      isLongJump: json['isLongJump'] == true,
     );
   }
 }

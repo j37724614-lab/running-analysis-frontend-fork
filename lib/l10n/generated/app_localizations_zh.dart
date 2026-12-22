@@ -216,6 +216,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabOverallPerformance => '運動學指標';
 
   @override
+  String get chartsPastMeasuredAreaLongJump => '選手已跑出助跑機的測速範圍，沙坑機不量速度，所以曲線停在最後一點';
+
+  @override
+  String get chartsPastMeasuredArea => '選手已跑出測速範圍，所以曲線停在最後一點';
+
+  @override
   String get tabJointAngles => '關節角度';
 
   @override
