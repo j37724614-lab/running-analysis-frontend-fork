@@ -200,52 +200,40 @@ void main() {
     expect(search.pitIsOnLeft(const Rect.fromLTRB(.06, .45, .10, .55)), isNull);
   });
 
-  // Before any anchor, both long-jump cameras say whether the white board is in view.
-  final beforeAnchors = {
-    'the pit camera': RecordState(
-      roomId: 'ROOM',
-      myCameraIndex: 1,
-      expectedCameraCount: 2,
-      isLongJump: true,
-      status: RecordStatus.ready,
-    ),
-    'the runway camera': RecordState(
-      roomId: 'ROOM',
-      myCameraIndex: 0,
-      expectedCameraCount: 2,
-      isLongJump: true,
-      status: RecordStatus.ready,
-    ),
-  };
-  for (final MapEntry(key: camera, value: state) in beforeAnchors.entries) {
-    testWidgets('$camera says it sees the white board before any anchor is set', (tester) async {
-      final (_, key, ref) = await _preview(tester, boards: true, state: state);
-      expect(find.text('正在找踏板'), findsOneWidget);
-      await _check(tester, ref, key);
-      expect(find.text('看得到白色踏板'), findsOneWidget);
-      // the green box sits on one of the three white patches
-      final left = _overlay(tester)!.sighted!.left * 480;
-      expect([135, 265, 317].any((x) => (left - x).abs() < 3), isTrue, reason: 'left $left');
-    });
+  // Before any anchor, the pit camera says whether the white board is in view.
+  final pitBeforeAnchors = RecordState(
+    roomId: 'ROOM',
+    myCameraIndex: 1,
+    expectedCameraCount: 2,
+    isLongJump: true,
+    status: RecordStatus.ready,
+  );
+  final runwayCamera = pitBeforeAnchors.copyWith(myCameraIndex: 0);
 
-    testWidgets('$camera says when the white board is not in view', (tester) async {
-      final (_, key, ref) = await _preview(tester, state: state);
-      await _check(tester, ref, key);
-      expect(find.text('看不到白色踏板，請讓踏板入鏡'), findsOneWidget);
-      expect(_overlay(tester)?.sighted, isNull);
-    });
-  }
-
-  testWidgets('the runway camera keeps saying so once its anchors are set', (tester) async {
-    final runway = beforeAnchors['the runway camera']!.copyWith(anchorResult: _anchors);
-    final (_, key, ref) = await _preview(tester, boards: true, state: runway);
+  testWidgets('the pit camera says it sees the white board before any anchor is set', (
+    tester,
+  ) async {
+    final (_, key, ref) = await _preview(tester, boards: true, state: pitBeforeAnchors);
+    expect(find.text('正在找踏板'), findsOneWidget);
     await _check(tester, ref, key);
     expect(find.text('看得到白色踏板'), findsOneWidget);
+    // the green box sits on one of the three white patches
+    final left = _overlay(tester)!.sighted!.left * 480;
+    expect([135, 265, 317].any((x) => (left - x).abs() < 3), isTrue, reason: 'left $left');
+  });
+
+  testWidgets('the pit camera says when the white board is not in view', (tester) async {
+    final (_, key, ref) = await _preview(tester, state: pitBeforeAnchors);
+    await _check(tester, ref, key);
+    expect(find.text('看不到白色踏板，請讓踏板入鏡'), findsOneWidget);
+    expect(_overlay(tester)?.sighted, isNull);
   });
 
   final noCheck = {
-    'outside a long-jump room': beforeAnchors['the pit camera']!.copyWith(isLongJump: false),
-    'during a take': beforeAnchors['the runway camera']!.copyWith(status: RecordStatus.recording),
+    'outside a long-jump room': pitBeforeAnchors.copyWith(isLongJump: false),
+    'during a take': pitBeforeAnchors.copyWith(status: RecordStatus.recording),
+    'on the runway camera': runwayCamera,
+    'on the runway camera with its anchors': runwayCamera.copyWith(anchorResult: _anchors),
   };
   for (final MapEntry(key: situation, value: state) in noCheck.entries) {
     testWidgets('no board check $situation', (tester) async {

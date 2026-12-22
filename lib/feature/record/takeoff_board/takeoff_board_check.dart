@@ -36,14 +36,11 @@ bool _betweenTakes(RecordState state) =>
 
 bool canSelectTakeoffBoard(RecordState state) => _pitIsCalibrated(state) && _betweenTakes(state);
 
-/// Whether the white board is in view at all: every long-jump camera between takes, until the pit
-/// camera's six anchors let it list the board's candidates instead.
+/// Whether the white board is in view at all: the pit camera between takes, until its six anchors
+/// let it list the board's candidates instead. Only the pit camera looks for the board; the
+/// runway cameras never do (the analysis takes the board from the pit camera alone).
 bool _checksBoardInView(RecordState state) =>
-    state.isLongJump &&
-    state.roomId != null &&
-    state.myCameraIndex != null &&
-    _betweenTakes(state) &&
-    !_pitIsCalibrated(state);
+    isTakeoffBoardCamera(state) && _betweenTakes(state) && !_pitIsCalibrated(state);
 
 /// This camera's latest whole-frame look; [box] is the board seen, as fractions of the preview.
 class _BoardSighting {

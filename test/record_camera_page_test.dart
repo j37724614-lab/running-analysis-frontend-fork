@@ -74,29 +74,32 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
-  // Before any anchor is set, both long-jump cameras keep saying whether the white board is in
-  // view (the fake camera shows no board): the host filming the runway, and the pit camera, which
-  // knows the room is long jump from the room's status.
-  final longJumpCameras = {
-    'the host on the runway': readyHost().copyWith(isLongJump: true),
-    'the pit camera': readyHost().copyWith(
-      role: RecordRole.slave,
-      myCameraIndex: 1,
-      isLongJump: true,
-    ),
-  };
-  for (final MapEntry(key: camera, value: state) in longJumpCameras.entries) {
-    testPage('$camera says whether it sees the white board before its anchors', (page) async {
-      await page.open(_withoutAnchors(state));
-      expect(find.text('正在找踏板'), findsOneWidget);
-      final notInView = find.text('看不到白色踏板，請讓踏板入鏡');
-      for (var i = 0; i < 5 && notInView.evaluate().isEmpty; i++) {
-        await page.tester.pump(const Duration(seconds: 3)); // the live check's interval
-        await page.letCameraWork();
-      }
-      expect(notInView, findsOneWidget);
-    });
-  }
+  // Before any anchor is set, the pit camera keeps saying whether the white board is in view (the
+  // fake camera shows no board); it knows the room is long jump from the room's status.
+  testPage('the pit camera says whether it sees the white board before its anchors', (page) async {
+    await page.open(
+      _withoutAnchors(
+        readyHost().copyWith(role: RecordRole.slave, myCameraIndex: 1, isLongJump: true),
+      ),
+    );
+    expect(find.text('正在找踏板'), findsOneWidget);
+    final notInView = find.text('看不到白色踏板，請讓踏板入鏡');
+    for (var i = 0; i < 5 && notInView.evaluate().isEmpty; i++) {
+      await page.tester.pump(const Duration(seconds: 3)); // the live check's interval
+      await page.letCameraWork();
+    }
+    expect(notInView, findsOneWidget);
+  });
+
+  // Only the pit camera looks for the board: the host filming the runway says nothing about it.
+  testPage('the host on the runway does not look for the white board', (page) async {
+    await page.open(_withoutAnchors(readyHost().copyWith(isLongJump: true)));
+    for (var i = 0; i < 2; i++) {
+      await page.tester.pump(const Duration(seconds: 3)); // the live check's interval
+      await page.letCameraWork();
+    }
+    expect(find.textContaining('踏板'), findsNothing);
+  });
 
   int started(RecordCameraPage page) =>
       page.room.channels.isEmpty ? 0 : page.room.channel.sentData('startRecording').length;
