@@ -681,6 +681,12 @@ abstract class AppLocalizations {
   /// **'請輸入大於 0 的有效數值'**
   String get distanceInvalidPrompt;
 
+  /// No description provided for @pitLengthImplausible.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑全長 {total} m 不合理（一般約 8～10 m），請確認兩段長度'**
+  String pitLengthImplausible(String total);
+
   /// No description provided for @applyAndSave.
   ///
   /// In zh, this message translates to:

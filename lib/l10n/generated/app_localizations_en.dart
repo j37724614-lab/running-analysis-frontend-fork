@@ -309,6 +309,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get distanceInvalidPrompt => 'Please enter a valid number greater than 0';
 
   @override
+  String pitLengthImplausible(String total) {
+    return 'A $total m long pit is unlikely (usually about 8–10 m); check both lengths';
+  }
+
+  @override
   String get applyAndSave => 'Confirm & Apply';
 
   @override

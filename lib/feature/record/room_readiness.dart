@@ -1,3 +1,4 @@
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
 
@@ -43,6 +44,20 @@ class RoomReadiness {
       for (final camera in _cameras)
         if (camera.anchorShiftDegrees != null) camera.cameraIndex!: camera.anchorShiftDegrees!,
   };
+
+  /// The long jump's pit camera, by position, when it says its take-off line is not locked: the
+  /// board is then looked for by colour alone, which fails in dusk shade.
+  late final int? pitCameraWithoutTakeoffLine = [
+    if (!_state.recordOnly)
+      for (final camera in _cameras)
+        if (camera.takeoffLineLocked == false &&
+            isLongJumpPitCamera(
+              isLongJump: _state.isLongJump,
+              cameraIndex: camera.cameraIndex,
+              cameraCount: _state.expectedCameraCount,
+            ))
+          camera.cameraIndex!,
+  ].firstOrNull;
 
   /// The positions of the other phones that are not ready.
   List<int> get notReadyIndexes => [

@@ -45,35 +45,74 @@ void startTakeIfReady(
     }
     controller.notifyNotReady();
     _showNotice(context, missing.join('\n'), isWarning: true);
-  } else if (room.anchorMovedCameras.isNotEmpty) {
-    unawaited(_startDespiteMovedCameras(context, controller, room.anchorMovedCameras, names));
+  } else if (room.anchorMovedCameras.isNotEmpty || room.pitCameraWithoutTakeoffLine != null) {
+    unawaited(_startAfterAsking(context, controller, room, names));
   } else {
     controller.startRecording();
   }
 }
 
-/// Cameras moved since their anchors were set: a take now is measured with anchors that may not
-/// fit. The host decides.
-Future<void> _startDespiteMovedCameras(
+/// Asks about each thing that would spoil the take's measurements, one after the other; starts
+/// when the host lets every one go.
+Future<void> _startAfterAsking(
   BuildContext context,
   RecordController controller,
-  Map<int, double> moved,
+  RoomReadiness room,
   String Function(List<int>) names,
 ) async {
+  if (room.anchorMovedCameras.isNotEmpty &&
+      !await _startDespiteMovedCameras(context, room.anchorMovedCameras, names)) {
+    return;
+  }
+  final pit = room.pitCameraWithoutTakeoffLine;
+  if (pit != null && (!context.mounted || !await _startWithoutTakeoffLine(context, names([pit])))) {
+    return;
+  }
+  controller.startRecording();
+}
+
+/// Cameras moved since their anchors were set: a take now is measured with anchors that may not
+/// fit. The host decides.
+Future<bool> _startDespiteMovedCameras(
+  BuildContext context,
+  Map<int, double> moved,
+  String Function(List<int>) names,
+) => _askToStartAnyway(
+  context,
+  title: '有相機標好錨點後被移動過',
+  content: [
+    for (final entry in moved.entries) '${names([entry.key])}：${entry.value.toStringAsFixed(1)}°',
+    '',
+    '錨點可能對不上畫面，量出來的距離和速度會不準。建議先到那台重新標錨點，或確認後按「錨點沒問題」。',
+  ].join('\n'),
+  backLabel: '先去確認',
+);
+
+/// The pit camera has no locked take-off line: the board is then looked for by colour alone, which
+/// fails in dusk shade or against the light, and then no foul can be judged. The host decides.
+Future<bool> _startWithoutTakeoffLine(BuildContext context, String pitCamera) => _askToStartAnyway(
+  context,
+  title: '沙坑機還沒鎖定起跳線',
+  content:
+      '$pitCamera 沒有鎖定起跳線，分析時只能靠顏色自動找踏板。傍晚、陰影或逆光時常常找不到，'
+      '就判定不了有沒有踩線。建議先到沙坑機點一下踏板（或「手動選板」）鎖定。',
+  backLabel: '先去鎖定',
+);
+
+/// Something would spoil the take's measurements: true when the host starts anyway.
+Future<bool> _askToStartAnyway(
+  BuildContext context, {
+  required String title,
+  required String content,
+  required String backLabel,
+}) async {
   final start = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('有相機標好錨點後被移動過'),
-      content: Text(
-        [
-          for (final entry in moved.entries)
-            '${names([entry.key])}：${entry.value.toStringAsFixed(1)}°',
-          '',
-          '錨點可能對不上畫面，量出來的距離和速度會不準。建議先到那台重新標錨點，或確認後按「錨點沒問題」。',
-        ].join('\n'),
-      ),
+      title: Text(title),
+      content: Text(content),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('先去確認')),
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(backLabel)),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.redAccent,
@@ -85,7 +124,7 @@ Future<void> _startDespiteMovedCameras(
       ],
     ),
   );
-  if (start == true) controller.startRecording();
+  return start == true;
 }
 
 void _showNotice(BuildContext context, String message, {bool isWarning = false}) {

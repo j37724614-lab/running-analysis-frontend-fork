@@ -240,7 +240,8 @@ class TakeoffBoardBadge extends ConsumerWidget {
     }
 
     void searchAgain() {
-      if (locked) ref.read(recordControllerProvider.notifier).setTakeoffBoardLine(null);
+      // also when not locked: a line locked earlier must not come back with the same anchors
+      ref.read(recordControllerProvider.notifier).setTakeoffBoardLine(null);
       ref.read(_boardChoiceProvider.notifier).state = null;
     }
 

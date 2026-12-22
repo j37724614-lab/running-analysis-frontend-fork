@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/entities/anchor_result.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/backend/backend_provider.dart';
@@ -76,6 +77,7 @@ class RecordController extends StateNotifier<RecordState> {
   // Nothing heard for ~6 s: e.g. walked out of Wi-Fi, which the socket itself does not report.
   static const int _silentHeartbeatsBeforeDrop = 3;
   static const int _maxRejoinDelaySeconds = 5;
+
   /// A host whose connection drops usually rejoins within seconds: only a room without one for
   /// this long tells its phones (see [RecordState.hostGone]).
   static const Duration hostGoneNoticeDelay = Duration(seconds: 10);
@@ -760,6 +762,7 @@ class RecordController extends StateNotifier<RecordState> {
     if (state.pendingQueueCount > 0) _reportQueueToRoom();
     if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
     if (state.anchorMovedDegrees != null) _sendAnchorShift();
+    _sendTakeoffLineLock();
   }
 
   void _giveUpRejoining() {
@@ -836,9 +839,13 @@ class RecordController extends StateNotifier<RecordState> {
     }
   }
 
+  /// The pit camera's last locked take-off line, with the room and anchor points it was locked
+  /// on: anchors confirmed again unchanged (after the phone was moved) get it back.
+  ({String? roomId, List<AnchorPoint> points, TakeoffBoardLine line})? _lastTakeoffLine;
+
   /// Sets the anchor calibration result and re-evaluates ready status.
   void setAnchor(AnchorResult? anchor) {
-    state = state.copyWith(anchorResult: anchor, clearAnchor: anchor == null);
+    state = state.copyWith(anchorResult: _withKeptTakeoffLine(anchor), clearAnchor: anchor == null);
     // anchors set again fit the picture as it is now
     reportAnchorMoved(null);
     // Re-send ready status if we now have (or lost) the anchor
@@ -854,6 +861,58 @@ class RecordController extends StateNotifier<RecordState> {
       return;
     }
     state = state.copyWith(anchorResult: anchor.withTakeoffLine(line));
+    _lastTakeoffLine = line == null
+        ? null
+        : (roomId: state.roomId, points: anchor.points, line: line);
+  }
+
+  /// [anchor] with the last locked take-off line when it has none and its points are the ones
+  /// that line was locked on, in this room: the frame still fits, so the board has not moved.
+  AnchorResult? _withKeptTakeoffLine(AnchorResult? anchor) {
+    final kept = _lastTakeoffLine;
+    if (anchor == null || anchor.takeoffLine != null || kept == null) return anchor;
+    if (kept.roomId != state.roomId || !listEquals(kept.points, anchor.points)) return anchor;
+    return anchor.withTakeoffLine(kept.line);
+  }
+
+  /// What this phone tells its room about the take-off line: locked or not when it is the long
+  /// jump's pit camera, null (nothing to ask about) when it is any other camera.
+  static bool? _takeoffLineReport(RecordState s) =>
+      isLongJumpPitCamera(
+        isLongJump: s.isLongJump,
+        cameraIndex: s.myCameraIndex,
+        cameraCount: s.expectedCameraCount,
+      )
+      ? s.anchorResult?.takeoffLine != null
+      : null;
+
+  /// Every state change checks this phone's report: a room status says what the server holds for
+  /// it (a position change clears that there, and a message can be lost on a reconnect), so a
+  /// report that differs is sent again; between room statuses, only a report that changed is sent.
+  @override
+  set state(RecordState value) {
+    final before = super.state;
+    super.state = value;
+    final roomId = value.roomId;
+    if (roomId == null) return;
+    final report = _takeoffLineReport(value);
+    final held = identical(before.members, value.members)
+        ? (roomId == before.roomId ? _takeoffLineReport(before) : null)
+        : value.members.where((m) => m.id == value.myMemberId).firstOrNull?.takeoffLineLocked;
+    if (report != held) _sendTakeoffLineLock();
+  }
+
+  /// The long jump's pit camera tells the room whether its take-off line is locked: the host is
+  /// asked before a take without one. Other cameras send null, so a phone that stopped being the
+  /// pit camera clears what it said.
+  void _sendTakeoffLineLock() {
+    if (state.roomId == null) return;
+    final locked = _takeoffLineReport(state);
+    _send(
+      RecordMessage(type: RecordMessageType.takeoffLineLock, data: {'locked': locked}),
+      reportError: false,
+      connectIfNeeded: false,
+    );
   }
 
   /// 更新本機端的物理轉向狀態，並視情況向後端同步

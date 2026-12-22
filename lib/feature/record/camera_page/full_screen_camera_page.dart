@@ -83,7 +83,7 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
     final distances = await showAnchorDistanceDialog(
       context: context,
       previous: _savedAnchors,
-      asksBoardOffset: isTakeoffBoardCamera(state),
+      isPitCamera: isTakeoffBoardCamera(state),
       role: cameraRoleInRoom(state, state.myCameraIndex),
     );
     if (distances == null || !mounted) return;

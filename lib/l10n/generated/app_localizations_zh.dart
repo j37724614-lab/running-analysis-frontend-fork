@@ -305,6 +305,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get distanceInvalidPrompt => '請輸入大於 0 的有效數值';
 
   @override
+  String pitLengthImplausible(String total) {
+    return '沙坑全長 $total m 不合理（一般約 8～10 m），請確認兩段長度';
+  }
+
+  @override
   String get applyAndSave => '確認並套用';
 
   @override

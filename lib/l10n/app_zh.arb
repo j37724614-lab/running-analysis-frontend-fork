@@ -109,6 +109,14 @@
   "boardOffsetHint": "選填：白色踏板靠沙坑的邊到沙坑前緣，留空用 2.0 m",
   "boardOffsetInvalidPrompt": "請輸入 0.5～10 之間的數值，或留空",
   "distanceInvalidPrompt": "請輸入大於 0 的有效數值",
+  "pitLengthImplausible": "沙坑全長 {total} m 不合理（一般約 8～10 m），請確認兩段長度",
+  "@pitLengthImplausible": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "applyAndSave": "確認並套用",
   "dragToAdjust": "拖曳以調整位置",
   "tapToMarkPoint": "點擊或滑動以標註",

@@ -47,6 +47,9 @@ class RecordMember {
   final bool isMonitor;
   // degrees this camera moved since its anchors were set; null when it did not
   final double? anchorShiftDegrees;
+  // the long jump's pit camera: whether its take-off line is locked; null from any other camera
+  // (or an older App)
+  final bool? takeoffLineLocked;
   // 網路慢模式：這台裝置的待上傳影片數、是否正在上傳
   final int pendingUploadCount;
   final bool isUploading;
@@ -60,6 +63,7 @@ class RecordMember {
     this.isMaster = false,
     this.isMonitor = false,
     this.anchorShiftDegrees,
+    this.takeoffLineLocked,
     this.pendingUploadCount = 0,
     this.isUploading = false,
     this.cameraSpecs,
@@ -74,6 +78,7 @@ class RecordMember {
       isMaster: json['isMaster'] ?? false,
       isMonitor: json['isMonitor'] == true,
       anchorShiftDegrees: (json['anchorShiftDegrees'] as num?)?.toDouble(),
+      takeoffLineLocked: json['takeoffLineLocked'] as bool?,
       pendingUploadCount: json['pendingUploadCount'] ?? 0,
       isUploading: json['isUploading'] ?? false,
       cameraSpecs: json['cameraSpecs'] is Map<String, dynamic>
@@ -120,6 +125,7 @@ enum RecordMessageType {
   pong,
   levelAlert,
   anchorShift,
+  takeoffLineLock,
 
   /// from the server: a camera has no video of a take, or could not upload it
   cameraFailed,

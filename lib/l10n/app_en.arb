@@ -102,6 +102,7 @@
   "boardOffsetHint": "Optional: the board's pit-side edge to the pit's near end; blank = 2.0 m",
   "boardOffsetInvalidPrompt": "Enter a value between 0.5 and 10, or leave it blank",
   "distanceInvalidPrompt": "Please enter a valid number greater than 0",
+  "pitLengthImplausible": "A {total} m long pit is unlikely (usually about 8–10 m); check both lengths",
   "applyAndSave": "Confirm & Apply",
   "dragToAdjust": "Drag to adjust position",
   "tapToMarkPoint": "Tap or drag to mark point",

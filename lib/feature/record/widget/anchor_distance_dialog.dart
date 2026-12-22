@@ -14,24 +14,27 @@ typedef AnchorDistances = ({
   double? boardOffset,
 });
 
+/// The pit's whole length (left end to right end) the pit camera's anchors may have: a long-jump
+/// landing pit is about 8–10 m long.
+const kPitLengthRangeM = (min: 5.0, max: 12.0);
+
 /// Asks for the sizes between the anchors, after they are placed on the recording screen. Null when
 /// cancelled. [previous]: filled in to start with.
 Future<AnchorDistances?> showAnchorDistanceDialog({
   required BuildContext context,
   required AnchorResult? previous,
-  required bool asksBoardOffset,
+  required bool isPitCamera,
   LongJumpCameraRole? role,
 }) => showDialog<AnchorDistances>(
   context: context,
   barrierDismissible: false,
-  builder: (_) =>
-      _AnchorDistanceDialog(previous: previous, asksBoardOffset: asksBoardOffset, role: role),
+  builder: (_) => _AnchorDistanceDialog(previous: previous, isPitCamera: isPitCamera, role: role),
 );
 
 class _AnchorDistanceDialog extends StatefulWidget {
   const _AnchorDistanceDialog({
     required this.previous,
-    required this.asksBoardOffset,
+    required this.isPitCamera,
     required this.role,
   });
 
@@ -40,8 +43,9 @@ class _AnchorDistanceDialog extends StatefulWidget {
   /// Long jump: what this camera films, said above the fields.
   final LongJumpCameraRole? role;
 
-  /// Long jump, pit camera: this site's take-off line to sand-pit distance (blank = 2.0 m).
-  final bool asksBoardOffset;
+  /// Long jump, pit camera: the lengths are the sand pit's (start empty, must be a plausible pit),
+  /// and this site's take-off line to sand-pit distance is asked too (blank = 2.0 m).
+  final bool isPitCamera;
 
   @override
   State<_AnchorDistanceDialog> createState() => _AnchorDistanceDialogState();
@@ -49,13 +53,17 @@ class _AnchorDistanceDialog extends StatefulWidget {
 
 class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
   final _form = GlobalKey<FormState>();
-  late final _leftToMid = _controller(widget.previous?.leftToMidDistanceM ?? 10.0);
-  late final _midToRight = _controller(widget.previous?.midToRightDistanceM ?? 10.0);
+  // The runway's anchors start 10 m apart; the pit has no usual size, so its lengths start empty
+  // (an untouched 10 + 10 m once made a 20 m pit).
+  late final _leftToMid = _controller(widget.previous?.leftToMidDistanceM ?? _blankForPit(10.0));
+  late final _midToRight = _controller(widget.previous?.midToRightDistanceM ?? _blankForPit(10.0));
   late final _runwayWidth = _controller(widget.previous?.runwayWidthM);
   late final _boardOffset = _controller(widget.previous?.boardOffsetM);
 
   static TextEditingController _controller(double? metres) =>
       TextEditingController(text: metres?.toString() ?? '');
+
+  double? _blankForPit(double runwayDefault) => widget.isPitCamera ? null : runwayDefault;
 
   @override
   void dispose() {
@@ -72,7 +80,7 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
       leftToMid: double.parse(_leftToMid.text.trim()),
       midToRight: double.parse(_midToRight.text.trim()),
       runwayWidth: double.parse(_runwayWidth.text.trim()),
-      boardOffset: widget.asksBoardOffset ? parseBoardOffsetM(_boardOffset.text).metres : null,
+      boardOffset: widget.isPitCamera ? parseBoardOffsetM(_boardOffset.text).metres : null,
     ));
   }
 
@@ -82,6 +90,19 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
     String? positive(String? text) {
       final metres = double.tryParse(text?.trim() ?? '');
       return metres == null || metres <= 0 ? l10n.distanceInvalidPrompt : null;
+    }
+
+    // The pit camera: a typo (62 for 6.2) or an untouched default makes every distance wrong.
+    String? pitLength(String? text) {
+      final invalid = positive(text);
+      if (invalid != null || !widget.isPitCamera) return invalid;
+      final first = double.tryParse(_leftToMid.text.trim());
+      if (first == null || first <= 0) return null;
+      final total = first + double.parse(text!.trim());
+      if (total >= kPitLengthRangeM.min && total <= kPitLengthRangeM.max) return null;
+      return l10n.pitLengthImplausible(
+        total == total.roundToDouble() ? total.toStringAsFixed(0) : total.toStringAsFixed(1),
+      );
     }
 
     return AlertDialog(
@@ -129,7 +150,7 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
                 controller: _midToRight,
                 label: l10n.distanceCenterToRight,
                 icon: Icon(Icons.square, size: 12, color: anchorColors[4]),
-                validator: positive,
+                validator: pitLength,
               ),
               const SizedBox(height: 14),
               _DistanceField(
@@ -138,7 +159,7 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
                 icon: const Icon(Icons.compare_arrows, size: 18, color: Color(0xFF81C784)),
                 validator: positive,
               ),
-              if (widget.asksBoardOffset) ...[
+              if (widget.isPitCamera) ...[
                 const SizedBox(height: 14),
                 _DistanceField(
                   controller: _boardOffset,

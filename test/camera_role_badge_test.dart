@@ -66,7 +66,7 @@ void main() {
             onPressed: () => showAnchorDistanceDialog(
               context: context,
               previous: null,
-              asksBoardOffset: true,
+              isPitCamera: true,
               role: LongJumpCameraRole.pit,
             ),
             child: const Text('open'),

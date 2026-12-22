@@ -9,6 +9,12 @@ class AnchorPoint {
   @override
   String toString() => 'AnchorPoint($x, $y)';
 
+  @override
+  bool operator ==(Object other) => other is AnchorPoint && other.x == x && other.y == y;
+
+  @override
+  int get hashCode => Object.hash(x, y);
+
   Map<String, double> toJson() => {'x': x, 'y': y};
 }
 
