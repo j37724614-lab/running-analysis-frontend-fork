@@ -56,6 +56,7 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
       ref.invalidate(videoInfoProvider(runSessionId));
       ref.invalidate(trialReviewStepsProvider(runSessionId));
       ref.invalidate(trialReviewToePathProvider(runSessionId));
+      ref.invalidate(trialReviewComparisonTrailsProvider(runSessionId));
       ref.invalidate(topdownReviewCameraIndicesProvider(runSessionId));
       ref.invalidate(trialVideoControllerProvider(runSessionId));
       ref.invalidate(longJumpResultProvider(runSessionId));

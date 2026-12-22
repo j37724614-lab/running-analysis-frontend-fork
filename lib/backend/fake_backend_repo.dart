@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/anchor_result.dart';
+import 'package:frontend/entities/comparison_trails.dart';
 import 'package:frontend/entities/graph_data.dart';
 import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
@@ -325,6 +326,12 @@ class FakeBackendRepo implements BackendInterface {
   Future<StepsData> getRunSessionSteps(String runSessionId) {
     return Future.delayed(const Duration(seconds: 1), () => StepsData(steps: const []));
   }
+
+  @override
+  Future<ComparisonTrails> getRunSessionComparisonTrails(
+    String runSessionId,
+    List<String> others,
+  ) async => const ComparisonTrails();
 
   @override
   Future<ToePathData> getRunSessionToePath(String runSessionId) {

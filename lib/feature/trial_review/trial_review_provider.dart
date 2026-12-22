@@ -3,6 +3,7 @@ import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/comparison_trails.dart';
 import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/entities/step_data.dart';
@@ -59,6 +60,18 @@ final trialReviewToePathProvider = FutureProvider.autoDispose.family<ToePathData
   final backend = ref.watch(backendProvider);
   return backend.getRunSessionToePath(runSessionId);
 }, retry: apiRetry);
+
+/// The trials picked under 比較其他試跳, their hip trails drawn into this trial's review videos.
+/// Nothing is asked of the server until a trial is picked.
+final trialReviewComparisonTrailsProvider = FutureProvider.autoDispose
+    .family<ComparisonTrails, String>((ref, runSessionId) {
+      final others = ref
+          .watch(trialReviewComparisonIdsProvider)
+          .where((id) => id != runSessionId)
+          .toList();
+      if (others.isEmpty) return const ComparisonTrails();
+      return ref.watch(backendProvider).getRunSessionComparisonTrails(runSessionId, others);
+    }, retry: apiRetry);
 
 final trialReviewKneeAnglesProvider = FutureProvider.autoDispose.family<KneeAngles, String>((
   ref,

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/anchor_result.dart';
+import 'package:frontend/entities/comparison_trails.dart';
 import 'package:frontend/entities/graph_data.dart';
 import 'package:frontend/entities/knee_angles.dart';
 import 'package:frontend/entities/my_room.dart';
@@ -351,6 +352,19 @@ class RestBackendRepo implements BackendInterface {
       method: API.getRunSessionToePath(runSessionId)[0],
     );
     return ToePathData.fromJson(response);
+  }
+
+  @override
+  Future<ComparisonTrails> getRunSessionComparisonTrails(
+    String runSessionId,
+    List<String> others,
+  ) async {
+    final response = await NetUtils().reqeustData(
+      API.getRunSessionComparisonTrails(runSessionId)[1],
+      method: API.getRunSessionComparisonTrails(runSessionId)[0],
+      queryParameters: {'others': others},
+    );
+    return ComparisonTrails.fromJson(response);
   }
 
   @override

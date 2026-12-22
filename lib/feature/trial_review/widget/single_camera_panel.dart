@@ -67,6 +67,9 @@ class SingleCameraPanel extends StatefulWidget {
   /// flashed play / pause icon follows that camera.
   final VideoControllerManager? clickPlays;
 
+  /// Drawn over the video, laid out in the video's native pixels (zooms and crops with it).
+  final Widget? videoOverlay;
+
   const SingleCameraPanel({
     super.key,
     required this.cameraIndex,
@@ -85,6 +88,7 @@ class SingleCameraPanel extends StatefulWidget {
     this.label,
     this.showControls = true,
     this.clickPlays,
+    this.videoOverlay,
   });
 
   @override
@@ -238,7 +242,15 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
                                   maxWidth: nativeWidth,
                                   minHeight: nativeHeight,
                                   maxHeight: nativeHeight,
-                                  child: VideoPlayer(manager.controller),
+                                  child: widget.videoOverlay == null
+                                      ? VideoPlayer(manager.controller)
+                                      : Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            VideoPlayer(manager.controller),
+                                            widget.videoOverlay!,
+                                          ],
+                                        ),
                                 ),
                               ),
                             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/comparison_trails_overlay.dart';
 import 'package:frontend/feature/trial_review/widget/pit_follow.dart';
 import 'package:frontend/feature/trial_review/widget/single_camera_panel.dart';
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
@@ -146,6 +147,10 @@ class TripleVideoPanel extends ConsumerWidget {
                           onScrub: (position) => controller.scrubTo(i, position),
                           hint: i == controller.activeIndex ? controller.hint : null,
                           hintSerial: i == controller.activeIndex ? controller.hintSerial : 0,
+                          videoOverlay: ComparisonTrailsOverlay(
+                            runSessionId: runSessionId,
+                            cameraIndex: i,
+                          ),
                         ),
                       );
                     }),
@@ -173,6 +178,10 @@ class TripleVideoPanel extends ConsumerWidget {
                               onScrub: (position) => controller.scrubTo(i, position),
                               hint: i == controller.activeIndex ? controller.hint : null,
                               hintSerial: i == controller.activeIndex ? controller.hintSerial : 0,
+                              videoOverlay: ComparisonTrailsOverlay(
+                                runSessionId: runSessionId,
+                                cameraIndex: i,
+                              ),
                             ),
                           ),
                         );
@@ -181,7 +190,11 @@ class TripleVideoPanel extends ConsumerWidget {
                   ),
                 if (follow != null) ...[
                   const SizedBox(height: 8),
-                  _PitFollowPanel(controller: controller, follow: follow),
+                  _PitFollowPanel(
+                    runSessionId: runSessionId,
+                    controller: controller,
+                    follow: follow,
+                  ),
                 ],
               ],
             );
@@ -195,10 +208,15 @@ class TripleVideoPanel extends ConsumerWidget {
 /// The pit camera under the runway camera, at the same moment: smaller, without its own controls
 /// (a click plays / pauses both, through the runway camera).
 class _PitFollowPanel extends StatelessWidget {
+  final String runSessionId;
   final TrialVideoPlaybackController controller;
   final PitFollow follow;
 
-  const _PitFollowPanel({required this.controller, required this.follow});
+  const _PitFollowPanel({
+    required this.runSessionId,
+    required this.controller,
+    required this.follow,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +231,10 @@ class _PitFollowPanel extends StatelessWidget {
       showControls: false,
       clickPlays: controller.managers[follow.leader],
       label: context.l10n.reviewPitFollowLabel((follow.follower + 1).toString()),
+      videoOverlay: ComparisonTrailsOverlay(
+        runSessionId: runSessionId,
+        cameraIndex: follow.follower,
+      ),
     );
     return LayoutBuilder(
       // Narrow screens need the whole width to see the landing.
