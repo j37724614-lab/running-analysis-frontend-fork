@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/feature/playback/playback_provider.dart';
 import 'package:frontend/utils/locale_provider.dart';
@@ -9,7 +10,11 @@ Future<bool> showDeleteRunSessionDialog({
   required WidgetRef ref,
   required String runSessionId,
   required String runnerId,
+  StateProvider<String?>? selectedSessionIdProvider,
 }) async {
+  // Which page's "selected trial" moves on when the shown trial is deleted: playback's by default,
+  // trial review passes its own.
+  final selectedProvider = selectedSessionIdProvider ?? playbackSelectedRunSessionIdProvider;
   final l10n = context.l10n;
   final confirm = await showDialog<bool>(
     context: context,
@@ -52,9 +57,9 @@ Future<bool> showDeleteRunSessionDialog({
         }
       }
 
-      final currentSelected = ref.read(playbackSelectedRunSessionIdProvider);
+      final currentSelected = ref.read(selectedProvider);
       if (currentSelected == runSessionId) {
-        ref.read(playbackSelectedRunSessionIdProvider.notifier).state = nextSelectedId;
+        ref.read(selectedProvider.notifier).state = nextSelectedId;
       }
 
       ref.invalidate(runnerHistoryProvider(runnerId));

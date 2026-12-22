@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/run_session_info.dart';
 import 'package:frontend/feature/playback/playback_provider.dart';
 import 'package:frontend/feature/playback/widget/delete_session_dialog.dart';
+import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 
 RunSessionInfo _session(String id) => RunSessionInfo(
@@ -37,10 +39,16 @@ class _HistoryBackend extends FakeBackendRepo {
   }
 }
 
-Future<ProviderContainer> _pump(WidgetTester tester, _HistoryBackend backend, String target) async {
+Future<ProviderContainer> _pump(
+  WidgetTester tester,
+  _HistoryBackend backend,
+  String target, {
+  StateProvider<String?>? selectedSessionIdProvider,
+}) async {
   final container = ProviderContainer(overrides: [backendProvider.overrideWithValue(backend)]);
   addTearDown(container.dispose);
-  container.read(playbackSelectedRunSessionIdProvider.notifier).state = target;
+  container.read((selectedSessionIdProvider ?? playbackSelectedRunSessionIdProvider).notifier).state =
+      target;
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -56,6 +64,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, _HistoryBackend backend, St
                 ref: ref,
                 runSessionId: target,
                 runnerId: 'r1',
+                selectedSessionIdProvider: selectedSessionIdProvider,
               ),
               child: const Text('open'),
             ),
@@ -122,5 +131,22 @@ void main() {
 
     expect(backend.deleted, isEmpty);
     expect(container.read(playbackSelectedRunSessionIdProvider), 'a');
+  });
+
+  testWidgets('deleting from trial review moves trial review\'s selection, not playback\'s', (
+    tester,
+  ) async {
+    final backend = _HistoryBackend(['a', 'b', 'c']);
+    final container = await _pump(
+      tester,
+      backend,
+      'b',
+      selectedSessionIdProvider: trialReviewSelectedRunSessionIdProvider,
+    );
+    await _confirm(tester);
+
+    expect(backend.deleted, ['b']);
+    expect(container.read(trialReviewSelectedRunSessionIdProvider), 'c');
+    expect(container.read(playbackSelectedRunSessionIdProvider), isNull);
   });
 }
