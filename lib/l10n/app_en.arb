@@ -92,10 +92,10 @@
   "clearAnchor": "Clear Anchors",
   "markAllPointsPrompt": "Please mark all 6 anchor points first",
   "distanceDialogTitle": "Actual Distance Setting (m)",
-  "distanceDialogSubtitle": "Enter the two longitudinal runway distances and runway width for metric calibration:",
-  "distanceLeftToCenter": "Left (1-4) to Center (5-6) Longitudinal Distance (m)",
-  "distanceCenterToRight": "Center (5-6) to Right (2-3) Longitudinal Distance (m)",
-  "runwayWidth": "Runway Width (m)",
+  "distanceDialogSubtitle": "Enter the distances you measured on site:",
+  "distanceLeftToCenter": "Point 1 to point 5, measured (m)",
+  "distanceCenterToRight": "Point 5 to point 2, measured (m)",
+  "runwayWidth": "Point 1 to point 4, measured (m)",
   "boardOffsetDistance": "Take-off line to pit (m)",
   "boardOffsetHint": "Optional: the board's pit-side edge to the pit's near end; blank = 2.0 m",
   "boardOffsetInvalidPrompt": "Enter a value between 0.5 and 10, or leave it blank",
@@ -109,6 +109,41 @@
   "point4": "Point 4 (Bottom-Left)",
   "point5": "Point 5 (Top-Middle)",
   "point6": "Point 6 (Bottom-Middle)",
+  "anchorCorner1": "Point 1: top-left corner of the {area}",
+  "@anchorCorner1": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "anchorCorner2": "Point 2: top-right corner of the {area}",
+  "@anchorCorner2": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "anchorCorner3": "Point 3: bottom-right corner of the {area}",
+  "@anchorCorner3": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "anchorCorner4": "Point 4: bottom-left corner of the {area}",
+  "@anchorCorner4": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "anchorAreaRunway": "runway",
+  "anchorAreaPit": "pit",
+  "anchorMoveMiddlePoints": "Drag 5 and 6 onto the marks you measured to",
   "cameraNotAssigned": "Camera not assigned",
   "duplicateCameraPosition": "Duplicate camera position",
   "duplicateCameraPositionWarning": "This camera position is duplicated with another device. Please change it.",
@@ -163,8 +198,8 @@
   "clear": "Clear",
   "magnifier": "Magnifier",
   "guide": "Guide",
-  "guideDescription": "Click sequentially to mark the 4 runway corners (TL, TR, BR, BL). Center points are auto-calculated. Drag markers on the canvas to fine-tune.",
-  "guideDescriptionMobile": "Select a target point (Point 1–Point 6) below, then tap or drag on the image to position it. Center points are auto-calculated and adjustable.",
+  "guideDescription": "Click the 4 corners in order (TL, TR, BR, BL), then drag points 5 and 6 onto the marks you measured to. Any point can be dragged to fine-tune.",
+  "guideDescriptionMobile": "Select a corner (Point 1–Point 4) below, then tap or drag on the image to position it. After the 4 corners, drag points 5 and 6 onto the marks you measured to.",
   "noUnanalyzedSessions": "No unanalyzed records",
   "startAnalysis": "Start Analysis",
   "deleteUnanalyzedConfirm": "Are you sure you want to delete this unanalyzed session?",
@@ -351,10 +386,10 @@
   "tourRecordAnchorToggleTitle": "Fullscreen Camera & Start Calibration",
   "tourRecordAnchorToggleDesc": "In fullscreen camera view, tap the top-left 'Set Anchor' button to capture the current frame and enter calibration mode.",
   "tourRecordAnchorPointsTitle": "Track 6-Point Spatial Calibration",
-  "tourRecordAnchorPointsDesc": "Click sequentially to mark the 4 corner points and 2 midpoints on the frozen frame, or drag existing anchors to fine-tune, then tap 'Confirm Anchors'.",
-  "tourRecordAnchorPointsDescMobile": "Tap the anchor buttons ('Point 1' to 'Point 6') below to select a target point, then tap or drag on the fullscreen snapshot to position it, and tap 'Confirm Anchors'.",
-  "tourRecordDistanceDialogTitle": "Input Track Physical Distances",
-  "tourRecordDistanceDialogDesc": "Enter the actual physical distances in meters for the track (Left-to-Center and Center-to-Right), then tap 'Apply & Save'.",
+  "tourRecordAnchorPointsDesc": "Click the 4 corners in order on the frozen frame, then drag points 5 and 6 onto the marks you measured to (any point can be dragged to fine-tune), then tap 'Confirm Anchors'.",
+  "tourRecordAnchorPointsDescMobile": "Tap the corner buttons ('Point 1' to 'Point 4') below to select a corner, then tap or drag on the fullscreen snapshot to place it; then drag points 5 and 6 onto the marks you measured to, and tap 'Confirm Anchors'.",
+  "tourRecordDistanceDialogTitle": "Enter the Measured Distances",
+  "tourRecordDistanceDialogDesc": "Enter the distances you measured: point 1 to 5, point 5 to 2 and point 1 to 4 (metres), then tap 'Confirm & Apply'.",
   "tourRecordFullscreenRecordTitle": "Master: Fullscreen Synchronized Recording",
   "tourRecordFullscreenRecordDesc": "In fullscreen camera mode, the Master can directly click the bottom-right red recording button to start synchronized recording on all devices without returning to the main room screen.",
   "tourRecordAnchorDoneTitle": "Calibration Done & Return to Room",

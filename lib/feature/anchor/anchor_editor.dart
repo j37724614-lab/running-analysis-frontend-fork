@@ -6,7 +6,8 @@ import 'dart:ui';
 ///
 /// The user places the four corners: 1 top left, 2 top right, 3 bottom right, 4 bottom left. Points
 /// 5 and 6 then appear halfway along the top and the bottom edge. They stay on their edge: they
-/// slide along it, and keep their place on it when a corner moves.
+/// slide along it, and keep their place on it when a corner moves. The distances are measured to
+/// marks on the ground, so 5 and 6 have to be moved onto those marks before the points are ready.
 class AnchorEditor {
   AnchorEditor({required this.grabRadius});
 
@@ -23,6 +24,10 @@ class AnchorEditor {
   double _topRatio = 0.5;
   double _bottomRatio = 0.5;
 
+  // Whether points 5 and 6 were moved since they appeared halfway.
+  bool _topPlaced = false;
+  bool _bottomPlaced = false;
+
   /// On a touch screen: the point chosen with its button. The next tap or drag moves it, from
   /// anywhere on the picture.
   int? selected;
@@ -38,6 +43,17 @@ class AnchorEditor {
   /// All six points are placed.
   bool get isComplete => _points.length == 6;
 
+  /// Point [index] (0-5) is where the user put it: a corner once tapped, 5 and 6 once moved off the
+  /// middle onto the measured marks. Anchors loaded with all six points were placed before.
+  bool isPlaced(int index) => switch (index) {
+    4 => isComplete && _topPlaced,
+    5 => isComplete && _bottomPlaced,
+    _ => index < _points.length,
+  };
+
+  /// All six points are placed.
+  bool get isReady => isPlaced(4) && isPlaced(5);
+
   /// Starts from anchors set before, or from the four corners alone.
   void load(Iterable<Offset> anchors) {
     _points
@@ -48,18 +64,26 @@ class AnchorEditor {
     } else if (_points.length == 6) {
       _topRatio = _ratioOnEdge(_points[0], _points[1], _points[4]);
       _bottomRatio = _ratioOnEdge(_points[3], _points[2], _points[5]);
+      _topPlaced = true;
+      _bottomPlaced = true;
     }
   }
 
   void undo() {
     if (_points.isEmpty) return;
     // the middle points came with the fourth corner, so they go with it
+    if (isComplete) {
+      _topPlaced = false;
+      _bottomPlaced = false;
+    }
     _points.length = isComplete ? 3 : _points.length - 1;
     selected = _points.length;
   }
 
   void clear() {
     _points.clear();
+    _topPlaced = false;
+    _bottomPlaced = false;
     selected = 0;
   }
 
@@ -72,7 +96,7 @@ class AnchorEditor {
     final chosen = selected;
     if (isTouch && chosen != null) {
       _move(chosen, position);
-      if (_points.length < 4) selected = _points.length;
+      _chooseNext(after: chosen);
     } else if (!isComplete && _nearest(position) == null) {
       _move(_points.length, position);
     }
@@ -101,7 +125,22 @@ class AnchorEditor {
     _move(index, Offset(moved.dx.clamp(0.0, 1.0), moved.dy.clamp(0.0, 1.0)));
   }
 
-  void dragEnd() => _dragged = null;
+  void dragEnd() {
+    if (_dragged case final index?) _chooseNext(after: index);
+    _dragged = null;
+  }
+
+  /// On a touch screen the next touch moves the chosen point. After a point is placed, choose the
+  /// next one still to place: otherwise the fourth corner stays chosen, and dragging point 5 moves it.
+  void _chooseNext({required int after}) {
+    if (_points.length < 4) {
+      selected = _points.length;
+    } else if (after >= 3 && !isPlaced(4)) {
+      selected = 4;
+    } else if (after >= 3 && !isPlaced(5)) {
+      selected = 5;
+    }
+  }
 
   Offset _normalise(Offset position) => Offset(
     (position.dx / pictureSize.width).clamp(0.0, 1.0),
@@ -142,9 +181,11 @@ class AnchorEditor {
     } else if (isComplete && index == 4) {
       _topRatio = _ratioOnEdge(_points[0], _points[1], position);
       _points[4] = _points[0] + (_points[1] - _points[0]) * _topRatio;
+      _topPlaced = true;
     } else if (isComplete && index == 5) {
       _bottomRatio = _ratioOnEdge(_points[3], _points[2], position);
       _points[5] = _points[3] + (_points[2] - _points[3]) * _bottomRatio;
+      _bottomPlaced = true;
     }
   }
 
@@ -154,6 +195,8 @@ class AnchorEditor {
       ..add((_points[2] + _points[3]) / 2);
     _topRatio = 0.5;
     _bottomRatio = 0.5;
+    _topPlaced = false;
+    _bottomPlaced = false;
   }
 
   /// The place on the edge nearest to [position], as a ratio of the edge.

@@ -122,7 +122,7 @@ class LocalAnalysisAdapter
         message:
             'Local 分析在 ${lastStage.name} 階段超過 '
             '${_durationLabel(_nativeInactivityTimeout)}沒有收到進度或完成訊息，已自動停止。'
-            '請按「Retry Local」重試。',
+            '請按「重試 Local」重試。',
         errorCode: 'local_no_progress_timeout',
         retriable: true,
       );
@@ -211,7 +211,7 @@ class LocalAnalysisAdapter
                   error: error,
                   message:
                       'Local 分析已完成，但結果同步超過 ${_durationLabel(_syncTimeout)}沒有回應。'
-                      '結果檔已保留，可按「Retry Local」重試。',
+                      '結果檔已保留，可按「重試 Local」重試。',
                   bundlePath: bundlePath,
                   errorCode: 'sync_timeout',
                   retriable: true,
@@ -223,7 +223,7 @@ class LocalAnalysisAdapter
               events.add(
                 AnalysisEvent.failed(
                   error: error,
-                  message: 'Local 分析已完成，但結果同步失敗。結果檔已保留，可按「Retry Local」重試。',
+                  message: 'Local 分析已完成，但結果同步失敗。結果檔已保留，可按「重試 Local」重試。',
                   bundlePath: bundlePath,
                   errorCode: 'sync_failed',
                   retriable: true,

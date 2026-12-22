@@ -594,7 +594,7 @@ abstract class AppLocalizations {
   /// No description provided for @setAnchor.
   ///
   /// In zh, this message translates to:
-  /// **'設置錨點'**
+  /// **'設定錨點'**
   String get setAnchor;
 
   /// No description provided for @confirmAnchor.
@@ -624,25 +624,25 @@ abstract class AppLocalizations {
   /// No description provided for @distanceDialogSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'請輸入兩段跑道縱向距離與跑道寬度，以進行精確公尺換算：'**
+  /// **'照你在現場量的，填下面幾段的實際距離：'**
   String get distanceDialogSubtitle;
 
   /// No description provided for @distanceLeftToCenter.
   ///
   /// In zh, this message translates to:
-  /// **'左線 (1-4) 至中線 (5-6) 縱向距離 (m)'**
+  /// **'點 1 到點 5 的實際距離 (m)'**
   String get distanceLeftToCenter;
 
   /// No description provided for @distanceCenterToRight.
   ///
   /// In zh, this message translates to:
-  /// **'中線 (5-6) 至右線 (2-3) 縱向距離 (m)'**
+  /// **'點 5 到點 2 的實際距離 (m)'**
   String get distanceCenterToRight;
 
   /// No description provided for @runwayWidth.
   ///
   /// In zh, this message translates to:
-  /// **'跑道寬度 (m)'**
+  /// **'點 1 到點 4 的實際距離 (m)'**
   String get runwayWidth;
 
   /// No description provided for @boardOffsetDistance.
@@ -723,6 +723,48 @@ abstract class AppLocalizations {
   /// **'點 6 (中下)'**
   String get point6;
 
+  /// No description provided for @anchorCorner1.
+  ///
+  /// In zh, this message translates to:
+  /// **'點 1：{area}左上角'**
+  String anchorCorner1(String area);
+
+  /// No description provided for @anchorCorner2.
+  ///
+  /// In zh, this message translates to:
+  /// **'點 2：{area}右上角'**
+  String anchorCorner2(String area);
+
+  /// No description provided for @anchorCorner3.
+  ///
+  /// In zh, this message translates to:
+  /// **'點 3：{area}右下角'**
+  String anchorCorner3(String area);
+
+  /// No description provided for @anchorCorner4.
+  ///
+  /// In zh, this message translates to:
+  /// **'點 4：{area}左下角'**
+  String anchorCorner4(String area);
+
+  /// No description provided for @anchorAreaRunway.
+  ///
+  /// In zh, this message translates to:
+  /// **'跑道'**
+  String get anchorAreaRunway;
+
+  /// No description provided for @anchorAreaPit.
+  ///
+  /// In zh, this message translates to:
+  /// **'沙坑'**
+  String get anchorAreaPit;
+
+  /// No description provided for @anchorMoveMiddlePoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'把 5、6 拖到你量好的標記上'**
+  String get anchorMoveMiddlePoints;
+
   /// No description provided for @cameraNotAssigned.
   ///
   /// In zh, this message translates to:
@@ -768,13 +810,13 @@ abstract class AppLocalizations {
   /// No description provided for @controlGranted.
   ///
   /// In zh, this message translates to:
-  /// **'已取得控制權'**
+  /// **'已取得主控權'**
   String get controlGranted;
 
   /// No description provided for @controlDenied.
   ///
   /// In zh, this message translates to:
-  /// **'要求控制權被拒絕'**
+  /// **'要求主控權被拒絕'**
   String get controlDenied;
 
   /// No description provided for @connectionError.
@@ -888,7 +930,7 @@ abstract class AppLocalizations {
   /// No description provided for @anchorDialogTitle.
   ///
   /// In zh, this message translates to:
-  /// **'設置錨點 (相機 {index})'**
+  /// **'設定錨點 (相機 {index})'**
   String anchorDialogTitle(int index);
 
   /// No description provided for @selectAnchorToMark.
@@ -960,13 +1002,13 @@ abstract class AppLocalizations {
   /// No description provided for @guideDescription.
   ///
   /// In zh, this message translates to:
-  /// **'依序點擊畫面標記跑道四角點（左上、右上、右下、左下），中線點將自動計算產生，完成後可直接拖曳微調。'**
+  /// **'依序點擊畫面標記四個角（左上、右上、右下、左下），再把中間的 5、6 拖到你量好的標記上；任何一點都可以直接拖曳微調。'**
   String get guideDescription;
 
   /// No description provided for @guideDescriptionMobile.
   ///
   /// In zh, this message translates to:
-  /// **'點選下方「點 1 (左上)」至「點 6 (中下)」按鈕選定目標點，再點擊或拖曳畫面標註位置；中線點將自動計算，亦可手動微調。'**
+  /// **'點選下方「點 1 (左上)」至「點 4 (左下)」按鈕選定角落，再點擊或拖曳畫面標註位置；4 個角點完後，把中間的 5、6 拖到你量好的標記上。'**
   String get guideDescriptionMobile;
 
   /// No description provided for @noUnanalyzedSessions.
@@ -1056,7 +1098,7 @@ abstract class AppLocalizations {
   /// No description provided for @masterDevice.
   ///
   /// In zh, this message translates to:
-  /// **'主控裝置'**
+  /// **'主控手機'**
   String get masterDevice;
 
   /// No description provided for @masterDeviceDescription.
@@ -1122,13 +1164,13 @@ abstract class AppLocalizations {
   /// No description provided for @roleMaster.
   ///
   /// In zh, this message translates to:
-  /// **'主控端 (Master)'**
+  /// **'主控手機'**
   String get roleMaster;
 
   /// No description provided for @roleSlave.
   ///
   /// In zh, this message translates to:
-  /// **'錄影端 (Slave)'**
+  /// **'錄影手機'**
   String get roleSlave;
 
   /// No description provided for @recordOnlyMode.
@@ -1236,7 +1278,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomHost.
   ///
   /// In zh, this message translates to:
-  /// **'房主'**
+  /// **'主控手機'**
   String get roomHost;
 
   /// No description provided for @recordingInProgress.
@@ -1272,7 +1314,7 @@ abstract class AppLocalizations {
   /// No description provided for @waitingForControlApproval.
   ///
   /// In zh, this message translates to:
-  /// **'等待房主審核中...'**
+  /// **'等待主控手機審核中...'**
   String get waitingForControlApproval;
 
   /// No description provided for @leaveRoom.
@@ -1410,7 +1452,7 @@ abstract class AppLocalizations {
   /// No description provided for @pleaseSelectRunnerFirst.
   ///
   /// In zh, this message translates to:
-  /// **'請先選擇跑者'**
+  /// **'請先選擇選手'**
   String get pleaseSelectRunnerFirst;
 
   /// No description provided for @pleaseUploadAllVideos.
@@ -1704,13 +1746,13 @@ abstract class AppLocalizations {
   /// No description provided for @tourPlaybackRunnerTitle.
   ///
   /// In zh, this message translates to:
-  /// **'跑者選擇與切換'**
+  /// **'選手選擇與切換'**
   String get tourPlaybackRunnerTitle;
 
   /// No description provided for @tourPlaybackRunnerDesc.
   ///
   /// In zh, this message translates to:
-  /// **'點擊此處可下拉選擇欲查看的跑者，並載入該跑者的所有歷史分析紀錄。'**
+  /// **'點擊此處可下拉選擇欲查看的選手，並載入該選手的所有歷史分析紀錄。'**
   String get tourPlaybackRunnerDesc;
 
   /// No description provided for @tourPlaybackSidebarToggleTitle.
@@ -1734,7 +1776,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourPlaybackHistoryDesc.
   ///
   /// In zh, this message translates to:
-  /// **'列出該跑者的所有跑步分析場次，點擊可切換至不同紀錄。'**
+  /// **'列出該選手的所有跑步分析場次，點擊可切換至不同紀錄。'**
   String get tourPlaybackHistoryDesc;
 
   /// No description provided for @tourPlaybackMobileRecordTitle.
@@ -1746,7 +1788,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourPlaybackMobileRecordDesc.
   ///
   /// In zh, this message translates to:
-  /// **'點擊此卡片可開啟該跑者的歷史分析紀錄列表，切換至不同紀錄場次。'**
+  /// **'點擊此卡片可開啟該選手的歷史分析紀錄列表，切換至不同紀錄場次。'**
   String get tourPlaybackMobileRecordDesc;
 
   /// No description provided for @tourPlaybackPlayerTitle.
@@ -1800,49 +1842,49 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordMasterTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端：建立房間'**
+  /// **'主控手機：建立房間'**
   String get tourRecordMasterTitle;
 
   /// No description provided for @tourRecordMasterDesc.
   ///
   /// In zh, this message translates to:
-  /// **'欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。'**
+  /// **'要當主控手機的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。'**
   String get tourRecordMasterDesc;
 
   /// No description provided for @tourRecordSlaveTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機端：加入房間與機位'**
+  /// **'錄影手機：加入房間與機位'**
   String get tourRecordSlaveTitle;
 
   /// No description provided for @tourRecordSlaveDesc.
   ///
   /// In zh, this message translates to:
-  /// **'作為各視角相機的從機裝置，在此輸入主控端生成的房號並選擇負責的相機機位（如相機 2）後加入房間。'**
+  /// **'作為各視角相機的錄影手機，在此輸入主控手機生成的房號並選擇負責的相機機位（如相機 2）後加入房間。'**
   String get tourRecordSlaveDesc;
 
   /// No description provided for @tourRecordConfigTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端：參數配置與跑者設定'**
+  /// **'主控手機：參數配置與選手設定'**
   String get tourRecordConfigTitle;
 
   /// No description provided for @tourRecordConfigDesc.
   ///
   /// In zh, this message translates to:
-  /// **'主控端可指定跑者、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。'**
+  /// **'主控手機可指定選手、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。'**
   String get tourRecordConfigDesc;
 
   /// No description provided for @tourRecordLocalTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端：本機鏡頭錄影'**
+  /// **'主控手機：本機鏡頭錄影'**
   String get tourRecordLocalTitle;
 
   /// No description provided for @tourRecordLocalDesc.
   ///
   /// In zh, this message translates to:
-  /// **'主控端亦可作為其中一台相機機位參與錄影，開啟開關後可指派主控端鏡頭所負責的相機機位編號。'**
+  /// **'主控手機亦可作為其中一台相機機位參與錄影，開啟開關後可指派主控手機鏡頭所負責的相機機位編號。'**
   String get tourRecordLocalDesc;
 
   /// No description provided for @tourRecordDevicesTitle.
@@ -1854,7 +1896,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordDevicesDesc.
   ///
   /// In zh, this message translates to:
-  /// **'即時監控主控端與所有從機連線狀態。各相機裝置將手機水平橫放並完成跑道校正後，即會亮起綠燈代表已就緒。'**
+  /// **'即時監控主控手機與所有錄影手機連線狀態。各相機裝置將手機水平橫放並完成跑道校正後，即會亮起綠燈代表已就緒。'**
   String get tourRecordDevicesDesc;
 
   /// No description provided for @tourRecordCameraTitle.
@@ -1890,37 +1932,37 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordAnchorPointsDesc.
   ///
   /// In zh, this message translates to:
-  /// **'在凍結畫面上依序點擊標記跑道四角點與中線點（或直接拖曳既有錨點進行微調），確認 6 點標註完成後點擊「確認錨點」。'**
+  /// **'在凍結畫面上依序點擊四個角，再把中間的 5、6 拖到你量好的標記上（任何一點都可以直接拖曳微調），6 點都放好後點擊「確認錨點」。'**
   String get tourRecordAnchorPointsDesc;
 
   /// No description provided for @tourRecordAnchorPointsDescMobile.
   ///
   /// In zh, this message translates to:
-  /// **'點選下方「點 1 (左上)」至「點 6 (中下)」錨點按鈕切換目標，在全螢幕畫面上點擊或拖曳以精確標註跑道 6 個錨點，完成後點擊「確認錨點」。'**
+  /// **'點選下方「點 1 (左上)」至「點 4 (左下)」按鈕切換目標，在全螢幕畫面上點擊或拖曳標註四個角；接著把 5、6 拖到你量好的標記上，完成後點擊「確認錨點」。'**
   String get tourRecordAnchorPointsDescMobile;
 
   /// No description provided for @tourRecordDistanceDialogTitle.
   ///
   /// In zh, this message translates to:
-  /// **'設定跑道實際物理長度'**
+  /// **'填入現場量的實際距離'**
   String get tourRecordDistanceDialogTitle;
 
   /// No description provided for @tourRecordDistanceDialogDesc.
   ///
   /// In zh, this message translates to:
-  /// **'在此對話框中輸入跑道頂部（左至中）與底部（中至右）的真實公尺距離，點擊「套用並儲存」建立精確空間坐標系。'**
+  /// **'照現場量的，填點 1 到點 5、點 5 到點 2、點 1 到點 4 的實際距離（公尺），按「確認並套用」。'**
   String get tourRecordDistanceDialogDesc;
 
   /// No description provided for @tourRecordFullscreenRecordTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端：全螢幕同步錄影'**
+  /// **'主控手機：全螢幕同步錄影'**
   String get tourRecordFullscreenRecordTitle;
 
   /// No description provided for @tourRecordFullscreenRecordDesc.
   ///
   /// In zh, this message translates to:
-  /// **'主控端在全螢幕相機畫面下，亦可直接點擊右下角的紅色錄影按鈕啟動所有相機同步錄影，無需返回房間主畫面。'**
+  /// **'主控手機在全螢幕相機畫面下，亦可直接點擊右下角的紅色錄影按鈕啟動所有相機同步錄影，無需返回房間主畫面。'**
   String get tourRecordFullscreenRecordDesc;
 
   /// No description provided for @tourRecordAnchorDoneTitle.
@@ -1938,61 +1980,61 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordButtonTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機控制權與一鍵同步錄影'**
+  /// **'要求主控權與一鍵同步錄影'**
   String get tourRecordButtonTitle;
 
   /// No description provided for @tourRecordButtonDesc.
   ///
   /// In zh, this message translates to:
-  /// **'從機可隨時點擊「請求控制權」升級為主控端。全員就緒後由主控端一鍵發送同步錄影指令，錄影結束後所有相機並行自動上傳！'**
+  /// **'錄影手機可隨時點擊「要求主控權」升級為主控手機。全員就緒後由主控手機一鍵發送同步錄影指令，錄影結束後所有相機並行自動上傳！'**
   String get tourRecordButtonDesc;
 
   /// No description provided for @tourRecordMasterButtonTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端：一鍵同步錄影與並行上傳'**
+  /// **'主控手機：一鍵同步錄影與並行上傳'**
   String get tourRecordMasterButtonTitle;
 
   /// No description provided for @tourRecordMasterButtonDesc.
   ///
   /// In zh, this message translates to:
-  /// **'待所有機位設備皆完成校正並就緒（綠燈），由主控端點擊紅色「開始錄影」按鈕即可同步啟動所有相機，錄影結束後全機位自動並行上傳！'**
+  /// **'待所有機位設備皆完成校正並就緒（綠燈），由主控手機點擊紅色「開始錄影」按鈕即可同步啟動所有相機，錄影結束後全機位自動並行上傳！'**
   String get tourRecordMasterButtonDesc;
 
   /// No description provided for @tourRecordSlaveButtonTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機端：等待指令與請求控制權'**
+  /// **'錄影手機：等待指令與要求主控權'**
   String get tourRecordSlaveButtonTitle;
 
   /// No description provided for @tourRecordSlaveButtonDesc.
   ///
   /// In zh, this message translates to:
-  /// **'從機端將等待主控端發送同步錄影指令；若現場有需求，從機亦可點擊「請求控制權」升級為主控端接管全場控制！'**
+  /// **'錄影手機將等待主控手機發送同步錄影指令；若現場有需求，錄影手機亦可點擊「要求主控權」升級為主控手機接管全場控制！'**
   String get tourRecordSlaveButtonDesc;
 
   /// No description provided for @tourRecordSlaveCameraPosTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機端：更改相機機位'**
+  /// **'錄影手機：更改相機機位'**
   String get tourRecordSlaveCameraPosTitle;
 
   /// No description provided for @tourRecordSlaveCameraPosDesc.
   ///
   /// In zh, this message translates to:
-  /// **'從機加入房間後，若需切換負責的相機視角（例如改為相機 3），可在此下拉選單隨時切換，系統將即時同步更新機位配置。'**
+  /// **'錄影手機加入房間後，若需切換負責的相機視角（例如改為相機 3），可在此下拉選單隨時切換，系統將即時同步更新機位配置。'**
   String get tourRecordSlaveCameraPosDesc;
 
   /// No description provided for @tourRecordRequestControlTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機端：請求主控權'**
+  /// **'錄影手機：要求主控權'**
   String get tourRecordRequestControlTitle;
 
   /// No description provided for @tourRecordRequestControlDesc.
   ///
   /// In zh, this message translates to:
-  /// **'從機端完成空間校正並確認就緒後，將等待主控端發送錄影指令；若現場需要變更操作者，可點擊此按鈕向主控端「請求控制權」，經主控端確認同意後即可接管房間轉為主控端身份。'**
+  /// **'錄影手機完成空間校正並確認就緒後，將等待主控手機發送錄影指令；若現場需要變更操作者，可點擊此按鈕向主控手機「要求主控權」，經主控手機確認同意後即可接管房間轉為主控手機身份。'**
   String get tourRecordRequestControlDesc;
 
   /// No description provided for @tourRecordLeaveRoomTitle.
@@ -2004,7 +2046,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordLeaveRoomDesc.
   ///
   /// In zh, this message translates to:
-  /// **'點擊此按鈕可中斷目前房間連線並返回錄影首頁。若為主控端離開將會結束該房間連線，從機端離開則僅退出本機連線。'**
+  /// **'點擊此按鈕可中斷目前房間連線並返回錄影首頁。若為主控手機離開將會結束該房間連線，錄影手機離開則僅退出本機連線。'**
   String get tourRecordLeaveRoomDesc;
 
   /// No description provided for @tourRecordChoicePrompt.
@@ -2022,13 +2064,13 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordChoiceMaster.
   ///
   /// In zh, this message translates to:
-  /// **'僅看「主控端」'**
+  /// **'僅看「主控手機」'**
   String get tourRecordChoiceMaster;
 
   /// No description provided for @tourRecordChoiceSlave.
   ///
   /// In zh, this message translates to:
-  /// **'僅看「從機端 (Slave)」'**
+  /// **'僅看「錄影手機」'**
   String get tourRecordChoiceSlave;
 
   /// No description provided for @tourRecordRoomInfoTitle.
@@ -2040,19 +2082,19 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordRoomInfoDesc.
   ///
   /// In zh, this message translates to:
-  /// **'進入房間後，頂部清楚標示當前專屬「房間號碼」（提供其他相機裝置輸入加入）以及本機在此房間中的「目前身分」（主控端或從機端）。'**
+  /// **'進入房間後，頂部清楚標示當前專屬「房間號碼」（提供其他相機裝置輸入加入）以及本機在此房間中的「目前身分」（主控手機或錄影手機）。'**
   String get tourRecordRoomInfoDesc;
 
   /// No description provided for @tourRecordMasterRoomInfoDesc.
   ///
   /// In zh, this message translates to:
-  /// **'建立房間後生成專屬「房間號碼」，並標記為「主控端」身分。其他相機裝置輸入此房號即可加入此連線房間。'**
+  /// **'建立房間後生成專屬「房間號碼」，並標記為「主控手機」身分。其他相機裝置輸入此房號即可加入此連線房間。'**
   String get tourRecordMasterRoomInfoDesc;
 
   /// No description provided for @tourRecordSlaveRoomInfoDesc.
   ///
   /// In zh, this message translates to:
-  /// **'成功加入房間後，頂部顯示當前連線之「房間號碼」與「從機端」身分標籤，確認已正確連入主控端所建立之錄影房間。'**
+  /// **'成功加入房間後，頂部顯示當前連線之「房間號碼」與「錄影手機」身分標籤，確認已正確連入主控手機所建立之錄影房間。'**
   String get tourRecordSlaveRoomInfoDesc;
 
   /// No description provided for @tourRecordShareTitle.
@@ -2064,7 +2106,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordShareDesc.
   ///
   /// In zh, this message translates to:
-  /// **'主控端可點擊「分享房間」產生專屬 QR Code 供其他手機掃描，或點擊「複製連結」發送加入房間網址，其他裝置開啟後將自動進入此房間進行同步錄影。'**
+  /// **'主控手機可點擊「分享房間」產生專屬 QR Code 供其他手機掃描，或點擊「複製連結」發送加入房間網址，其他裝置開啟後將自動進入此房間進行同步錄影。'**
   String get tourRecordShareDesc;
 
   /// No description provided for @tourRecordInquiryTitle.
@@ -2076,7 +2118,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordInquirySubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端與從機端 (Slave) 的初始操作流程不同，請選擇您欲了解的角色模式：'**
+  /// **'主控手機與錄影手機的初始操作流程不同，請選擇您欲了解的角色模式：'**
   String get tourRecordInquirySubtitle;
 
   /// No description provided for @tourRecordInquiryBothTitle.
@@ -2088,7 +2130,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordInquiryBothDesc.
   ///
   /// In zh, this message translates to:
-  /// **'完整檢視主控端與從機端雙方的所有操作步驟與協作流程。'**
+  /// **'完整檢視主控手機與錄影手機雙方的所有操作步驟與協作流程。'**
   String get tourRecordInquiryBothDesc;
 
   /// No description provided for @tourRecordInquiryBothSteps.
@@ -2100,7 +2142,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordInquiryMasterTitle.
   ///
   /// In zh, this message translates to:
-  /// **'主控端流程 (Master)'**
+  /// **'主控手機流程'**
   String get tourRecordInquiryMasterTitle;
 
   /// No description provided for @tourRecordInquiryMasterDesc.
@@ -2118,13 +2160,13 @@ abstract class AppLocalizations {
   /// No description provided for @tourRecordInquirySlaveTitle.
   ///
   /// In zh, this message translates to:
-  /// **'從機端流程 (Slave)'**
+  /// **'錄影手機流程'**
   String get tourRecordInquirySlaveTitle;
 
   /// No description provided for @tourRecordInquirySlaveDesc.
   ///
   /// In zh, this message translates to:
-  /// **'輸入房號加入指定機位、確認設備就緒、跑道空間校正與隨時請求控制權。'**
+  /// **'輸入房號加入指定機位、確認設備就緒、跑道空間校正與隨時要求主控權。'**
   String get tourRecordInquirySlaveDesc;
 
   /// No description provided for @tourRecordInquirySlaveSteps.
@@ -2154,13 +2196,13 @@ abstract class AppLocalizations {
   /// No description provided for @tourUploadRunnerTitle.
   ///
   /// In zh, this message translates to:
-  /// **'跑者身分選取'**
+  /// **'選手身分選取'**
   String get tourUploadRunnerTitle;
 
   /// No description provided for @tourUploadRunnerDesc.
   ///
   /// In zh, this message translates to:
-  /// **'可切換「選擇現有跑者」從下拉清單快速選取，或切換「新增跑者」直接輸入跑者姓名建立新檔案。'**
+  /// **'可切換「選擇選手」從下拉清單快速選取，或切換「新增選手」直接輸入選手姓名建立新檔案。'**
   String get tourUploadRunnerDesc;
 
   /// No description provided for @tourUploadConfigTitle.
@@ -2250,7 +2292,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourUploadSepSelectDesc.
   ///
   /// In zh, this message translates to:
-  /// **'列出該跑者先前尚未上傳齊全的歷史場次（如已傳機位 1、尚缺機位 2 與 3），選取後即可接續補傳剩餘機位。'**
+  /// **'列出該選手先前尚未上傳齊全的歷史場次（如已傳機位 1、尚缺機位 2 與 3），選取後即可接續補傳剩餘機位。'**
   String get tourUploadSepSelectDesc;
 
   /// No description provided for @tourUploadSepCameraTitle.
@@ -2442,7 +2484,7 @@ abstract class AppLocalizations {
   /// No description provided for @allCamerasUploadedExternalNotice.
   ///
   /// In zh, this message translates to:
-  /// **'所有相機影片已全數上傳完畢！系統已自動為房主啟動 AI 運動學分析。'**
+  /// **'所有相機影片已全數上傳完畢！系統已自動開始 AI 運動學分析。'**
   String get allCamerasUploadedExternalNotice;
 
   /// No description provided for @uploadSuccessNotice.
@@ -2472,7 +2514,7 @@ abstract class AppLocalizations {
   /// No description provided for @selectRunnerOrEnterCodePrompt.
   ///
   /// In zh, this message translates to:
-  /// **'請先選擇跑者，或於上方輸入補傳代碼/連結'**
+  /// **'請先選擇選手，或於上方輸入補傳代碼/連結'**
   String get selectRunnerOrEnterCodePrompt;
 
   /// No description provided for @slowNetworkMode.
@@ -2646,7 +2688,7 @@ abstract class AppLocalizations {
   /// No description provided for @kickedByHost.
   ///
   /// In zh, this message translates to:
-  /// **'您已被房主移出房間'**
+  /// **'您已被主控手機移出房間'**
   String get kickedByHost;
 
   /// No description provided for @thisDevice.
@@ -2658,19 +2700,19 @@ abstract class AppLocalizations {
   /// No description provided for @hostPromptRotateAndAnchor.
   ///
   /// In zh, this message translates to:
-  /// **'房主已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！'**
+  /// **'主控手機已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！'**
   String get hostPromptRotateAndAnchor;
 
   /// No description provided for @hostPromptRotateOnly.
   ///
   /// In zh, this message translates to:
-  /// **'房主已嘗試啟動錄影，請將手機橫放以準備就緒！'**
+  /// **'主控手機已嘗試啟動錄影，請將手機橫放以準備就緒！'**
   String get hostPromptRotateOnly;
 
   /// No description provided for @hostPromptAnchorOnly.
   ///
   /// In zh, this message translates to:
-  /// **'房主已嘗試啟動錄影，請設定錨點以準備就緒！'**
+  /// **'主控手機已嘗試啟動錄影，請設定錨點以準備就緒！'**
   String get hostPromptAnchorOnly;
 
   /// No description provided for @cameraFpsNotReported.
@@ -2688,7 +2730,7 @@ abstract class AppLocalizations {
   /// No description provided for @hostChangedFps.
   ///
   /// In zh, this message translates to:
-  /// **'房主已將錄影 FPS 改為 {fps}，相機已自動切換'**
+  /// **'主控手機已將錄影 FPS 改為 {fps}，相機已自動切換'**
   String hostChangedFps(int fps);
 
   /// No description provided for @myActiveRooms.

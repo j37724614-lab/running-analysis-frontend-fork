@@ -57,7 +57,7 @@ class RecordNotices extends ConsumerWidget {
       if (next && previous != true) {
         _showRecordToast(
           context,
-          title: '房主離開了',
+          title: '主控手機離開了',
           description: hostGoneMessage(ref.read(recordControllerProvider)),
           type: ToastificationType.warning,
           seconds: 10,
@@ -125,7 +125,7 @@ _ErrorNotice _errorNotice(BuildContext context, String errorCode, RecordState cu
       isWarning: true,
       seconds: 6,
     ),
-    'masterLost' => (message: '房主離開超過 10 分鐘，伺服器已自動停止錄影', isWarning: true, seconds: 4),
+    'masterLost' => (message: '主控手機離開超過 10 分鐘，伺服器已自動停止錄影', isWarning: true, seconds: 4),
     'roomClosed' => (message: '房間閒置超過 1 小時，已自動關閉', isWarning: true, seconds: 4),
     final value when value.startsWith('cameraFailed:') => (
       message: _cameraFailedMessage(value),
@@ -159,7 +159,7 @@ String _cameraFailedMessage(String notice) {
   final parts = notice.split(':');
   final camera = parts[1];
   return switch (parts.length > 2 ? parts[2] : '') {
-    'uploadFailed' => '相機 $camera 上傳失敗：影片還在那台手機的待上傳佇列，網路恢復後按「通知所有裝置上傳」再傳',
+    'uploadFailed' => '相機 $camera 上傳失敗：影片還在那台手機的待上傳佇列，網路恢復後按「通知所有裝置開始上傳」再傳',
     'startFailed' || 'missedTake' => '相機 $camera 沒有開始錄影，這一趟不會自動分析，請停止後重錄',
     _ => '相機 $camera 這一趟沒有影片，不會自動分析，請重錄',
   };

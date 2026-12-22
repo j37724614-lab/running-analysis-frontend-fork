@@ -259,7 +259,7 @@ void main() {
   testWidgets('two yellow candidates can be selected with a single tap', (tester) async {
     final (container, key, ref) = await _preview(tester, boards: true);
     await _check(tester, ref, key);
-    expect(find.text('點選黃色踏板候選（2）'), findsOneWidget);
+    expect(find.text('點一下正確的踏板（2 個黃框）・不選會自動判斷'), findsOneWidget);
     final start = tester.getTopLeft(find.byKey(key));
     await tester.tapAt(start + const Offset(321, 110));
     await tester.pump();
@@ -274,7 +274,7 @@ void main() {
   testWidgets('manual taps lock the edge and the queue preserves both points', (tester) async {
     final (container, key, ref) = await _preview(tester);
     await _check(tester, ref, key);
-    expect(find.text('未找到踏板'), findsOneWidget);
+    expect(find.text('沒找到踏板・不選會自動判斷'), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.text('手動選板'));
       await Future<void>.delayed(const Duration(milliseconds: 100));

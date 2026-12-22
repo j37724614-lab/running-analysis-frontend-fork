@@ -206,8 +206,9 @@ class TakeoffBoardBadge extends ConsumerWidget {
     final count = choice?.candidates.length ?? 0;
     final (icon, label) = switch ((locked, count)) {
       (true, _) => (Icons.lock, '起跳線已鎖定'),
-      (_, > 0) => (Icons.touch_app, '點選黃色踏板候選（$count）'),
-      _ => (Icons.search, choice == null ? '正在找踏板' : '未找到踏板'),
+      // the server finds the board in the first frame when none is chosen here
+      (_, > 0) => (Icons.touch_app, '點一下正確的踏板（$count 個黃框）・不選會自動判斷'),
+      _ => (Icons.search, choice == null ? '正在找踏板' : '沒找到踏板・不選會自動判斷'),
     };
 
     Future<void> manual() async {

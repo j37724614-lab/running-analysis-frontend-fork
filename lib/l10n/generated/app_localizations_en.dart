@@ -276,17 +276,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get distanceDialogTitle => 'Actual Distance Setting (m)';
 
   @override
-  String get distanceDialogSubtitle =>
-      'Enter the two longitudinal runway distances and runway width for metric calibration:';
+  String get distanceDialogSubtitle => 'Enter the distances you measured on site:';
 
   @override
-  String get distanceLeftToCenter => 'Left (1-4) to Center (5-6) Longitudinal Distance (m)';
+  String get distanceLeftToCenter => 'Point 1 to point 5, measured (m)';
 
   @override
-  String get distanceCenterToRight => 'Center (5-6) to Right (2-3) Longitudinal Distance (m)';
+  String get distanceCenterToRight => 'Point 5 to point 2, measured (m)';
 
   @override
-  String get runwayWidth => 'Runway Width (m)';
+  String get runwayWidth => 'Point 1 to point 4, measured (m)';
 
   @override
   String get boardOffsetDistance => 'Take-off line to pit (m)';
@@ -327,6 +326,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get point6 => 'Point 6 (Bottom-Middle)';
+
+  @override
+  String anchorCorner1(String area) {
+    return 'Point 1: top-left corner of the $area';
+  }
+
+  @override
+  String anchorCorner2(String area) {
+    return 'Point 2: top-right corner of the $area';
+  }
+
+  @override
+  String anchorCorner3(String area) {
+    return 'Point 3: bottom-right corner of the $area';
+  }
+
+  @override
+  String anchorCorner4(String area) {
+    return 'Point 4: bottom-left corner of the $area';
+  }
+
+  @override
+  String get anchorAreaRunway => 'runway';
+
+  @override
+  String get anchorAreaPit => 'pit';
+
+  @override
+  String get anchorMoveMiddlePoints => 'Drag 5 and 6 onto the marks you measured to';
 
   @override
   String get cameraNotAssigned => 'Camera not assigned';
@@ -456,11 +484,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guideDescription =>
-      'Click sequentially to mark the 4 runway corners (TL, TR, BR, BL). Center points are auto-calculated. Drag markers on the canvas to fine-tune.';
+      'Click the 4 corners in order (TL, TR, BR, BL), then drag points 5 and 6 onto the marks you measured to. Any point can be dragged to fine-tune.';
 
   @override
   String get guideDescriptionMobile =>
-      'Select a target point (Point 1–Point 6) below, then tap or drag on the image to position it. Center points are auto-calculated and adjustable.';
+      'Select a corner (Point 1–Point 4) below, then tap or drag on the image to position it. After the 4 corners, drag points 5 and 6 onto the marks you measured to.';
 
   @override
   String get noUnanalyzedSessions => 'No unanalyzed records';
@@ -962,18 +990,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourRecordAnchorPointsDesc =>
-      'Click sequentially to mark the 4 corner points and 2 midpoints on the frozen frame, or drag existing anchors to fine-tune, then tap \'Confirm Anchors\'.';
+      'Click the 4 corners in order on the frozen frame, then drag points 5 and 6 onto the marks you measured to (any point can be dragged to fine-tune), then tap \'Confirm Anchors\'.';
 
   @override
   String get tourRecordAnchorPointsDescMobile =>
-      'Tap the anchor buttons (\'Point 1\' to \'Point 6\') below to select a target point, then tap or drag on the fullscreen snapshot to position it, and tap \'Confirm Anchors\'.';
+      'Tap the corner buttons (\'Point 1\' to \'Point 4\') below to select a corner, then tap or drag on the fullscreen snapshot to place it; then drag points 5 and 6 onto the marks you measured to, and tap \'Confirm Anchors\'.';
 
   @override
-  String get tourRecordDistanceDialogTitle => 'Input Track Physical Distances';
+  String get tourRecordDistanceDialogTitle => 'Enter the Measured Distances';
 
   @override
   String get tourRecordDistanceDialogDesc =>
-      'Enter the actual physical distances in meters for the track (Left-to-Center and Center-to-Right), then tap \'Apply & Save\'.';
+      'Enter the distances you measured: point 1 to 5, point 5 to 2 and point 1 to 4 (metres), then tap \'Confirm & Apply\'.';
 
   @override
   String get tourRecordFullscreenRecordTitle => 'Master: Fullscreen Synchronized Recording';

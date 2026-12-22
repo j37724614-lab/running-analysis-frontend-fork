@@ -89,7 +89,7 @@ class _AnchorPointTourPlaceholderDialogState extends State<AnchorPointTourPlaceh
                     const SizedBox(height: 16),
                     if (isTouchLayout(context)) ...[
                       AnchorPointButtons(
-                        placed: _pts.length,
+                        isPlaced: (i) => i < _pts.length,
                         selected: _selectedActivePointIdx,
                         onSelect: (i) => setState(() => _selectedActivePointIdx = i),
                       ),

@@ -74,4 +74,113 @@ void main() {
     final editor = _editor()..undo();
     expect(editor.points, isEmpty);
   });
+
+  group('points 5 and 6 must be moved to the measured marks', () {
+    AnchorEditor tapCorners() {
+      final editor = _editor();
+      for (final corner in const [
+        Offset(20, 20),
+        Offset(180, 20),
+        Offset(180, 80),
+        Offset(20, 80),
+      ]) {
+        editor
+          ..tapDown(corner)
+          ..tap(isTouch: false);
+      }
+      return editor;
+    }
+
+    void drag(AnchorEditor editor, Offset from, Offset to) => editor
+      ..dragStart(from, isTouch: false)
+      ..dragUpdate(to)
+      ..dragEnd();
+
+    test('the fourth corner leaves them in the middle, not ready', () {
+      final editor = tapCorners();
+      expect(editor.isComplete, isTrue);
+      expect(editor.isReady, isFalse);
+      drag(editor, const Offset(100, 20), const Offset(70, 20));
+      expect(editor.isReady, isFalse, reason: 'point 6 is still where the fourth corner left it');
+      drag(editor, const Offset(100, 80), const Offset(70, 80));
+      expect(editor.isReady, isTrue);
+    });
+
+    test('a touch places them with the buttons too', () {
+      final editor = tapCorners();
+      for (final (point, at) in const [(4, Offset(60, 20)), (5, Offset(60, 80))]) {
+        editor
+          ..selected = point
+          ..tapDown(at)
+          ..tap(isTouch: true);
+      }
+      expect(editor.isReady, isTrue);
+    });
+
+    test('anchors set before are ready; four corners alone are not', () {
+      expect(
+        _editor([..._corners, const Offset(0.3, 0.2), const Offset(0.3, 0.8)]).isReady,
+        isTrue,
+      );
+      expect(_editor(_corners).isReady, isFalse);
+      expect(_editor().isReady, isFalse);
+    });
+
+    test(
+      'moving a corner afterwards keeps them placed; taking the fourth corner back does not',
+      () {
+        final editor = tapCorners();
+        drag(editor, const Offset(100, 20), const Offset(70, 20));
+        drag(editor, const Offset(100, 80), const Offset(70, 80));
+        drag(editor, const Offset(20, 20), const Offset(24, 24));
+        expect(editor.isReady, isTrue);
+        editor
+          ..undo()
+          ..tapDown(const Offset(20, 80))
+          ..tap(isTouch: false);
+        expect(editor.isComplete, isTrue);
+        expect(editor.isReady, isFalse);
+      },
+    );
+
+    test('on a touch screen the fourth corner chooses 5, and 5 chooses 6', () {
+      final editor = _editor()..selected = 0;
+      for (final corner in const [
+        Offset(20, 20),
+        Offset(180, 20),
+        Offset(180, 80),
+        Offset(20, 80),
+      ]) {
+        editor
+          ..tapDown(corner)
+          ..tap(isTouch: true);
+      }
+      expect(editor.selected, 4, reason: 'a drag must move 5, not the fourth corner');
+      expect(editor.isPlaced(4), isFalse);
+      editor
+        ..dragStart(const Offset(100, 20), isTouch: true)
+        ..dragUpdate(const Offset(70, 20))
+        ..dragEnd();
+      expect(editor.points[3], const Offset(0.1, 0.8), reason: 'the fourth corner stays');
+      expect(editor.isPlaced(4), isTrue);
+      expect(editor.selected, 5);
+      editor
+        ..dragStart(const Offset(100, 80), isTouch: true)
+        ..dragUpdate(const Offset(70, 80))
+        ..dragEnd();
+      expect(editor.isReady, isTrue);
+    });
+
+    test('5 and 6 count as placed only once moved, each on its own', () {
+      final editor = tapCorners();
+      expect(
+        [for (var i = 0; i < 6; i++) editor.isPlaced(i)],
+        [true, true, true, true, false, false],
+      );
+      drag(editor, const Offset(100, 80), const Offset(70, 80));
+      expect([editor.isPlaced(4), editor.isPlaced(5)], [false, true]);
+      editor.clear();
+      expect(editor.isPlaced(0), isFalse);
+    });
+  });
 }

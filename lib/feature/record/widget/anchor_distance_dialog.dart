@@ -115,6 +115,8 @@ class _AnchorDistanceDialogState extends State<_AnchorDistanceDialog> {
                 l10n.distanceDialogSubtitle,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
+              const SizedBox(height: 10),
+              const Center(child: AnchorPointsSketch()),
               const SizedBox(height: 16),
               _DistanceField(
                 controller: _leftToMid,

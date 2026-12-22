@@ -339,7 +339,7 @@ class _UploadAllViewState extends ConsumerState<UploadAllView> {
                   TextButton(
                     onPressed: () =>
                         ref.read(analysisRunControllerProvider.notifier).retryFailedSide(),
-                    child: const Text('Retry Local'),
+                    child: Text(l10n.retryLocalAnalysis),
                   ),
                   TextButton(
                     onPressed: () async {

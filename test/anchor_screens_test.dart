@@ -54,22 +54,36 @@ void _testBothScreens(
 }
 
 void main() {
-  _testBothScreens('four taps and the measured sizes give six anchors', (screen) async {
-    await screen.open();
-    for (final corner in _corners) {
-      await screen.tap(corner.dx, corner.dy);
-    }
-    final result = (await screen.confirm())!;
+  _testBothScreens(
+    'four taps, 5 and 6 moved to the marks and the measured sizes give six anchors',
+    (screen) async {
+      await screen.open();
+      final l10n = screen.l10n;
+      expect(find.text(l10n.anchorCorner1(l10n.anchorAreaRunway)), findsOneWidget);
+      for (final corner in _corners) {
+        await screen.tap(corner.dx, corner.dy);
+      }
+      // 5 and 6 halfway are not the measured marks yet
+      expect(find.text(l10n.anchorMoveMiddlePoints), findsOneWidget);
+      final confirm = screen.tester.widget<AnchorConfirmButton>(find.byType(AnchorConfirmButton));
+      expect(confirm.onPressed, isNull);
 
-    _expectPoints(
-      [for (final p in result.points) Offset(p.x, p.y)],
-      [..._corners, const Offset(0.5, 0.3), const Offset(0.5, 0.7)],
-    );
-    expect(result.leftToMidDistanceM, 6.2);
-    expect(result.midToRightDistanceM, 3.1);
-    expect(result.runwayWidthM, 5.2);
-    expect(result.boardOffsetM, isNull);
-  });
+      // on a touch screen the fourth corner chooses 5, and 5 chooses 6
+      await screen.drag(const Offset(0.5, 0.3), const Offset(0.4, 0.3));
+      await screen.drag(const Offset(0.5, 0.7), const Offset(0.6, 0.7));
+      expect(find.text(l10n.anchorMoveMiddlePoints), findsNothing);
+      final result = (await screen.confirm())!;
+
+      _expectPoints(
+        [for (final p in result.points) Offset(p.x, p.y)],
+        [..._corners, const Offset(0.4, 0.3), const Offset(0.6, 0.7)],
+      );
+      expect(result.leftToMidDistanceM, 6.2);
+      expect(result.midToRightDistanceM, 3.1);
+      expect(result.runwayWidthM, 5.2);
+      expect(result.boardOffsetM, isNull);
+    },
+  );
 
   _testBothScreens(
     'a middle point slides along its edge and keeps its place on it',

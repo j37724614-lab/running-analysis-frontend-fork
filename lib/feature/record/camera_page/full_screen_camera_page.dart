@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/feature/anchor/anchor_editor.dart';
 import 'package:frontend/feature/anchor/anchor_widgets.dart';
+import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/record/camera_page/camera_loading_shimmer.dart';
 import 'package:frontend/feature/record/camera_page/camera_preview_stack.dart';
 import 'package:frontend/feature/record/camera_page/camera_role_badge.dart';
@@ -276,11 +277,11 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
   }
 
   Widget _buildAnchorOverlay() {
-    final labels = anchorLabels(context);
     final isTouch = isTouchLayout(context);
     final dragged = _editor.dragged;
     final state = ref.watch(recordControllerProvider);
     final role = cameraRoleInRoom(state, state.myCameraIndex);
+    final next = anchorNextStep(context, _editor, pit: role == LongJumpCameraRole.pit);
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (_, constraints) {
@@ -305,17 +306,13 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
                     look: _look,
                   ),
 
-                  if (!_editor.isComplete && dragged == null)
+                  if (next != null && dragged == null)
                     Positioned(
                       top: 20,
                       left: 0,
                       right: 0,
                       child: Center(
-                        child: AnchorNextBadge(
-                          text: labels[_editor.points.length],
-                          color: anchorColors[_editor.points.length],
-                          look: _look,
-                        ),
+                        child: AnchorNextBadge(text: next.text, color: next.color, look: _look),
                       ),
                     ),
 
@@ -472,14 +469,14 @@ class _FullScreenCameraPageState extends ConsumerState<FullScreenCameraPage> {
           look: _look,
         ),
         const Spacer(),
-        AnchorConfirmButton(onPressed: _editor.isComplete ? _confirmAnchor : null, look: _look),
+        AnchorConfirmButton(onPressed: _editor.isReady ? _confirmAnchor : null, look: _look),
       ],
     );
   }
 
   Widget _buildAnchorPointButton(int i) {
     final labels = anchorLabels(context);
-    final isSet = i < _editor.points.length;
+    final isSet = _editor.isPlaced(i);
     final isActive = _editor.selected == i;
     final color = anchorColors[i];
     final isAvailable = i < 4 || _editor.isComplete;

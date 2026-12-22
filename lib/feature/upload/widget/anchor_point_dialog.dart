@@ -137,7 +137,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog> {
   // ── Confirm / utility ──────────────────────────────────────
 
   bool get _canConfirm {
-    if (!_editor.isComplete) return false;
+    if (!_editor.isReady) return false;
     final t = double.tryParse(_topCtrl.text);
     final b = double.tryParse(_botCtrl.text);
     final w = double.tryParse(_widthCtrl.text);
@@ -192,7 +192,7 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog> {
 
                     if (isTouchLayout(context)) ...[
                       AnchorPointButtons(
-                        placed: placed,
+                        isPlaced: _editor.isPlaced,
                         selected: _editor.selected,
                         onSelect: (i) => setState(() => _editor.selected = i),
                       ),
@@ -219,7 +219,6 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog> {
 
   Widget _buildImageArea() {
     final l10n = context.l10n;
-    final labels = anchorLabels(context);
     final isTouch = isTouchLayout(context);
     final points = _editor.points;
     final dragged = _editor.dragged;
@@ -289,13 +288,18 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog> {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: _editor.isComplete
-                          ? const AnchorDragHint()
-                          : AnchorNextBadge(
-                              text: 'Pt ${points.length + 1}：${labels[points.length]}',
-                              color: anchorColors[points.length],
-                              look: _look,
-                            ),
+                      child: switch (anchorNextStep(
+                        context,
+                        _editor,
+                        pit: widget.suggestPitCorners,
+                      )) {
+                        null => const AnchorDragHint(),
+                        final next => AnchorNextBadge(
+                          text: next.text,
+                          color: next.color,
+                          look: _look,
+                        ),
+                      },
                     )
                   else
                     AnchorMagnifier(

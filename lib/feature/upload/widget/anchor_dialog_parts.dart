@@ -163,12 +163,13 @@ class AnchorDistanceField extends StatelessWidget {
 class AnchorPointButtons extends StatelessWidget {
   const AnchorPointButtons({
     super.key,
-    required this.placed,
+    required this.isPlaced,
     required this.selected,
     required this.onSelect,
   });
 
-  final int placed;
+  /// Whether point i (0-5) is placed: ticked on its button.
+  final bool Function(int i) isPlaced;
   final int? selected;
   final ValueChanged<int> onSelect;
 
@@ -217,10 +218,10 @@ class AnchorPointButtons extends StatelessWidget {
 
   Widget _button(BuildContext context, int i) {
     final labels = anchorLabels(context);
-    final isSet = i < placed;
+    final isSet = isPlaced(i);
     final isActive = selected == i;
     final color = anchorColors[i];
-    final isAvailable = i < 4 || placed == 6;
+    final isAvailable = i < 4 || isPlaced(3); // 5 and 6 come with the fourth corner
 
     return Opacity(
       opacity: isAvailable ? 1.0 : 0.4,

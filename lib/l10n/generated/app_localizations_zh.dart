@@ -260,7 +260,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recaptureSnapshot => '📷 重新擷取';
 
   @override
-  String get setAnchor => '設置錨點';
+  String get setAnchor => '設定錨點';
 
   @override
   String get confirmAnchor => '確認錨點';
@@ -275,16 +275,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get distanceDialogTitle => '實際距離設定 (公尺)';
 
   @override
-  String get distanceDialogSubtitle => '請輸入兩段跑道縱向距離與跑道寬度，以進行精確公尺換算：';
+  String get distanceDialogSubtitle => '照你在現場量的，填下面幾段的實際距離：';
 
   @override
-  String get distanceLeftToCenter => '左線 (1-4) 至中線 (5-6) 縱向距離 (m)';
+  String get distanceLeftToCenter => '點 1 到點 5 的實際距離 (m)';
 
   @override
-  String get distanceCenterToRight => '中線 (5-6) 至右線 (2-3) 縱向距離 (m)';
+  String get distanceCenterToRight => '點 5 到點 2 的實際距離 (m)';
 
   @override
-  String get runwayWidth => '跑道寬度 (m)';
+  String get runwayWidth => '點 1 到點 4 的實際距離 (m)';
 
   @override
   String get boardOffsetDistance => '起跳線到沙坑距離 (m)';
@@ -326,6 +326,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get point6 => '點 6 (中下)';
 
   @override
+  String anchorCorner1(String area) {
+    return '點 1：$area左上角';
+  }
+
+  @override
+  String anchorCorner2(String area) {
+    return '點 2：$area右上角';
+  }
+
+  @override
+  String anchorCorner3(String area) {
+    return '點 3：$area右下角';
+  }
+
+  @override
+  String anchorCorner4(String area) {
+    return '點 4：$area左下角';
+  }
+
+  @override
+  String get anchorAreaRunway => '跑道';
+
+  @override
+  String get anchorAreaPit => '沙坑';
+
+  @override
+  String get anchorMoveMiddlePoints => '把 5、6 拖到你量好的標記上';
+
+  @override
   String get cameraNotAssigned => '尚未分配相機編號';
 
   @override
@@ -351,10 +380,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectedStatus => '連線狀態';
 
   @override
-  String get controlGranted => '已取得控制權';
+  String get controlGranted => '已取得主控權';
 
   @override
-  String get controlDenied => '要求控制權被拒絕';
+  String get controlDenied => '要求主控權被拒絕';
 
   @override
   String connectionError(String error) {
@@ -414,7 +443,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String anchorDialogTitle(int index) {
-    return '設置錨點 (相機 $index)';
+    return '設定錨點 (相機 $index)';
   }
 
   @override
@@ -451,11 +480,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guide => '標註指引';
 
   @override
-  String get guideDescription => '依序點擊畫面標記跑道四角點（左上、右上、右下、左下），中線點將自動計算產生，完成後可直接拖曳微調。';
+  String get guideDescription => '依序點擊畫面標記四個角（左上、右上、右下、左下），再把中間的 5、6 拖到你量好的標記上；任何一點都可以直接拖曳微調。';
 
   @override
   String get guideDescriptionMobile =>
-      '點選下方「點 1 (左上)」至「點 6 (中下)」按鈕選定目標點，再點擊或拖曳畫面標註位置；中線點將自動計算，亦可手動微調。';
+      '點選下方「點 1 (左上)」至「點 4 (左下)」按鈕選定角落，再點擊或拖曳畫面標註位置；4 個角點完後，把中間的 5、6 拖到你量好的標記上。';
 
   @override
   String get noUnanalyzedSessions => '暫無未分析紀錄';
@@ -500,7 +529,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get policyLastUpdated => '最後更新日期';
 
   @override
-  String get masterDevice => '主控裝置';
+  String get masterDevice => '主控手機';
 
   @override
   String get masterDeviceDescription => '負責控制所有裝置的開始與結束錄影';
@@ -533,10 +562,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get currentRole => '目前身份';
 
   @override
-  String get roleMaster => '主控端 (Master)';
+  String get roleMaster => '主控手機';
 
   @override
-  String get roleSlave => '錄影端 (Slave)';
+  String get roleSlave => '錄影手機';
 
   @override
   String get recordOnlyMode => '純錄影';
@@ -590,7 +619,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get waitingForConnection => '等待連線中...';
 
   @override
-  String get roomHost => '房主';
+  String get roomHost => '主控手機';
 
   @override
   String get recordingInProgress => '正在錄影中...';
@@ -608,7 +637,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get takeControl => '取得主控權';
 
   @override
-  String get waitingForControlApproval => '等待房主審核中...';
+  String get waitingForControlApproval => '等待主控手機審核中...';
 
   @override
   String get leaveRoom => '離開房間';
@@ -683,7 +712,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraIndexNumber => '第幾個相機';
 
   @override
-  String get pleaseSelectRunnerFirst => '請先選擇跑者';
+  String get pleaseSelectRunnerFirst => '請先選擇選手';
 
   @override
   String get pleaseUploadAllVideos => '請上傳所有視頻';
@@ -834,10 +863,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourNavHelpDesc => '在任何畫面點擊「❓」即可重新啟動該頁面的步驟式操作說明。';
 
   @override
-  String get tourPlaybackRunnerTitle => '跑者選擇與切換';
+  String get tourPlaybackRunnerTitle => '選手選擇與切換';
 
   @override
-  String get tourPlaybackRunnerDesc => '點擊此處可下拉選擇欲查看的跑者，並載入該跑者的所有歷史分析紀錄。';
+  String get tourPlaybackRunnerDesc => '點擊此處可下拉選擇欲查看的選手，並載入該選手的所有歷史分析紀錄。';
 
   @override
   String get tourPlaybackSidebarToggleTitle => '側邊欄收摺與展開';
@@ -849,13 +878,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourPlaybackHistoryTitle => '歷史紀錄列表';
 
   @override
-  String get tourPlaybackHistoryDesc => '列出該跑者的所有跑步分析場次，點擊可切換至不同紀錄。';
+  String get tourPlaybackHistoryDesc => '列出該選手的所有跑步分析場次，點擊可切換至不同紀錄。';
 
   @override
   String get tourPlaybackMobileRecordTitle => '開啟歷史紀錄選單';
 
   @override
-  String get tourPlaybackMobileRecordDesc => '點擊此卡片可開啟該跑者的歷史分析紀錄列表，切換至不同紀錄場次。';
+  String get tourPlaybackMobileRecordDesc => '點擊此卡片可開啟該選手的歷史分析紀錄列表，切換至不同紀錄場次。';
 
   @override
   String get tourPlaybackPlayerTitle => '連續跑步影像播放器';
@@ -882,34 +911,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourPlaybackActionsDesc => '提供下載 PDF 跑步分析綜合報告、匯出 CSV 關節運動學原始數據，以及刪除此筆分析場次的功能。';
 
   @override
-  String get tourRecordMasterTitle => '主控端：建立房間';
+  String get tourRecordMasterTitle => '主控手機：建立房間';
 
   @override
-  String get tourRecordMasterDesc => '欲作為總控制端的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。';
+  String get tourRecordMasterDesc => '要當主控手機的裝置，在此設定預期參與的相機總數 (1~7 台)，點擊「建立錄影房間」生成專屬房號。';
 
   @override
-  String get tourRecordSlaveTitle => '從機端：加入房間與機位';
+  String get tourRecordSlaveTitle => '錄影手機：加入房間與機位';
 
   @override
-  String get tourRecordSlaveDesc => '作為各視角相機的從機裝置，在此輸入主控端生成的房號並選擇負責的相機機位（如相機 2）後加入房間。';
+  String get tourRecordSlaveDesc => '作為各視角相機的錄影手機，在此輸入主控手機生成的房號並選擇負責的相機機位（如相機 2）後加入房間。';
 
   @override
-  String get tourRecordConfigTitle => '主控端：參數配置與跑者設定';
+  String get tourRecordConfigTitle => '主控手機：參數配置與選手設定';
 
   @override
-  String get tourRecordConfigDesc => '主控端可指定跑者、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。';
+  String get tourRecordConfigDesc => '主控手機可指定選手、預期相機總數 (1~7 台)、幀率 (FPS) 與備註資訊。';
 
   @override
-  String get tourRecordLocalTitle => '主控端：本機鏡頭錄影';
+  String get tourRecordLocalTitle => '主控手機：本機鏡頭錄影';
 
   @override
-  String get tourRecordLocalDesc => '主控端亦可作為其中一台相機機位參與錄影，開啟開關後可指派主控端鏡頭所負責的相機機位編號。';
+  String get tourRecordLocalDesc => '主控手機亦可作為其中一台相機機位參與錄影，開啟開關後可指派主控手機鏡頭所負責的相機機位編號。';
 
   @override
   String get tourRecordDevicesTitle => '連線設備清單與機位就緒';
 
   @override
-  String get tourRecordDevicesDesc => '即時監控主控端與所有從機連線狀態。各相機裝置將手機水平橫放並完成跑道校正後，即會亮起綠燈代表已就緒。';
+  String get tourRecordDevicesDesc => '即時監控主控手機與所有錄影手機連線狀態。各相機裝置將手機水平橫放並完成跑道校正後，即會亮起綠燈代表已就緒。';
 
   @override
   String get tourRecordCameraTitle => '相機即時預覽與進入全螢幕';
@@ -928,23 +957,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tourRecordAnchorPointsDesc =>
-      '在凍結畫面上依序點擊標記跑道四角點與中線點（或直接拖曳既有錨點進行微調），確認 6 點標註完成後點擊「確認錨點」。';
+      '在凍結畫面上依序點擊四個角，再把中間的 5、6 拖到你量好的標記上（任何一點都可以直接拖曳微調），6 點都放好後點擊「確認錨點」。';
 
   @override
   String get tourRecordAnchorPointsDescMobile =>
-      '點選下方「點 1 (左上)」至「點 6 (中下)」錨點按鈕切換目標，在全螢幕畫面上點擊或拖曳以精確標註跑道 6 個錨點，完成後點擊「確認錨點」。';
+      '點選下方「點 1 (左上)」至「點 4 (左下)」按鈕切換目標，在全螢幕畫面上點擊或拖曳標註四個角；接著把 5、6 拖到你量好的標記上，完成後點擊「確認錨點」。';
 
   @override
-  String get tourRecordDistanceDialogTitle => '設定跑道實際物理長度';
+  String get tourRecordDistanceDialogTitle => '填入現場量的實際距離';
 
   @override
-  String get tourRecordDistanceDialogDesc => '在此對話框中輸入跑道頂部（左至中）與底部（中至右）的真實公尺距離，點擊「套用並儲存」建立精確空間坐標系。';
+  String get tourRecordDistanceDialogDesc =>
+      '照現場量的，填點 1 到點 5、點 5 到點 2、點 1 到點 4 的實際距離（公尺），按「確認並套用」。';
 
   @override
-  String get tourRecordFullscreenRecordTitle => '主控端：全螢幕同步錄影';
+  String get tourRecordFullscreenRecordTitle => '主控手機：全螢幕同步錄影';
 
   @override
-  String get tourRecordFullscreenRecordDesc => '主控端在全螢幕相機畫面下，亦可直接點擊右下角的紅色錄影按鈕啟動所有相機同步錄影，無需返回房間主畫面。';
+  String get tourRecordFullscreenRecordDesc =>
+      '主控手機在全螢幕相機畫面下，亦可直接點擊右下角的紅色錄影按鈕啟動所有相機同步錄影，無需返回房間主畫面。';
 
   @override
   String get tourRecordAnchorDoneTitle => '校正完成與返回房間';
@@ -953,43 +984,45 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRecordAnchorDoneDesc => '儲存後畫面回復即時相機預覽，左上角顯示綠色「錨點已設定」標籤。點擊右上角按鈕即可離開全螢幕返回房間。';
 
   @override
-  String get tourRecordButtonTitle => '從機控制權與一鍵同步錄影';
+  String get tourRecordButtonTitle => '要求主控權與一鍵同步錄影';
 
   @override
-  String get tourRecordButtonDesc => '從機可隨時點擊「請求控制權」升級為主控端。全員就緒後由主控端一鍵發送同步錄影指令，錄影結束後所有相機並行自動上傳！';
+  String get tourRecordButtonDesc =>
+      '錄影手機可隨時點擊「要求主控權」升級為主控手機。全員就緒後由主控手機一鍵發送同步錄影指令，錄影結束後所有相機並行自動上傳！';
 
   @override
-  String get tourRecordMasterButtonTitle => '主控端：一鍵同步錄影與並行上傳';
+  String get tourRecordMasterButtonTitle => '主控手機：一鍵同步錄影與並行上傳';
 
   @override
   String get tourRecordMasterButtonDesc =>
-      '待所有機位設備皆完成校正並就緒（綠燈），由主控端點擊紅色「開始錄影」按鈕即可同步啟動所有相機，錄影結束後全機位自動並行上傳！';
+      '待所有機位設備皆完成校正並就緒（綠燈），由主控手機點擊紅色「開始錄影」按鈕即可同步啟動所有相機，錄影結束後全機位自動並行上傳！';
 
   @override
-  String get tourRecordSlaveButtonTitle => '從機端：等待指令與請求控制權';
+  String get tourRecordSlaveButtonTitle => '錄影手機：等待指令與要求主控權';
 
   @override
-  String get tourRecordSlaveButtonDesc => '從機端將等待主控端發送同步錄影指令；若現場有需求，從機亦可點擊「請求控制權」升級為主控端接管全場控制！';
+  String get tourRecordSlaveButtonDesc =>
+      '錄影手機將等待主控手機發送同步錄影指令；若現場有需求，錄影手機亦可點擊「要求主控權」升級為主控手機接管全場控制！';
 
   @override
-  String get tourRecordSlaveCameraPosTitle => '從機端：更改相機機位';
+  String get tourRecordSlaveCameraPosTitle => '錄影手機：更改相機機位';
 
   @override
   String get tourRecordSlaveCameraPosDesc =>
-      '從機加入房間後，若需切換負責的相機視角（例如改為相機 3），可在此下拉選單隨時切換，系統將即時同步更新機位配置。';
+      '錄影手機加入房間後，若需切換負責的相機視角（例如改為相機 3），可在此下拉選單隨時切換，系統將即時同步更新機位配置。';
 
   @override
-  String get tourRecordRequestControlTitle => '從機端：請求主控權';
+  String get tourRecordRequestControlTitle => '錄影手機：要求主控權';
 
   @override
   String get tourRecordRequestControlDesc =>
-      '從機端完成空間校正並確認就緒後，將等待主控端發送錄影指令；若現場需要變更操作者，可點擊此按鈕向主控端「請求控制權」，經主控端確認同意後即可接管房間轉為主控端身份。';
+      '錄影手機完成空間校正並確認就緒後，將等待主控手機發送錄影指令；若現場需要變更操作者，可點擊此按鈕向主控手機「要求主控權」，經主控手機確認同意後即可接管房間轉為主控手機身份。';
 
   @override
   String get tourRecordLeaveRoomTitle => '離開房間';
 
   @override
-  String get tourRecordLeaveRoomDesc => '點擊此按鈕可中斷目前房間連線並返回錄影首頁。若為主控端離開將會結束該房間連線，從機端離開則僅退出本機連線。';
+  String get tourRecordLeaveRoomDesc => '點擊此按鈕可中斷目前房間連線並返回錄影首頁。若為主控手機離開將會結束該房間連線，錄影手機離開則僅退出本機連線。';
 
   @override
   String get tourRecordChoicePrompt => '請選擇欲說明的流程：';
@@ -998,48 +1031,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRecordChoiceBoth => '兩者皆看';
 
   @override
-  String get tourRecordChoiceMaster => '僅看「主控端」';
+  String get tourRecordChoiceMaster => '僅看「主控手機」';
 
   @override
-  String get tourRecordChoiceSlave => '僅看「從機端 (Slave)」';
+  String get tourRecordChoiceSlave => '僅看「錄影手機」';
 
   @override
   String get tourRecordRoomInfoTitle => '房間號碼與目前身分';
 
   @override
   String get tourRecordRoomInfoDesc =>
-      '進入房間後，頂部清楚標示當前專屬「房間號碼」（提供其他相機裝置輸入加入）以及本機在此房間中的「目前身分」（主控端或從機端）。';
+      '進入房間後，頂部清楚標示當前專屬「房間號碼」（提供其他相機裝置輸入加入）以及本機在此房間中的「目前身分」（主控手機或錄影手機）。';
 
   @override
-  String get tourRecordMasterRoomInfoDesc => '建立房間後生成專屬「房間號碼」，並標記為「主控端」身分。其他相機裝置輸入此房號即可加入此連線房間。';
+  String get tourRecordMasterRoomInfoDesc => '建立房間後生成專屬「房間號碼」，並標記為「主控手機」身分。其他相機裝置輸入此房號即可加入此連線房間。';
 
   @override
-  String get tourRecordSlaveRoomInfoDesc => '成功加入房間後，頂部顯示當前連線之「房間號碼」與「從機端」身分標籤，確認已正確連入主控端所建立之錄影房間。';
+  String get tourRecordSlaveRoomInfoDesc =>
+      '成功加入房間後，頂部顯示當前連線之「房間號碼」與「錄影手機」身分標籤，確認已正確連入主控手機所建立之錄影房間。';
 
   @override
   String get tourRecordShareTitle => '邀請相機加入（QR Code 與連結）';
 
   @override
   String get tourRecordShareDesc =>
-      '主控端可點擊「分享房間」產生專屬 QR Code 供其他手機掃描，或點擊「複製連結」發送加入房間網址，其他裝置開啟後將自動進入此房間進行同步錄影。';
+      '主控手機可點擊「分享房間」產生專屬 QR Code 供其他手機掃描，或點擊「複製連結」發送加入房間網址，其他裝置開啟後將自動進入此房間進行同步錄影。';
 
   @override
   String get tourRecordInquiryTitle => '請選擇欲導覽的錄影流程';
 
   @override
-  String get tourRecordInquirySubtitle => '主控端與從機端 (Slave) 的初始操作流程不同，請選擇您欲了解的角色模式：';
+  String get tourRecordInquirySubtitle => '主控手機與錄影手機的初始操作流程不同，請選擇您欲了解的角色模式：';
 
   @override
   String get tourRecordInquiryBothTitle => '兩者皆看 (完整流程)';
 
   @override
-  String get tourRecordInquiryBothDesc => '完整檢視主控端與從機端雙方的所有操作步驟與協作流程。';
+  String get tourRecordInquiryBothDesc => '完整檢視主控手機與錄影手機雙方的所有操作步驟與協作流程。';
 
   @override
   String get tourRecordInquiryBothSteps => '共 17 步驟';
 
   @override
-  String get tourRecordInquiryMasterTitle => '主控端流程 (Master)';
+  String get tourRecordInquiryMasterTitle => '主控手機流程';
 
   @override
   String get tourRecordInquiryMasterDesc => '建立房間、全域參數配置、監控各機位狀態、跑道空間校正與一鍵同步錄影。';
@@ -1048,10 +1082,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourRecordInquiryMasterSteps => '共 14 步驟';
 
   @override
-  String get tourRecordInquirySlaveTitle => '從機端流程 (Slave)';
+  String get tourRecordInquirySlaveTitle => '錄影手機流程';
 
   @override
-  String get tourRecordInquirySlaveDesc => '輸入房號加入指定機位、確認設備就緒、跑道空間校正與隨時請求控制權。';
+  String get tourRecordInquirySlaveDesc => '輸入房號加入指定機位、確認設備就緒、跑道空間校正與隨時要求主控權。';
 
   @override
   String get tourRecordInquirySlaveSteps => '共 11 步驟';
@@ -1066,10 +1100,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourUploadTabsDesc => '提供「一次上傳所有視角」（單人多機同步上傳）與「分批上傳」（各相機分別上傳或接續未完成紀錄）兩種工作模式。';
 
   @override
-  String get tourUploadRunnerTitle => '跑者身分選取';
+  String get tourUploadRunnerTitle => '選手身分選取';
 
   @override
-  String get tourUploadRunnerDesc => '可切換「選擇現有跑者」從下拉清單快速選取，或切換「新增跑者」直接輸入跑者姓名建立新檔案。';
+  String get tourUploadRunnerDesc => '可切換「選擇選手」從下拉清單快速選取，或切換「新增選手」直接輸入選手姓名建立新檔案。';
 
   @override
   String get tourUploadConfigTitle => '拍攝參數與錄影配置';
@@ -1117,7 +1151,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourUploadSepSelectTitle => '選擇紀錄（接續未完成場次）';
 
   @override
-  String get tourUploadSepSelectDesc => '列出該跑者先前尚未上傳齊全的歷史場次（如已傳機位 1、尚缺機位 2 與 3），選取後即可接續補傳剩餘機位。';
+  String get tourUploadSepSelectDesc => '列出該選手先前尚未上傳齊全的歷史場次（如已傳機位 1、尚缺機位 2 與 3），選取後即可接續補傳剩餘機位。';
 
   @override
   String get tourUploadSepCameraTitle => '當前相機機位選取';
@@ -1213,7 +1247,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sharedSessionBadge => '外部協同補傳';
 
   @override
-  String get allCamerasUploadedExternalNotice => '所有相機影片已全數上傳完畢！系統已自動為房主啟動 AI 運動學分析。';
+  String get allCamerasUploadedExternalNotice => '所有相機影片已全數上傳完畢！系統已自動開始 AI 運動學分析。';
 
   @override
   String get uploadSuccessNotice => '上傳完成通知';
@@ -1232,7 +1266,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get selectRunnerOrEnterCodePrompt => '請先選擇跑者，或於上方輸入補傳代碼/連結';
+  String get selectRunnerOrEnterCodePrompt => '請先選擇選手，或於上方輸入補傳代碼/連結';
 
   @override
   String get slowNetworkMode => '網路慢模式（背景／稍後上傳）';
@@ -1327,19 +1361,19 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get kickedByHost => '您已被房主移出房間';
+  String get kickedByHost => '您已被主控手機移出房間';
 
   @override
   String get thisDevice => '此裝置';
 
   @override
-  String get hostPromptRotateAndAnchor => '房主已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！';
+  String get hostPromptRotateAndAnchor => '主控手機已嘗試啟動錄影，請將手機橫放並設定錨點以準備就緒！';
 
   @override
-  String get hostPromptRotateOnly => '房主已嘗試啟動錄影，請將手機橫放以準備就緒！';
+  String get hostPromptRotateOnly => '主控手機已嘗試啟動錄影，請將手機橫放以準備就緒！';
 
   @override
-  String get hostPromptAnchorOnly => '房主已嘗試啟動錄影，請設定錨點以準備就緒！';
+  String get hostPromptAnchorOnly => '主控手機已嘗試啟動錄影，請設定錨點以準備就緒！';
 
   @override
   String get cameraFpsNotReported => 'FPS 未回報';
@@ -1351,7 +1385,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String hostChangedFps(int fps) {
-    return '房主已將錄影 FPS 改為 $fps，相機已自動切換';
+    return '主控手機已將錄影 FPS 改為 $fps，相機已自動切換';
   }
 
   @override

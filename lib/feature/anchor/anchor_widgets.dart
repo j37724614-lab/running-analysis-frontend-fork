@@ -1,6 +1,7 @@
 // What the anchors look like: the parts the upload dialog, its guided tour and the recording screen
 // draw the same way. The rules for placing and moving points are in anchor_editor.dart.
 import 'package:flutter/material.dart';
+import 'package:frontend/feature/anchor/anchor_editor.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
 /// Points 1–6: top left, top right, bottom right, bottom left, top middle, bottom middle.
@@ -16,6 +17,76 @@ const anchorColors = [
 List<String> anchorLabels(BuildContext context) {
   final l10n = context.l10n;
   return [l10n.point1, l10n.point2, l10n.point3, l10n.point4, l10n.point5, l10n.point6];
+}
+
+/// What to do next on the picture, for the badge above it; null once the points are ready. [pit]:
+/// the corners are the sand pit's (the long-jump pit camera), otherwise the runway's.
+({String text, Color color})? anchorNextStep(
+  BuildContext context,
+  AnchorEditor editor, {
+  required bool pit,
+}) {
+  final l10n = context.l10n;
+  if (editor.isReady) return null;
+  if (editor.isComplete) return (text: l10n.anchorMoveMiddlePoints, color: anchorColors[4]);
+  final corner = editor.points.length;
+  final cornerText = [
+    l10n.anchorCorner1,
+    l10n.anchorCorner2,
+    l10n.anchorCorner3,
+    l10n.anchorCorner4,
+  ];
+  final area = pit ? l10n.anchorAreaPit : l10n.anchorAreaRunway;
+  return (text: cornerText[corner](area), color: anchorColors[corner]);
+}
+
+/// A small sketch of the six numbered points, so the distances asked for (point 1 to point 5, ...)
+/// can be found without the picture.
+class AnchorPointsSketch extends StatelessWidget {
+  const AnchorPointsSketch({super.key});
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    // the field labels say the same in words
+    child: SizedBox(width: 220, height: 96, child: CustomPaint(painter: _SketchPainter())),
+  );
+}
+
+class _SketchPainter extends CustomPainter {
+  const _SketchPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    Offset at(double x, double y) => Offset(x * size.width, y * size.height);
+    final corners = [at(0.10, 0.16), at(0.92, 0.12), at(0.96, 0.84), at(0.05, 0.88)];
+    // 5 and 6 off the middle, as they are once moved onto the marks
+    final points = [
+      ...corners,
+      Offset.lerp(corners[0], corners[1], 0.4)!,
+      Offset.lerp(corners[3], corners[2], 0.4)!,
+    ];
+    final line = Paint()
+      ..color = Colors.white38
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    canvas
+      ..drawPath(Path()..addPolygon(corners, true), line)
+      ..drawLine(points[4], points[5], line);
+    for (final (i, point) in points.indexed) {
+      canvas.drawCircle(point, 9, Paint()..color = anchorColors[i]);
+      final label = TextPainter(
+        text: TextSpan(
+          text: '${i + 1}',
+          style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      label.paint(canvas, point - Offset(label.width / 2, label.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SketchPainter old) => false;
 }
 
 /// The lines between the six points, as (from, to, colour): left 4-1, right 2-3, top 1-5-2,

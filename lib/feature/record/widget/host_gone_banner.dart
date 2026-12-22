@@ -6,8 +6,8 @@ import 'package:frontend/feature/record/record_state.dart';
 
 /// What a phone is told when its room has had no host for a while.
 String hostGoneMessage(RecordState state) => state.status == RecordStatus.recording
-    ? '房主已離開房間，錄影仍在進行。要停止錄影，請先在其中一台按「取得主控權」。'
-    : '房主已離開房間。要繼續錄影，請在其中一台按「取得主控權」。';
+    ? '主控手機已離開房間，錄影仍在進行。要停止錄影，請先在其中一台按「取得主控權」。'
+    : '主控手機已離開房間。要繼續錄影，請在其中一台按「取得主控權」。';
 
 /// Shown while the room has no host; gone once a host is back or a phone takes control.
 class HostGoneBanner extends ConsumerWidget {
