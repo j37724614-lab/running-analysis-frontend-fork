@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
+import 'package:frontend/feature/trial_review/widget/pit_follow.dart';
 import 'package:frontend/feature/trial_review/widget/single_camera_panel.dart';
 import 'package:frontend/feature/trial_review/widget/trial_video_controller.dart';
 import 'package:frontend/feature/trial_review/widget/trial_review_error_view.dart';
@@ -40,6 +41,7 @@ class TripleVideoPanel extends ConsumerWidget {
           animation: controller,
           builder: (context, _) {
             final cams = controller.visibleCameras;
+            final follow = controller.pitFollow;
             return Column(
               // Reports its own size as "sum of children" rather than
               // "fill the incoming height constraint" -- safe either way:
@@ -53,7 +55,8 @@ class TripleVideoPanel extends ConsumerWidget {
               // height and crash.
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (controller.primaryCamera != null)
+                // With the pit camera already under the runway camera there is nothing to toggle.
+                if (controller.primaryCamera != null && follow == null)
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
@@ -176,11 +179,46 @@ class TripleVideoPanel extends ConsumerWidget {
                       }),
                     ),
                   ),
+                if (follow != null) ...[
+                  const SizedBox(height: 8),
+                  _PitFollowPanel(controller: controller, follow: follow),
+                ],
               ],
             );
           },
         );
       },
+    );
+  }
+}
+
+/// The pit camera under the runway camera, at the same moment: smaller, without its own controls
+/// (a click plays / pauses both, through the runway camera).
+class _PitFollowPanel extends StatelessWidget {
+  final TrialVideoPlaybackController controller;
+  final PitFollow follow;
+
+  const _PitFollowPanel({required this.controller, required this.follow});
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = SingleCameraPanel(
+      cameraIndex: follow.follower,
+      manager: controller.managers[follow.follower],
+      isActive: false,
+      onTogglePlayback: () => controller.toggleSingle(follow.leader),
+      fillAvailableHeight: false,
+      fullFrame: true,
+      speed: controller.speed,
+      showControls: false,
+      clickPlays: controller.managers[follow.leader],
+      label: context.l10n.reviewPitFollowLabel((follow.follower + 1).toString()),
+    );
+    return LayoutBuilder(
+      // Narrow screens need the whole width to see the landing.
+      builder: (context, box) => box.maxWidth < 600
+          ? panel
+          : Center(child: FractionallySizedBox(widthFactor: 0.75, child: panel)),
     );
   }
 }

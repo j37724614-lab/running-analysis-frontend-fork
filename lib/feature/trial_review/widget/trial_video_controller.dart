@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/playback/widget/video_player_controller.dart';
+import 'package:frontend/feature/trial_review/widget/pit_follow.dart';
 import 'package:frontend/utils/api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,7 +53,164 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     if (!_valid(fromCamera) || !_valid(toCamera)) return;
     handoffEnds[fromCamera] = fromEnd;
     handoffStarts[toCamera] = toStart;
+    _follow = PitFollow(
+      leader: fromCamera,
+      leaderAt: fromEnd,
+      follower: toCamera,
+      followerAt: toStart,
+    );
+    _muteFollower();
+    _syncFollower();
     notifyListeners();
+  }
+
+  PitFollow? _follow;
+
+  /// Two-camera long jump reviewed from the runway camera: the pit camera plays under it, at the same
+  /// moment (see [PitFollow]). Null otherwise -- the review camera then plays alone.
+  PitFollow? get pitFollow {
+    final handoff = _follow;
+    if (handoff == null || primaryCamera != handoff.leader || primaryCameraIsPit) return null;
+    return handoff.follower == managers.length - 1 ? handoff : null;
+  }
+
+  /// An action on the pit camera under the runway camera goes to the runway camera, which it follows.
+  int _receiverOf(int cameraIndex) {
+    final follow = pitFollow;
+    return follow != null && cameraIndex == follow.follower ? follow.leader : cameraIndex;
+  }
+
+  /// How far a playing pit camera may drift from the runway camera before it is moved back, and how
+  /// long a move is left to take effect before checking again.
+  static const Duration _maxDrift = Duration(milliseconds: 30);
+  static const Duration _driftSettle = Duration(milliseconds: 500);
+
+  /// About how long the browser takes to show a sought frame while playing (measured on the 12/21
+  /// videos): a playing pit camera is moved this much (at the current speed) ahead of the runway camera.
+  static const Duration _seekLatency = Duration(milliseconds: 100);
+
+  Duration _ahead(Duration position, Duration end) {
+    final target = position + _seekLatency * speed;
+    return target < end ? target : end;
+  }
+
+  /// While the runway camera plays, check this often: its own updates come only every few hundred ms.
+  static const Duration _followCheck = Duration(milliseconds: 50);
+  Timer? _followTimer;
+  bool _syncing = false;
+  bool _syncAgain = false;
+  Duration? _followerShown;
+  DateTime? _followerMovedAt;
+
+  /// Whether the pit camera was last told to play (see [_pause]).
+  bool _followerPlaying = false;
+
+  void _setFollowerPlaying(bool play) {
+    final follow = pitFollow;
+    if (follow == null || _followerPlaying == play) return;
+    _followerPlaying = play;
+    final manager = managers[follow.follower];
+    play ? manager.play() : manager.pause();
+  }
+
+  /// Pause one camera; the pit camera under the runway camera through [_setFollowerPlaying].
+  void _pause(int index) {
+    if (index == pitFollow?.follower) {
+      _setFollowerPlaying(false);
+    } else {
+      managers[index].pause();
+    }
+  }
+
+  void _pauseAll({int? except}) {
+    for (var i = 0; i < managers.length; i++) {
+      if (i != except) _pause(i);
+    }
+  }
+
+  /// The runway camera moved, started or stopped: follow it, checking often while it plays.
+  void _onLeaderTick(bool playing) {
+    if (playing) {
+      _followTimer ??= Timer.periodic(_followCheck, (_) => _syncFollower());
+    } else {
+      _followTimer?.cancel();
+      _followTimer = null;
+    }
+    _syncFollower();
+  }
+
+  /// Put the pit camera on the runway camera's moment: playing along while that moment is in the pit
+  /// window and the runway camera plays, otherwise paused on it (or on the window's start / end).
+  /// Calls arriving while one runs are folded into one more run.
+  Future<void> _syncFollower() async {
+    if (_syncing) {
+      _syncAgain = true;
+      return;
+    }
+    _syncing = true;
+    try {
+      do {
+        _syncAgain = false;
+        await _syncFollowerOnce();
+      } while (_syncAgain && !_disposed);
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  Future<void> _syncFollowerOnce() async {
+    final follow = pitFollow;
+    if (follow == null || _disposed) return;
+    final end = effectiveEnd(follow.follower);
+    if (end == null) return;
+    final leader = managers[follow.leader].controller;
+    final follower = follow.follower;
+    final manager = managers[follower];
+    // The player's own position is refreshed only every few hundred ms; ask it for the current one.
+    final leaderPosition = await leader.position ?? leader.value.position;
+    if (_disposed || pitFollow == null) return;
+    final frame = follow.frameAt(leaderPosition, end);
+    final now = DateTime.now();
+    if (leader.value.isPlaying && frame.playing) {
+      final moved = _followerMovedAt;
+      final settled = moved == null || now.difference(moved) >= _driftSettle;
+      // Start it, or restart it when it stopped by itself (the player pauses a video that ran to its end).
+      if (!_followerPlaying || settled && !manager.isPlaying) {
+        _moveFollower(follower, _ahead(frame.position, end), now);
+        _followerPlaying = false;
+        _setFollowerPlaying(true);
+        return;
+      }
+      if (!settled) return;
+      final position = await manager.controller.position;
+      if (_disposed || position == null) return;
+      if ((position - frame.position).abs() > _maxDrift) {
+        _moveFollower(follower, _ahead(frame.position, end), now);
+      }
+      return;
+    }
+    if (_followerPlaying) {
+      _setFollowerPlaying(false);
+      _followerShown = null;
+    }
+    final shown = _followerShown;
+    if (shown == null || (shown - frame.position).abs() > frameDuration ~/ 2) {
+      _moveFollower(follower, frame.position, now);
+    }
+  }
+
+  void _moveFollower(int follower, Duration position, DateTime now) {
+    _followerShown = position;
+    _followerMovedAt = now;
+    _lastPositions[follower] = position;
+    managers[follower].seek(position);
+  }
+
+  /// The pit camera plays on its own (no click starts it), which browsers allow only for muted
+  /// videos. The review videos carry no sound anyway.
+  void _muteFollower() {
+    final follow = pitFollow;
+    if (follow != null) managers[follow.follower].controller.setVolume(0);
   }
 
   bool get hasHandoff => handoffEnds.isNotEmpty;
@@ -66,6 +226,8 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     if (!_valid(cameraIndex) || primaryCamera == cameraIndex) return;
     primaryCamera = cameraIndex;
     activeIndex = cameraIndex;
+    _muteFollower();
+    _syncFollower();
     notifyListeners();
   }
 
@@ -115,6 +277,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   /// Pause and move one camera by [frames] frames (. and , on YouTube). Calls are queued, so holding
   /// the key steps frame by frame instead of reading a position that a previous step is still changing.
   Future<void> stepFrame(int cameraIndex, int frames) {
+    cameraIndex = _receiverOf(cameraIndex);
     _stepChain = _stepChain.then((_) => _stepFrameNow(cameraIndex, frames)).catchError((_) {});
     return _stepChain;
   }
@@ -122,9 +285,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   Future<void> _stepFrameNow(int cameraIndex, int frames) async {
     if (!_valid(cameraIndex)) return;
     mode = PlaybackMode.single;
-    for (final manager in managers) {
-      manager.pause();
-    }
+    _pauseAll();
     activeIndex = cameraIndex;
     final controller = managers[cameraIndex].controller;
     // value.position is refreshed on a timer and can lag right after a pause; ask the player.
@@ -201,11 +362,12 @@ class TrialVideoPlaybackController extends ChangeNotifier {
     // Only when playback crosses the limit (see toggleSingle: a replay waits for its seek to 0 first).
     if (limit != null && value.isPlaying && previous < limit && value.position >= limit) {
       // Stop at the attempt end; in sequential mode this also advances.
-      managers[index].pause();
+      _pause(index);
       managers[index].seek(limit);
       if (mode == PlaybackMode.sequential && index == activeIndex) _advanceSequential();
       return;
     }
+    if (index == pitFollow?.leader) _onLeaderTick(value.isPlaying);
     if (mode != PlaybackMode.sequential || index != activeIndex) return;
     final handoff = handoffEnds[index];
     if (handoff != null && value.isPlaying && previous < handoff && value.position >= handoff) {
@@ -224,7 +386,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   }
 
   void _advanceSequential() {
-    managers[activeIndex].pause();
+    _pause(activeIndex);
     if (activeIndex + 1 >= managers.length) {
       // Keep the replay workspace running continuously: after CAM3, restart
       // CAM1 rather than leaving the final camera parked at its last frame.
@@ -250,9 +412,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   void playSequential() {
     if (_disposed) return;
     mode = PlaybackMode.sequential;
-    for (final manager in managers) {
-      manager.pause();
-    }
+    _pauseAll();
     activeIndex = 0;
     _replay(0);
     notifyListeners();
@@ -261,26 +421,22 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   void playSingle(int cameraIndex) {
     if (!_valid(cameraIndex)) return;
     mode = PlaybackMode.single;
-    for (var i = 0; i < managers.length; i++) {
-      if (i == cameraIndex) continue;
-      managers[i].pause();
-    }
+    _pauseAll(except: cameraIndex);
     activeIndex = cameraIndex;
     managers[cameraIndex].play();
     notifyListeners();
   }
 
   void toggleSingle(int cameraIndex) {
+    cameraIndex = _receiverOf(cameraIndex);
     if (!_valid(cameraIndex)) return;
     final manager = managers[cameraIndex];
-    final wasPlaying = manager.controller.value.isPlaying;
+    final wasPlaying = manager.isPlaying;
 
     // An explicit per-camera action leaves sequential mode so pausing a
     // segment cannot automatically advance to the next camera.
     mode = PlaybackMode.single;
-    for (var i = 0; i < managers.length; i++) {
-      if (i != cameraIndex) managers[i].pause();
-    }
+    _pauseAll(except: cameraIndex);
     activeIndex = cameraIndex;
 
     if (wasPlaying) {
@@ -295,11 +451,17 @@ class TrialVideoPlaybackController extends ChangeNotifier {
 
   /// Show one moment of one camera (e.g. the take-off frame): pause everything, seek there.
   void seekTo(int cameraIndex, Duration position) {
+    final follow = pitFollow;
+    if (follow != null && cameraIndex == follow.follower) {
+      // e.g. a knee-angle point on the pit camera: show that moment on the runway camera.
+      cameraIndex = follow.leader;
+      position = follow.leaderTimeAt(position);
+      final end = effectiveEnd(cameraIndex);
+      if (end != null && position > end) position = end;
+    }
     if (!_valid(cameraIndex)) return;
     mode = PlaybackMode.single;
-    for (final manager in managers) {
-      manager.pause();
-    }
+    _pauseAll();
     activeIndex = cameraIndex;
     _lastPositions[cameraIndex] = position;
     managers[cameraIndex].seek(position);
@@ -349,8 +511,12 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   void pauseAll() {
     if (_disposed) return;
     mode = PlaybackMode.single;
-    for (final manager in managers) {
-      _pauseAndSync(manager);
+    for (var i = 0; i < managers.length; i++) {
+      if (i == pitFollow?.follower) {
+        _pause(i);
+      } else {
+        _pauseAndSync(managers[i]);
+      }
     }
     notifyListeners();
   }
@@ -370,6 +536,7 @@ class TrialVideoPlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _followTimer?.cancel();
     for (final manager in managers) {
       manager.dispose();
     }

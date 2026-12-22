@@ -253,7 +253,7 @@ class _VideoContentPlayerState extends ConsumerState<_VideoContentPlayer> {
                 data: (manager) {
                   return GestureDetector(
                     onTap: () {
-                      if (manager.controller.value.isPlaying) {
+                      if (manager.isPlaying) {
                         manager.pause();
                       } else {
                         manager.play();

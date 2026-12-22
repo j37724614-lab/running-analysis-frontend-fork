@@ -2033,6 +2033,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewApproachCameraOnly => '只看助跑機畫面';
 
   @override
+  String reviewPitFollowLabel(String camera) {
+    return 'Cam $camera・沙坑機・同步';
+  }
+
+  @override
   String get reviewSequentialHandoff => '連續播放（離板切換鏡頭）';
 
   @override

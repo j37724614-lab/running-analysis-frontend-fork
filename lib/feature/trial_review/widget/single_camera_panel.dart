@@ -57,6 +57,16 @@ class SingleCameraPanel extends StatefulWidget {
   final String? hint;
   final int hintSerial;
 
+  /// Badge text instead of "Cam n" (the speed is still added).
+  final String? label;
+
+  /// False: no control bar -- a camera that follows another one is driven from that one's bar.
+  final bool showControls;
+
+  /// The camera a click plays / pauses, when not this one (a camera following another one): the
+  /// flashed play / pause icon follows that camera.
+  final VideoControllerManager? clickPlays;
+
   const SingleCameraPanel({
     super.key,
     required this.cameraIndex,
@@ -72,6 +82,9 @@ class SingleCameraPanel extends StatefulWidget {
     this.onScrub,
     this.hint,
     this.hintSerial = 0,
+    this.label,
+    this.showControls = true,
+    this.clickPlays,
   });
 
   @override
@@ -140,7 +153,7 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
   }
 
   void _togglePlayback() {
-    final willPlay = !manager.controller.value.isPlaying;
+    final willPlay = !(widget.clickPlays ?? manager).isPlaying;
     widget.onTogglePlayback();
     final token = ++_flashToken;
     setState(() => _flash = willPlay ? Icons.play_arrow : Icons.pause);
@@ -174,6 +187,7 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
         ? (widget.fullFrame ? nativeHeight : nativeHeight * _kCropBottomFraction)
         : 0.0;
     final cropHeight = cropBottom - cropTop;
+    final name = widget.label ?? 'Cam ${cameraIndex + 1}';
     final aspectRatio = nativeWidth <= 0 || cropHeight <= 0 ? 16 / 9 : nativeWidth / cropHeight;
 
     final videoBox = ColoredBox(
@@ -299,9 +313,7 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                widget.speed == 1.0
-                    ? 'Cam ${cameraIndex + 1}'
-                    : 'Cam ${cameraIndex + 1} · ${_speedLabel(context, widget.speed)}',
+                widget.speed == 1.0 ? name : '$name · ${_speedLabel(context, widget.speed)}',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 12,
@@ -383,15 +395,16 @@ class _SingleCameraPanelState extends State<SingleCameraPanel> {
           fillAvailableHeight
               ? Expanded(child: videoBox)
               : AspectRatio(aspectRatio: aspectRatio, child: videoBox),
-          _VideoControlBar(
-            manager: manager,
-            endLimit: widget.endLimit,
-            onScrub: widget.onScrub,
-            onTogglePlayback: onTogglePlayback,
-            speed: widget.speed,
-            onSpeedChanged: widget.onSpeedChanged,
-            onStepFrame: widget.onStepFrame,
-          ),
+          if (widget.showControls)
+            _VideoControlBar(
+              manager: manager,
+              endLimit: widget.endLimit,
+              onScrub: widget.onScrub,
+              onTogglePlayback: onTogglePlayback,
+              speed: widget.speed,
+              onSpeedChanged: widget.onSpeedChanged,
+              onStepFrame: widget.onStepFrame,
+            ),
         ],
       ),
     );

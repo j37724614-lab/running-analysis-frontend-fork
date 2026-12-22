@@ -1005,6 +1005,15 @@
   "reviewShowApproachCamera": "顯示助跑機原始畫面",
   "reviewShowPitCamera": "顯示沙坑機畫面",
   "reviewApproachCameraOnly": "只看助跑機畫面",
+  "reviewPitFollowLabel": "Cam {camera}・沙坑機・同步",
+  "@reviewPitFollowLabel": {
+    "description": "Badge on the pit camera playing under the runway camera at the same moment.",
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
   "reviewSequentialHandoff": "連續播放（離板切換鏡頭）",
   "reviewLoopInOrder": "依序循環",
   "reviewPauseAll": "全部暫停",

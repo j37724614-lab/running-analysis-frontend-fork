@@ -737,6 +737,7 @@
   "reviewShowApproachCamera": "Show approach camera",
   "reviewShowPitCamera": "Show pit camera",
   "reviewApproachCameraOnly": "Show approach camera only",
+  "reviewPitFollowLabel": "Cam {camera} · pit · in sync",
   "reviewSequentialHandoff": "Sequential playback (switch at toe-off)",
   "reviewLoopInOrder": "Play in sequence",
   "reviewPauseAll": "Pause all",

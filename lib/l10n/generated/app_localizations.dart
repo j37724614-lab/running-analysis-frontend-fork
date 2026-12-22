@@ -3849,6 +3849,12 @@ abstract class AppLocalizations {
   /// **'只看助跑機畫面'**
   String get reviewApproachCameraOnly;
 
+  /// Badge on the pit camera playing under the runway camera at the same moment.
+  ///
+  /// In zh, this message translates to:
+  /// **'Cam {camera}・沙坑機・同步'**
+  String reviewPitFollowLabel(String camera);
+
   /// No description provided for @reviewSequentialHandoff.
   ///
   /// In zh, this message translates to:

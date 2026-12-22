@@ -2138,6 +2138,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewApproachCameraOnly => 'Show approach camera only';
 
   @override
+  String reviewPitFollowLabel(String camera) {
+    return 'Cam $camera · pit · in sync';
+  }
+
+  @override
   String get reviewSequentialHandoff => 'Sequential playback (switch at toe-off)';
 
   @override

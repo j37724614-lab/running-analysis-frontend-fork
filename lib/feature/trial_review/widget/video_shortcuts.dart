@@ -254,7 +254,7 @@ class _VideoShortcutsState extends ConsumerState<VideoShortcuts> {
         key == LogicalKeyboardKey.keyK ||
         character == 'k') {
       if (repeat) return KeyEventResult.handled; // holding the key must not flicker play/pause
-      final willPlay = !controller.managers[camera].controller.value.isPlaying;
+      final willPlay = !controller.managers[camera].isPlaying;
       controller.toggleSingle(camera);
       controller.showHint(willPlay ? context.l10n.reviewPlayHint : context.l10n.reviewPauseHint);
     } else if (key == LogicalKeyboardKey.arrowRight || character == '.' || character == '。') {

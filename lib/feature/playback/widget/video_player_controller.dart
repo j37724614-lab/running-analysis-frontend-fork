@@ -36,12 +36,28 @@ class VideoControllerManager {
     await controller.seekTo(Duration.zero);
   }
 
-  void play() {
-    controller.play();
-  }
+  /// Play and pause run one after the other. On the web a pause that arrives before the browser has
+  /// started playing rejects that play, and the player then marks the video broken for good (black,
+  /// length 0) -- quick clicks on play / pause did that.
+  Future<void> _playPauseQueue = Future.value();
+  int _queued = 0;
+  bool _playRequested = false;
 
-  void pause() {
-    controller.pause();
+  /// Playing, or about to: the last play / pause asked for while one is still queued (the player's
+  /// own isPlaying lags behind it), otherwise the player's state.
+  bool get isPlaying => _queued > 0 ? _playRequested : controller.value.isPlaying;
+
+  void play() => _queue(true);
+
+  void pause() => _queue(false);
+
+  void _queue(bool play) {
+    _playRequested = play;
+    _queued++;
+    _playPauseQueue = _playPauseQueue
+        .then((_) => play ? controller.play() : controller.pause())
+        .catchError((_) {})
+        .whenComplete(() => _queued--);
   }
 
   void dispose() {
