@@ -13,6 +13,25 @@ import 'package:frontend/feature/playback/shimmer/graph_list_shimmer.dart';
 import 'package:frontend/widget/processing_progress_widget.dart';
 import 'package:frontend/widget/rounded_box_widget.dart';
 
+/// Index of the last chart point at or before the video's [position], by the chart's own times in
+/// seconds (the server gives them on the playback video's clock); -1 before the first point. A
+/// chart that ends before the video stays on its last point instead of being stretched over the
+/// whole video.
+int lastPointIndexAt(List<double> times, Duration position) {
+  final seconds = position.inMicroseconds / Duration.microsecondsPerSecond;
+  var low = 0, high = times.length - 1, found = -1;
+  while (low <= high) {
+    final mid = (low + high) >> 1;
+    if (times[mid] <= seconds) {
+      found = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return found;
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 
 class GraphListView extends ConsumerWidget {
@@ -204,10 +223,9 @@ class _GraphSection extends StatelessWidget {
 
   // ── shared helpers ──────────────────────────────────────────────────────
 
-  int _currentIndex(List<FlSpot> spots) {
-    final progress = videoPlayback.position / videoPlayback.duration;
-    return (progress * (spots.length - 1)).floor().clamp(0, spots.length - 1);
-  }
+  int _currentIndex(List<FlSpot> spots) => lastPointIndexAt([
+    for (final spot in spots) spot.x,
+  ], Duration(milliseconds: videoPlayback.position));
 
   List<VerticalLine> _secondTicks(BuildContext context, List<double> xValues) => [
     for (double x = 1.0; x <= (xValues.lastOrNull ?? 0); x += 1.0)
