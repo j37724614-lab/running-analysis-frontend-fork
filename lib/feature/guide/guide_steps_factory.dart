@@ -141,19 +141,20 @@ class GuideStepsFactory {
           borderRadius: 25,
           padding: const EdgeInsets.all(4.0),
         ),
-        TourStep(
-          targetKey: GuideKeys.playbackChartsKey,
-          title: l10n.tourPlaybackChartsTitle,
-          description: l10n.tourPlaybackChartsDesc,
-          icon: Icons.show_chart,
-          borderRadius: 25,
-          padding: const EdgeInsets.all(4.0),
-        ),
+        // The left column top to bottom, then the charts on the right, as the page lays them out.
         TourStep(
           targetKey: GuideKeys.playbackActionsKey,
           title: l10n.tourPlaybackActionsTitle,
           description: l10n.tourPlaybackActionsDesc,
           icon: Icons.assignment_outlined,
+          borderRadius: 25,
+          padding: const EdgeInsets.all(4.0),
+        ),
+        TourStep(
+          targetKey: GuideKeys.playbackChartsKey,
+          title: l10n.tourPlaybackChartsTitle,
+          description: l10n.tourPlaybackChartsDesc,
+          icon: Icons.show_chart,
           borderRadius: 25,
           padding: const EdgeInsets.all(4.0),
         ),

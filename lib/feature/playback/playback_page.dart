@@ -19,6 +19,7 @@ import 'package:frontend/feature/playback/widget/runner_history_view.dart';
 import 'package:frontend/feature/playback/widget/video_info_view.dart';
 import 'package:frontend/feature/playback/widget/session_actions_view.dart';
 import 'package:frontend/feature/playback/widget/comparison_report_view.dart';
+import 'package:frontend/feature/playback/widget/playback_details.dart';
 import 'package:frontend/widget/rounded_box_widget.dart';
 import 'package:frontend/feature/playback/shimmer/runner_dropdown_shimmer.dart';
 import 'package:intl/intl.dart';
@@ -270,29 +271,24 @@ class _PlaybackPageState extends ConsumerState<PlaybackPage> {
                               slivers: [
                                 SliverPadding(
                                   padding: const EdgeInsets.all(12),
-                                  sliver: SliverMasonryGrid(
-                                    mainAxisSpacing: 12,
-                                    crossAxisSpacing: 12,
-                                    gridDelegate:
-                                        const SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: 2,
-                                        ),
-                                    delegate: SliverChildListDelegate([
-                                      if (activeSession?.comparisonGroupId != null)
-                                        ComparisonReportView(
-                                          comparisonGroupId: activeSession!.comparisonGroupId!,
-                                        ),
-                                      VideoPlayerView(key: GuideKeys.playbackPlayerKey),
-                                      GraphListView(key: GuideKeys.playbackChartsKey),
-                                      RoundedBoxWidget(
+                                  sliver: SliverToBoxAdapter(
+                                    child: PlaybackDetails(
+                                      comparison: activeSession?.comparisonGroupId == null
+                                          ? null
+                                          : ComparisonReportView(
+                                              comparisonGroupId: activeSession!.comparisonGroupId!,
+                                            ),
+                                      video: VideoPlayerView(key: GuideKeys.playbackPlayerKey),
+                                      charts: GraphListView(key: GuideKeys.playbackChartsKey),
+                                      info: RoundedBoxWidget(
                                         key: GuideKeys.playbackInfoKey,
                                         child: const VideoInfoView(),
                                       ),
-                                      RoundedBoxWidget(
+                                      actions: RoundedBoxWidget(
                                         key: GuideKeys.playbackActionsKey,
                                         child: const SessionActionsView(),
                                       ),
-                                    ]),
+                                    ),
                                   ),
                                 ),
                               ],
