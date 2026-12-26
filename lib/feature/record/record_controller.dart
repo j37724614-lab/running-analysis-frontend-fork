@@ -48,6 +48,8 @@ class RecordController extends StateNotifier<RecordState> {
   }) : _connectChannel = connectChannel ?? WebSocketChannel.connect,
        _readFreeStorage = readFreeStorage ?? readFreeStorageBytes,
        super(RecordState()) {
+    _checkedState = state;
+    addListener(_keepTakeoffLineReported, fireImmediately: false);
     _ref.listen<AnalysisRunState>(analysisRunControllerProvider, _onAnalysisRunChanged);
     unawaited(_restoreUploadQueue());
     unawaited(_loadDeviceName());
@@ -158,196 +160,212 @@ class RecordController extends StateNotifier<RecordState> {
     if (!RecordMessageType.values.asNameMap().containsKey(json['type'])) return;
     final msg = RecordMessage.fromJson(json);
 
+    final data = msg.data;
     switch (msg.type) {
       case RecordMessageType.roomStatus:
-        final wasReconnecting = state.isReconnecting;
-        final roomId = msg.data['roomId'];
-        final membersJson = msg.data['members'] as List;
-        final members = membersJson.map((e) => RecordMember.fromJson(e)).toList();
-        final justConnected =
-            state.status == RecordStatus.idle || state.status == RecordStatus.connecting;
-        final newStatus = justConnected ? RecordStatus.ready : state.status;
-        final wasPaused = state.pauseAutoUpload;
-        final wasRecordOnly = state.recordOnly;
-        final expectedCount =
-            (msg.data['expectedCameraCount'] as int?) ?? state.expectedCameraCount;
-        // A camera position beyond the room's camera count (e.g. camera 3 in a 2-camera room).
-        final isInvalidCameraIndex =
-            state.myCameraIndex != null &&
-            expectedCount > 0 &&
-            (state.myCameraIndex! < 0 || state.myCameraIndex! >= expectedCount);
-        state = state.copyWith(
-          status: newStatus,
-          roomId: roomId,
-          members: members,
-          expectedCameraCount: expectedCount,
-          clearMyCameraIndex: isInvalidCameraIndex,
-          error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
-          slowNetworkMode: msg.data['slowNetworkMode'] ?? state.slowNetworkMode,
-          pauseAutoUpload: msg.data['pauseAutoUpload'] ?? state.pauseAutoUpload,
-          // not during a take, which keeps the mode it started with
-          recordOnly: state.status == RecordStatus.recording
-              ? null
-              : msg.data['recordOnly'] == true,
-          // the room's 跳遠模式, known before the first take; a server that does not say keeps it
-          isLongJump: state.status == RecordStatus.recording ? null : msg.data['isLongJump'],
-          myMemberId: msg.data['myMemberId'],
-          takeResults: TakeResult.listFromJson(msg.data['takeResults']),
-        );
-        // a record-only room needs no anchors: a camera may be ready now, or no longer
-        if (state.recordOnly != wasRecordOnly && state.myCameraIndex != null) {
-          updateReadyStatus(state.cameraIsReady);
-        }
-        if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
-        _followRoomRecording(msg.data, joined: justConnected || wasReconnecting);
-        if (justConnected || wasReconnecting) _startStorageChecks();
-        if (state.isReconnecting) _onRejoined();
-        if (justConnected) _sendCameraSpecs();
-        if (justConnected) {
-          _clock.reset();
-          _startClockSync();
-        }
-        // The host's FPS: cameras follow it before recording, so they open at the chosen rate.
-        // The camera switches by itself and keeps its anchor; only a change after joining is
-        // announced.
-        final roomFps = msg.data['fps'];
-        if (roomFps is int && state.role != RecordRole.master && roomFps != state.fps) {
-          setFps(roomFps);
-          if (!justConnected) {
-            state = state.copyWith(fpsChangedNoticeTick: state.fpsChangedNoticeTick + 1);
-          }
-        }
-        if (wasPaused && !state.pauseAutoUpload) unawaited(_processUploadQueue());
-        if (state.role == RecordRole.master) _rememberHostRoom();
-        _watchForHost();
-        break;
+        _onRoomStatus(data);
       case RecordMessageType.startRecording:
-        _scheduledStartTime = parseServerTime(msg.data['scheduledStartTime']);
-        _scheduledStopTime = null;
-        final requestedMode = AnalysisMode.values.where(
-          (mode) => mode.name == msg.data['analysisMode'],
-        );
-        state = state.copyWith(
-          status: RecordStatus.recording,
-          runnerId: msg.data['runnerId'],
-          runnerName: msg.data['runnerName'],
-          fps: msg.data['fps'] ?? 60,
-          note: msg.data['note'] ?? '',
-          isLongJump: msg.data['isLongJump'] ?? false,
-          recordOnly: msg.data['recordOnly'] ?? state.recordOnly,
-          runningDirection: RunningDirection.normalize(msg.data['runningDirection']),
-          analysisMode: requestedMode.isEmpty ? state.analysisMode : requestedMode.first,
-          recordingSessionId: msg.data['recordingSessionId'],
-          recordedAt: DateTime.now(),
-          clearSharedRunSessionId: true,
-          isAllUploaded: false,
-          // each camera keeps the angle it starts at: earlier moves no longer matter
-          cameraLevelShifts: const {},
-        );
-        break;
+        _onStartRecording(data);
       case RecordMessageType.stopRecording:
-        _applyStop(msg.data);
-        break;
+        _applyStop(data);
       case RecordMessageType.triggerQueueUpload:
         state = state.copyWith(pauseAutoUpload: false);
         uploadAllQueued();
-        break;
       case RecordMessageType.uploadComplete:
-        // another take's videos (an earlier take finishing during this one): nothing to do here
-        if (msg.data['runSessionId'] != state.recordingSessionId) break;
-        final isAllUploaded = msg.data['isAllUploaded'] == true;
-        state = state.copyWith(
-          sharedRunSessionId: msg.data['runSessionId'],
-          runnerId: msg.data['runnerId'] ?? state.runnerId,
-          isAllUploaded: isAllUploaded,
-          status: isAllUploaded ? RecordStatus.ready : state.status,
-        );
-        break;
+        _onUploadComplete(data);
       case RecordMessageType.cameraFailed:
-        _onCameraFailed(msg.data);
-        break;
+        _onCameraFailed(data);
       case RecordMessageType.controlRequest:
-        state = state.copyWith(pendingControlRequestFrom: msg.data['requesterId']);
-        break;
+        state = state.copyWith(pendingControlRequestFrom: data['requesterId']);
       case RecordMessageType.controlGranted:
-        state = state.copyWith(
-          role: RecordRole.master,
-          hostGone: false,
-          isWaitingForControlApproval: false,
-          // the last take left the former host's mode here, which this phone may not offer
-          analysisMode: _ref.read(localAnalysisFeatureEnabledProvider)
-              ? state.analysisMode
-              : AnalysisMode.server,
-        );
-        break;
+        _onControlGranted();
       case RecordMessageType.controlRevoked:
-        unawaited(LastHostRoomStore.clear());
-        // a host that filmed nothing goes on watching the cameras (the server makes it a monitor)
-        state = state.copyWith(
-          role: state.myCameraIndex == null ? RecordRole.monitor : RecordRole.slave,
-          isRecordingEnabled: false,
-        );
-        break;
+        _onControlRevoked();
       case RecordMessageType.controlRejected:
         state = state.copyWith(
           isWaitingForControlApproval: false,
-          error: msg.data['message'] ?? 'controlDenied',
+          error: data['message'] ?? 'controlDenied',
         );
-        break;
       case RecordMessageType.notifyNotReady:
-        // The host tried to start recording; prompt this camera if it is not ready yet.
-        final isCamera = state.role == RecordRole.slave && state.myCameraIndex != null;
-        if (isCamera && !state.cameraIsReady) {
-          state = state.copyWith(notReadyAlertTick: state.notReadyAlertTick + 1);
-        }
-        break;
+        _onNotifyNotReady();
       case RecordMessageType.sync:
-        _onClockProbeReply(msg.data);
-        break;
+        _onClockProbeReply(data);
       case RecordMessageType.cameraPreview:
-        _onCameraPreview(msg.data);
-        break;
+        _onCameraPreview(data);
       case RecordMessageType.levelAlert:
-        // older Apps also alert between takes, while the cameras are being moved on purpose
-        if (msg.data['isRecording'] != true) break;
-        final cameraIndex = msg.data['cameraIndex'];
-        final drift = (msg.data['driftDegrees'] as num?)?.toDouble();
-        state = state.copyWith(
-          levelAlert: CameraLevelAlert(
-            cameraIndex: cameraIndex is int ? cameraIndex : null,
-            driftDegrees: drift,
-            isRecording: msg.data['isRecording'] == true,
-          ),
-          cameraLevelShifts: cameraIndex is int && drift != null
-              ? {...state.cameraLevelShifts, cameraIndex: drift}
-              : null,
-        );
-        break;
+        _onLevelAlert(data);
       case RecordMessageType.kicked:
-        leaveRoom();
-        state = state.copyWith(error: msg.data['message'] ?? 'kickedByHost');
-        break;
+        _leaveBecause(data['message'] ?? 'kickedByHost');
       case RecordMessageType.roomClosed:
         // nobody recorded in the room for an hour: the server closed it and hangs up
-        leaveRoom();
-        state = state.copyWith(error: 'roomClosed');
-        break;
+        _leaveBecause('roomClosed');
       case RecordMessageType.error:
-        if (state.isReconnecting && msg.data['code'] == 'roomNotFound') {
-          _onRoomGone();
-          break;
-        }
-        state = state.copyWith(
-          status: RecordStatus.idle,
-          isReconnecting: false,
-          error: msg.data['message'],
-          clearRoomId: true,
-          clearMembers: true,
-        );
-        break;
+        _onServerError(data);
       default:
         break;
     }
+  }
+
+  /// The room as the server knows it: sent on joining and on every change in the room.
+  void _onRoomStatus(Map<String, dynamic> data) {
+    final before = state;
+    final justConnected =
+        before.status == RecordStatus.idle || before.status == RecordStatus.connecting;
+    final arrived = justConnected || before.isReconnecting;
+    _takeOverRoomStatus(data, justConnected: justConnected);
+
+    // a record-only room needs no anchors: a camera may be ready now, or no longer
+    if (state.recordOnly != before.recordOnly && state.myCameraIndex != null) {
+      updateReadyStatus(state.cameraIsReady);
+    }
+    if (justConnected && state.pendingQueueCount > 0) _reportQueueToRoom();
+    if (arrived) {
+      _catchUpWithTake(data);
+      _startStorageChecks();
+    }
+    if (state.isReconnecting) _onRejoined();
+    if (justConnected) {
+      _sendCameraSpecs();
+      _clock.reset();
+      _startClockSync();
+    }
+    _followHostFps(data['fps'], announce: !justConnected);
+    if (before.pauseAutoUpload && !state.pauseAutoUpload) unawaited(_processUploadQueue());
+    if (state.role == RecordRole.master) _rememberHostRoom();
+    _watchForHost();
+  }
+
+  void _takeOverRoomStatus(Map<String, dynamic> data, {required bool justConnected}) {
+    final expectedCount = (data['expectedCameraCount'] as int?) ?? state.expectedCameraCount;
+    // A camera position beyond the room's camera count (e.g. camera 3 in a 2-camera room).
+    final myIndex = state.myCameraIndex;
+    final isInvalidCameraIndex =
+        myIndex != null && expectedCount > 0 && (myIndex < 0 || myIndex >= expectedCount);
+    // a running take keeps the mode it started with
+    final isRecording = state.status == RecordStatus.recording;
+    state = state.copyWith(
+      status: justConnected ? RecordStatus.ready : null,
+      roomId: data['roomId'],
+      members: [for (final member in data['members'] as List) RecordMember.fromJson(member)],
+      expectedCameraCount: expectedCount,
+      clearMyCameraIndex: isInvalidCameraIndex,
+      error: isInvalidCameraIndex ? 'invalidCameraPosition:$expectedCount' : null,
+      slowNetworkMode: data['slowNetworkMode'],
+      pauseAutoUpload: data['pauseAutoUpload'],
+      recordOnly: isRecording ? null : data['recordOnly'] == true,
+      // the room's 跳遠模式, known before the first take; a server that does not say keeps it
+      isLongJump: isRecording ? null : data['isLongJump'],
+      myMemberId: data['myMemberId'],
+      takeResults: TakeResult.listFromJson(data['takeResults']),
+    );
+  }
+
+  /// The host's FPS: cameras follow it before recording, so they open at the chosen rate. The
+  /// camera switches by itself and keeps its anchor; [announce]: its user is told.
+  void _followHostFps(dynamic roomFps, {required bool announce}) {
+    if (roomFps is! int || state.role == RecordRole.master || roomFps == state.fps) return;
+    setFps(roomFps);
+    if (announce) {
+      state = state.copyWith(fpsChangedNoticeTick: state.fpsChangedNoticeTick + 1);
+    }
+  }
+
+  void _onStartRecording(Map<String, dynamic> data) {
+    _scheduledStartTime = parseServerTime(data['scheduledStartTime']);
+    _scheduledStopTime = null;
+    state = state.copyWith(
+      status: RecordStatus.recording,
+      runnerId: data['runnerId'],
+      runnerName: data['runnerName'],
+      fps: data['fps'] ?? 60,
+      note: data['note'] ?? '',
+      isLongJump: data['isLongJump'] ?? false,
+      recordOnly: data['recordOnly'],
+      runningDirection: RunningDirection.normalize(data['runningDirection']),
+      analysisMode: AnalysisMode.values.asNameMap()[data['analysisMode']],
+      recordingSessionId: data['recordingSessionId'],
+      recordedAt: DateTime.now(),
+      clearSharedRunSessionId: true,
+      isAllUploaded: false,
+      // each camera keeps the angle it starts at: earlier moves no longer matter
+      cameraLevelShifts: const {},
+    );
+  }
+
+  void _onUploadComplete(Map<String, dynamic> data) {
+    // another take's videos (an earlier take finishing during this one): nothing to do here
+    if (data['runSessionId'] != state.recordingSessionId) return;
+    final isAllUploaded = data['isAllUploaded'] == true;
+    state = state.copyWith(
+      sharedRunSessionId: data['runSessionId'],
+      runnerId: data['runnerId'],
+      isAllUploaded: isAllUploaded,
+      status: isAllUploaded ? RecordStatus.ready : null,
+    );
+  }
+
+  void _onControlGranted() {
+    state = state.copyWith(
+      role: RecordRole.master,
+      hostGone: false,
+      isWaitingForControlApproval: false,
+      // the last take left the former host's mode here, which this phone may not offer
+      analysisMode: _ref.read(localAnalysisFeatureEnabledProvider) ? null : AnalysisMode.server,
+    );
+  }
+
+  void _onControlRevoked() {
+    unawaited(LastHostRoomStore.clear());
+    // a host that filmed nothing goes on watching the cameras (the server makes it a monitor)
+    state = state.copyWith(
+      role: state.myCameraIndex == null ? RecordRole.monitor : RecordRole.slave,
+      isRecordingEnabled: false,
+    );
+  }
+
+  /// The host tried to start recording; prompt this camera if it is not ready yet.
+  void _onNotifyNotReady() {
+    final isCamera = state.role == RecordRole.slave && state.myCameraIndex != null;
+    if (!isCamera || state.cameraIsReady) return;
+    state = state.copyWith(notReadyAlertTick: state.notReadyAlertTick + 1);
+  }
+
+  void _onLevelAlert(Map<String, dynamic> data) {
+    // older Apps also alert between takes, while the cameras are being moved on purpose
+    if (data['isRecording'] != true) return;
+    final index = data['cameraIndex'];
+    final cameraIndex = index is int ? index : null;
+    final drift = (data['driftDegrees'] as num?)?.toDouble();
+    state = state.copyWith(
+      levelAlert: CameraLevelAlert(
+        cameraIndex: cameraIndex,
+        driftDegrees: drift,
+        isRecording: true,
+      ),
+      cameraLevelShifts: cameraIndex != null && drift != null
+          ? {...state.cameraLevelShifts, cameraIndex: drift}
+          : null,
+    );
+  }
+
+  /// The server ended this phone's stay in the room; [error] says why.
+  void _leaveBecause(String error) {
+    leaveRoom();
+    state = state.copyWith(error: error);
+  }
+
+  void _onServerError(Map<String, dynamic> data) {
+    if (state.isReconnecting && data['code'] == 'roomNotFound') {
+      _onRoomGone();
+      return;
+    }
+    state = state.copyWith(
+      status: RecordStatus.idle,
+      isReconnecting: false,
+      error: data['message'],
+      clearRoomId: true,
+      clearMembers: true,
+    );
   }
 
   /// Ends this phone's part of a take with the room's stop: when to stop, how to upload, and which
@@ -426,34 +444,36 @@ class RecordController extends StateNotifier<RecordState> {
   /// Catches up with the room on (re)joining it: a take that ended meanwhile is stopped (right
   /// away when the server restarted and has no stop), a running take is sat out, and a stop this
   /// host pressed while away is sent again.
-  void _followRoomRecording(Map<String, dynamic> data, {required bool joined}) {
-    if (!joined) return;
+  void _catchUpWithTake(Map<String, dynamic> data) {
     final roomRecording = data['recordingStatus'];
     if (roomRecording == 'idle' && state.status == RecordStatus.recording) {
       _applyStop(Map<String, dynamic>.from(data['lastStop'] as Map? ?? const {}));
     } else if (roomRecording == 'recording') {
-      final session = (data['recording'] as Map?)?['recordingSessionId'];
-      if (state.role == RecordRole.monitor) {
-        // films nothing: it just follows the room's take
-        state = state.copyWith(status: RecordStatus.recording, recordingSessionId: session);
-        return;
-      }
-      final recordsAnotherTake =
-          state.status == RecordStatus.recording &&
-          !state.sittingOutTake &&
-          state.recordingSessionId != session;
-      // still recording a take the room stopped while this phone was away (and has started the
-      // next one since): that take's video ends now and is kept for upload; this take is sat out
-      if (recordsAnotherTake) _applyStop(const {}, keepForLater: true);
-      if (state.status != RecordStatus.recording) {
-        state = state.copyWith(
-          status: RecordStatus.recording,
-          sittingOutTake: true,
-          recordingSessionId: session,
-        );
-      } else if (_stopPendingFor != null && _stopPendingFor == session) {
-        stopRecording();
-      }
+      _arriveDuringTake((data['recording'] as Map?)?['recordingSessionId']);
+    }
+  }
+
+  void _arriveDuringTake(String? session) {
+    if (state.role == RecordRole.monitor) {
+      // films nothing: it just follows the room's take
+      state = state.copyWith(status: RecordStatus.recording, recordingSessionId: session);
+      return;
+    }
+    final recordsAnotherTake =
+        state.status == RecordStatus.recording &&
+        !state.sittingOutTake &&
+        state.recordingSessionId != session;
+    // still recording a take the room stopped while this phone was away (and has started the
+    // next one since): that take's video ends now and is kept for upload; this take is sat out
+    if (recordsAnotherTake) _applyStop(const {}, keepForLater: true);
+    if (state.status != RecordStatus.recording) {
+      state = state.copyWith(
+        status: RecordStatus.recording,
+        sittingOutTake: true,
+        recordingSessionId: session,
+      );
+    } else if (_stopPendingFor != null && _stopPendingFor == session) {
+      stopRecording();
     }
   }
 
@@ -735,27 +755,7 @@ class RecordController extends StateNotifier<RecordState> {
           ? RecordRole.monitor
           : RecordRole.slave,
     );
-    // a room opened again starts with the server's defaults: give it this host's settings back
-    final recreated = _recreatedRoomSettings;
-    if (recreated != null) {
-      _recreatedRoomSettings = null;
-      if (recreated.slowNetworkMode) {
-        setSlowNetworkMode(slowNetworkMode: true, pauseAutoUpload: recreated.pauseAutoUpload);
-      }
-      if (state.myCameraIndex != null) {
-        _send(
-          RecordMessage(
-            type: RecordMessageType.joinRoom,
-            data: {
-              'roomId': state.roomId,
-              'cameraIndex': state.myCameraIndex,
-              'isMaster': true,
-              'deviceName': _deviceName,
-            },
-          ),
-        );
-      }
-    }
+    _restoreRecreatedRoom();
     _clock.reset();
     _startClockSync();
     _sendCameraSpecs();
@@ -763,6 +763,17 @@ class RecordController extends StateNotifier<RecordState> {
     if (state.myCameraIndex != null) updateReadyStatus(state.cameraIsReady);
     if (state.anchorMovedDegrees != null) _sendAnchorShift();
     _sendTakeoffLineLock();
+  }
+
+  /// A room opened again starts with the server's defaults: give it this host's settings back.
+  void _restoreRecreatedRoom() {
+    final recreated = _recreatedRoomSettings;
+    if (recreated == null) return;
+    _recreatedRoomSettings = null;
+    if (recreated.slowNetworkMode) {
+      setSlowNetworkMode(slowNetworkMode: true, pauseAutoUpload: recreated.pauseAutoUpload);
+    }
+    if (state.myCameraIndex != null) _sendHostCamera(state.myCameraIndex);
   }
 
   void _giveUpRejoining() {
@@ -820,16 +831,7 @@ class RecordController extends StateNotifier<RecordState> {
 
     if (state.status == RecordStatus.ready) {
       // 1. 回報加入/離開為相機身分
-      final msg = RecordMessage(
-        type: RecordMessageType.joinRoom,
-        data: {
-          'roomId': state.roomId,
-          'cameraIndex': enabled ? index : null,
-          'isMaster': true,
-          'deviceName': _deviceName,
-        },
-      );
-      _send(msg);
+      _sendHostCamera(enabled ? index : null);
 
       // 2. 同步 Ready 狀態（必須同時橫放且已標註錨點才算 Ready；不當相機時視為 Ready）
       updateReadyStatus(enabled ? state.cameraIsReady : true);
@@ -837,6 +839,21 @@ class RecordController extends StateNotifier<RecordState> {
       // 3. 開始當相機：馬上看這台手機的剩餘空間，不等下一次每分鐘的檢查
       if (enabled) unawaited(_checkFreeStorage());
     }
+  }
+
+  /// Tells the room which camera this host films as (null: none).
+  void _sendHostCamera(int? cameraIndex) {
+    _send(
+      RecordMessage(
+        type: RecordMessageType.joinRoom,
+        data: {
+          'roomId': state.roomId,
+          'cameraIndex': cameraIndex,
+          'isMaster': true,
+          'deviceName': _deviceName,
+        },
+      ),
+    );
   }
 
   /// The pit camera's last locked take-off line, with the room and anchor points it was locked
@@ -886,19 +903,21 @@ class RecordController extends StateNotifier<RecordState> {
       ? s.anchorResult?.takeoffLine != null
       : null;
 
-  /// Every state change checks this phone's report: a room status says what the server holds for
-  /// it (a position change clears that there, and a message can be lost on a reconnect), so a
-  /// report that differs is sent again; between room statuses, only a report that changed is sent.
-  @override
-  set state(RecordState value) {
-    final before = super.state;
-    super.state = value;
-    final roomId = value.roomId;
-    if (roomId == null) return;
-    final report = _takeoffLineReport(value);
-    final held = identical(before.members, value.members)
-        ? (roomId == before.roomId ? _takeoffLineReport(before) : null)
-        : value.members.where((m) => m.id == value.myMemberId).firstOrNull?.takeoffLineLocked;
+  /// The state the take-off line report was last checked on.
+  late RecordState _checkedState;
+
+  /// Called on every state change (see the constructor): a room status says what the server holds
+  /// for this phone (a position change clears that there, and a message can be lost on a
+  /// reconnect), so a report that differs is sent again; between room statuses, only a report
+  /// that changed is sent.
+  void _keepTakeoffLineReported(RecordState now) {
+    final before = _checkedState;
+    _checkedState = now;
+    if (now.roomId == null) return;
+    final report = _takeoffLineReport(now);
+    final held = identical(before.members, now.members)
+        ? (now.roomId == before.roomId ? _takeoffLineReport(before) : null)
+        : now.members.where((m) => m.id == now.myMemberId).firstOrNull?.takeoffLineLocked;
     if (report != held) _sendTakeoffLineLock();
   }
 
@@ -1365,7 +1384,11 @@ class RecordController extends StateNotifier<RecordState> {
         _send(
           RecordMessage(
             type: RecordMessageType.uploadComplete,
-            data: {'runSessionId': status.runSessionId, 'runnerId': runnerId, 'isAllUploaded': true},
+            data: {
+              'runSessionId': status.runSessionId,
+              'runnerId': runnerId,
+              'isAllUploaded': true,
+            },
           ),
           reportError: false,
           connectIfNeeded: false,
@@ -1407,7 +1430,10 @@ class RecordController extends StateNotifier<RecordState> {
     _send(
       RecordMessage(
         type: RecordMessageType.updateQueueStatus,
-        data: {'pendingUploadCount': state.pendingQueueCount, 'isUploading': state.isUploadingQueue},
+        data: {
+          'pendingUploadCount': state.pendingQueueCount,
+          'isUploading': state.isUploadingQueue,
+        },
       ),
       reportError: false,
       connectIfNeeded: false,
