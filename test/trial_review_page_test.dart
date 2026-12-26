@@ -114,19 +114,22 @@ final jumpSteps = StepsData(
   ],
 );
 
-RunSessionInfo session(String id, {bool isLongJump = false}) => RunSessionInfo(
-  runSessionId: id,
-  runnerId: 'runner',
-  runnerName: '選手 A',
-  date: DateTime(2026, 12, 24, 15, 48),
-  cameraCount: 2,
-  fps: 60,
-  avgStepLength: 2.01,
-  note: '',
-  status: 'done',
-  progress: 100,
-  isLongJump: isLongJump,
-);
+RunSessionInfo session(String id, {bool isLongJump = false, String? jumpStatus, double? jumpM}) =>
+    RunSessionInfo(
+      runSessionId: id,
+      runnerId: 'runner',
+      runnerName: '選手 A',
+      date: DateTime(2026, 12, 24, 15, 48),
+      cameraCount: 2,
+      fps: 60,
+      avgStepLength: 2.01,
+      note: '',
+      status: 'done',
+      progress: 100,
+      isLongJump: isLongJump,
+      longJumpStatus: jumpStatus,
+      longJumpDistanceM: jumpM,
+    );
 
 Future<void> pumpPage(
   WidgetTester tester,
@@ -338,6 +341,59 @@ void main() {
     await pumpPage(tester, foul, loadInfo: () async => throw StateError('no info'));
     expect(inStrip('5.31 m'), findsOneWidget);
     expect(inStrip('腳尖超過起跳線'), findsOneWidget);
+  });
+
+  testWidgets('a foul the basic data knows of is shown as one without the full result', (
+    tester,
+  ) async {
+    await pumpPage(
+      tester,
+      null,
+      loadResult: () async => throw StateError('offline'),
+      loadInfo: () async => session('trial', isLongJump: true, jumpStatus: 'foul', jumpM: 5.31),
+    );
+    expect(inStrip('5.31 m'), findsOneWidget);
+    expect(inStrip('犯規 · 越線'), findsOneWidget);
+    expect(inStrip('還不知道'), findsNothing);
+    expect(inStrip('重試'), findsOneWidget);
+  });
+
+  testWidgets('a retry shows that it is loading', (tester) async {
+    final answers = [
+      () async => throw StateError('offline'),
+      () => Completer<LongJumpResult?>().future,
+    ];
+    await pumpPage(
+      tester,
+      null,
+      loadResult: () => answers.removeAt(0)(),
+      loadInfo: () async => session('trial', isLongJump: true),
+    );
+    await tester.tap(inStrip('重試'));
+    await settle(tester);
+    expect(inStrip('正在讀取跳遠判定'), findsOneWidget);
+    expect(inStrip('跳遠判定讀取失敗'), findsNothing);
+  });
+
+  testWidgets('a lost connection says so while it is retried by itself', (tester) async {
+    await pumpPage(
+      tester,
+      null,
+      loadResult: () async => throw Exception('connection lost'),
+      loadInfo: () async => session('trial', isLongJump: true),
+    );
+    expect(inStrip('跳遠判定讀取失敗'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('no word of a jump before it is known to be one', (tester) async {
+    await pumpPage(
+      tester,
+      null,
+      loadResult: () => Completer<LongJumpResult?>().future,
+      loadInfo: () => Completer<RunSessionInfo>().future,
+    );
+    expect(inStrip('跳遠判定'), findsNothing);
   });
 
   testWidgets('a run that is no long jump does not wait for a verdict', (tester) async {

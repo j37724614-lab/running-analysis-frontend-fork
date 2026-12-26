@@ -2027,6 +2027,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewVerdictLoading => '正在讀取跳遠判定…';
 
   @override
+  String get reviewJumpDetailsFailed => '詳細數據讀取失敗。';
+
+  @override
   String get reviewVerdictFailed => '跳遠判定讀取失敗';
 
   @override

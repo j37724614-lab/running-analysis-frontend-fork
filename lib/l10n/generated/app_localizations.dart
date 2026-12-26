@@ -3861,6 +3861,12 @@ abstract class AppLocalizations {
   /// **'正在讀取跳遠判定…'**
   String get reviewVerdictLoading;
 
+  /// No description provided for @reviewJumpDetailsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'詳細數據讀取失敗。'**
+  String get reviewJumpDetailsFailed;
+
   /// No description provided for @reviewVerdictFailed.
   ///
   /// In zh, this message translates to:

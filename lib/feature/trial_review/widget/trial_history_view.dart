@@ -40,10 +40,18 @@ class TrialHistoryView extends ConsumerWidget {
           physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.symmetric(vertical: 8),
           itemCount: sessions.length,
-          itemBuilder: (context, index) => _HistoryItem(
+          itemBuilder: (_, index) => _HistoryItem(
             session: sessions[index],
             isOpen: sessions[index].runSessionId == openSessionId,
             onOpened: onSessionSelected,
+            // with the list's ref: this row may be gone before the server has answered
+            onDelete: () => showDeleteRunSessionDialog(
+              context: context,
+              ref: ref,
+              runSessionId: sessions[index].runSessionId,
+              runnerId: sessions[index].runnerId,
+              selectedSessionIdProvider: trialReviewSelectedRunSessionIdProvider,
+            ),
           ),
         );
       },
@@ -77,10 +85,16 @@ class _NoHistory extends StatelessWidget {
 
 /// One trial in the list; tapping opens it on the page.
 class _HistoryItem extends ConsumerWidget {
-  const _HistoryItem({required this.session, required this.isOpen, this.onOpened});
+  const _HistoryItem({
+    required this.session,
+    required this.isOpen,
+    required this.onDelete,
+    this.onOpened,
+  });
 
   final RunSessionInfo session;
   final bool isOpen;
+  final VoidCallback onDelete;
   final VoidCallback? onOpened;
 
   /// A trial still being analysed cannot be deleted (same rule as playback's delete button).
@@ -123,7 +137,7 @@ class _HistoryItem extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   _StatusBadge(session: session, isOpen: isOpen),
-                  if (_canDelete) ...[const SizedBox(width: 2), _deleteButton(context, ref)],
+                  if (_canDelete) ...[const SizedBox(width: 2), _deleteButton(context)],
                 ],
               ),
             ),
@@ -154,19 +168,13 @@ class _HistoryItem extends ConsumerWidget {
     );
   }
 
-  Widget _deleteButton(BuildContext context, WidgetRef ref) {
+  Widget _deleteButton(BuildContext context) {
     return IconButton(
       icon: Icon(Icons.delete_outline, size: 18, color: isOpen ? Colors.white : Colors.redAccent),
       tooltip: context.l10n.deleteSessionConfirmTitle,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-      onPressed: () => showDeleteRunSessionDialog(
-        context: context,
-        ref: ref,
-        runSessionId: session.runSessionId,
-        runnerId: session.runnerId,
-        selectedSessionIdProvider: trialReviewSelectedRunSessionIdProvider,
-      ),
+      onPressed: onDelete,
     );
   }
 }

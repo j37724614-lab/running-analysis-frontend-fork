@@ -739,6 +739,7 @@
   "reviewTopdownReplay": "Top-down replay",
   "reviewTopdownFailed": "Could not load the top-down video.",
   "reviewVerdictLoading": "Loading the jump verdict…",
+  "reviewJumpDetailsFailed": "The jump details could not be loaded.",
   "reviewVerdictFailed": "The jump verdict could not be loaded",
   "reviewVerdictFailedNote": "Whether this jump was a foul is not known yet.",
   "reviewRetry": "Retry",

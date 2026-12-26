@@ -575,7 +575,6 @@ class KneeCurveCard extends ConsumerWidget {
   const KneeCurveCard({super.key, required this.runSessionId, this.height = 220});
 
   @override
-  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(trialReviewKneeAnglesProvider(runSessionId));
     final angles = async.value;

@@ -909,7 +909,7 @@ class RecordController extends StateNotifier<RecordState> {
   /// Called on every state change (see the constructor): a room status says what the server holds
   /// for this phone (a position change clears that there, and a message can be lost on a
   /// reconnect), so a report that differs is sent again; between room statuses, only a report
-  /// that changed is sent.
+  /// that changed is sent. It must not set the state: the page's listeners run after it.
   void _keepTakeoffLineReported(RecordState now) {
     final before = _checkedState;
     _checkedState = now;

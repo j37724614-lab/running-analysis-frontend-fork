@@ -19,7 +19,8 @@ class TrialResultStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final info = ref.watch(videoInfoProvider(runSessionId)).value;
+    final infoAnswer = ref.watch(videoInfoProvider(runSessionId));
+    final info = infoAnswer.value;
     final date = info == null ? null : DateFormat('yyyy/MM/dd HH:mm').format(info.date);
     final verdict = ref.watch(longJumpResultProvider(runSessionId));
     final longJump = verdict.value;
@@ -32,7 +33,9 @@ class TrialResultStrip extends ConsumerWidget {
     }
 
     final steps = ref.watch(trialReviewStepsProvider(runSessionId)).value;
-    final distance = steps == null ? null : jumpDistanceM(steps);
+    final distance = info?.longJumpDistanceM ?? (steps == null ? null : jumpDistanceM(steps));
+    // too early to say whether this is a long jump at all
+    if (info == null && !infoAnswer.hasError && distance == null) return const SizedBox.shrink();
     final metrics = [
       if (info?.avgStepLength case final average?)
         _Metric(
@@ -50,12 +53,14 @@ class TrialResultStrip extends ConsumerWidget {
     final mayBeLongJump =
         info == null || info.isLongJump || info.longJumpStatus != null || distance != null;
     if ((verdict.isLoading || verdict.hasError) && mayBeLongJump) {
-      // The steps know the distance but not whether it was a foul: shown, and said to be unjudged.
+      // The distance is known before the verdict: shown, and said to be unjudged.
       return _VerdictPendingStrip(
         date: date,
         distance: distance,
         metrics: metrics,
-        hasFailed: verdict.hasError,
+        isFoul: info?.longJumpStatus == 'foul',
+        // a retry the user asked for shows as loading; one still waited for, as failed
+        hasFailed: verdict.hasError && (!verdict.isLoading || verdict.retrying),
         onRetry: () => ref.invalidate(longJumpResultProvider(runSessionId)),
       );
     }
@@ -70,11 +75,14 @@ class TrialResultStrip extends ConsumerWidget {
   }
 }
 
-/// A long jump whose verdict is still loading or could not be read.
+/// A long jump whose result is still loading or could not be read.
 class _VerdictPendingStrip extends StatelessWidget {
   final String? date;
   final double? distance;
   final List<Widget> metrics;
+
+  /// The trial's basic data already says it was a foul.
+  final bool isFoul;
   final bool hasFailed;
   final VoidCallback onRetry;
 
@@ -82,6 +90,7 @@ class _VerdictPendingStrip extends StatelessWidget {
     required this.date,
     required this.distance,
     required this.metrics,
+    required this.isFoul,
     required this.hasFailed,
     required this.onRetry,
   });
@@ -93,7 +102,14 @@ class _VerdictPendingStrip extends StatelessWidget {
       label: distance == null ? l10n.reviewAttemptResult : l10n.reviewJumpDistance,
       date: date,
       value: distance?.toStringAsFixed(2),
-      verdict: hasFailed
+      verdict: isFoul
+          ? _Pill(
+              label: l10n.reviewFoulOverLine,
+              icon: Icons.flag,
+              color: LongJumpColors.bad,
+              filled: true,
+            )
+          : hasFailed
           ? _Pill(
               label: l10n.reviewVerdictFailed,
               icon: Icons.error_outline,
@@ -112,7 +128,7 @@ class _VerdictPendingStrip extends StatelessWidget {
               label: Text(l10n.reviewRetry),
             )
           : null,
-      notes: [if (hasFailed) l10n.reviewVerdictFailedNote],
+      notes: [if (hasFailed) isFoul ? l10n.reviewJumpDetailsFailed : l10n.reviewVerdictFailedNote],
     );
   }
 }

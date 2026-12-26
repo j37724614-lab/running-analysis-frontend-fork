@@ -2133,6 +2133,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewVerdictLoading => 'Loading the jump verdict…';
 
   @override
+  String get reviewJumpDetailsFailed => 'The jump details could not be loaded.';
+
+  @override
   String get reviewVerdictFailed => 'The jump verdict could not be loaded';
 
   @override

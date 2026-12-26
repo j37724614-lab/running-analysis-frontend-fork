@@ -966,6 +966,7 @@
   "reviewTopdownReplay": "動態俯視回放",
   "reviewTopdownFailed": "俯視影片載入失敗",
   "reviewVerdictLoading": "正在讀取跳遠判定…",
+  "reviewJumpDetailsFailed": "詳細數據讀取失敗。",
   "reviewVerdictFailed": "跳遠判定讀取失敗",
   "reviewVerdictFailedNote": "還不知道這一跳有沒有犯規。",
   "reviewRetry": "重試",
