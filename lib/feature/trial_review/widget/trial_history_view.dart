@@ -201,13 +201,17 @@ class TrialHistoryView extends ConsumerWidget {
                                           : Colors.grey.shade600,
                                     ),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      l10n.reviewHistoryCameraCount(session.cameraCount),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isSelected
-                                            ? Colors.white.withValues(alpha: 0.8)
-                                            : Colors.grey.shade600,
+                                    Flexible(
+                                      child: Text(
+                                        l10n.reviewHistoryCameraCount(session.cameraCount),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isSelected
+                                              ? Colors.white.withValues(alpha: 0.8)
+                                              : Colors.grey.shade600,
+                                        ),
                                       ),
                                     ),
                                     if (session.status == 'processing') ...[

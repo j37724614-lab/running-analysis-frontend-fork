@@ -232,7 +232,8 @@ void main() {
     );
 
     expect(find.text('步頻 (spm)'), findsWidgets);
-    expect(find.text('200.13'), findsOneWidget);
+    final chart = tester.widget<LineChart>(find.byType(LineChart)); // no step-length chart
+    expect(chart.data.lineBarsData.single.spots.first.y, 200.126);
     expect(find.text('沒有步幅/步頻資料'), findsNothing);
   });
 
@@ -274,9 +275,7 @@ void main() {
     expect(find.text('沒有有效步幅可供比較'), findsOneWidget);
   });
 
-  testWidgets('step-length comparison is below the knee curve with single-line ticks', (
-    tester,
-  ) async {
+  testWidgets('step-length comparison has its own tab, with single-line ticks', (tester) async {
     final data = StepsData(
       steps: [
         StepSample(stepIndex: 1, timeSec: 0.1, cam: 0, stepLengthM: 1.723456),
@@ -313,7 +312,13 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 320,
-                child: SingleChildScrollView(child: MetricsPanel(runSessionId: 'trial')),
+                child: SingleChildScrollView(
+                  child: MetricsPanel(
+                    runSessionId: 'trial',
+                    tab: ReviewTab.compare,
+                    longJump: AsyncData(null),
+                  ),
+                ),
               ),
             ),
           ),
@@ -323,10 +328,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final comparison = find.byType(MultiTrialStepLengthChart);
-    expect(
-      tester.getTopLeft(comparison).dy,
-      greaterThan(tester.getBottomLeft(find.byType(KneeCurveCard)).dy),
-    );
+    expect(find.byType(KneeCurveCard), findsNothing);
     final chart = tester
         .widget<LineChart>(find.descendant(of: comparison, matching: find.byType(LineChart)))
         .data;

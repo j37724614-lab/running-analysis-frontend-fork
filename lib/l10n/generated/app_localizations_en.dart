@@ -1636,9 +1636,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewCannotAnalyze => 'Analysis unavailable';
 
   @override
-  String get reviewLongJumpAnalysis => 'Long Jump Analysis';
-
-  @override
   String get reviewGoodData => 'Good data quality';
 
   @override
@@ -1677,20 +1674,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewToeOffToSand => 'Toe-off → Sand contact';
 
   @override
-  String get reviewBoardContactTime => 'Board contact time';
-
-  @override
-  String get reviewTouchdownToToeOff => 'Touchdown → Toe-off';
-
-  @override
   String get reviewApproachSpeed => 'Approach speed';
 
   @override
   String get reviewRunUpNotMeasured =>
       'Approach speed and strides cannot be measured with one camera. Add a runway camera.';
-
-  @override
-  String get reviewOverLineShort => 'Over the line';
 
   @override
   String get reviewSuspectedFoul => 'Possible foul';
@@ -1785,12 +1773,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewDistanceFromLine => 'Jump distance (from take-off line)';
 
   @override
-  String get reviewFoulBoard => 'Foul · Over the line';
-
-  @override
-  String get reviewFootCrossedLine => 'Take-off foot crossed the line';
-
-  @override
   String get reviewFoulNoResult => 'In competition, a foul attempt does not count.';
 
   @override
@@ -1855,9 +1837,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewTakeoffPhases => 'Take-off phases';
-
-  @override
-  String get reviewDetailsAndImages => 'Detailed measurements and check images';
 
   @override
   String get reviewRunway => 'Runway';
@@ -1939,26 +1918,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reviewToePastDistance(String distance) {
-    return 'Toe $distance past the line';
-  }
-
-  @override
-  String reviewAccurateTakeoff(String distance) {
-    return 'Precise take-off, just $distance behind the line';
-  }
-
-  @override
-  String reviewTakeoffBehind(String distance) {
-    return 'Take-off $distance behind the line';
-  }
-
-  @override
-  String reviewFlightSeconds(String time) {
-    return 'Flight time $time s';
-  }
-
-  @override
   String reviewEstimatedPart(String part) {
     return '$part (estimated)';
   }
@@ -1971,16 +1930,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String reviewBehindBy(String distance) {
     return '$distance behind';
-  }
-
-  @override
-  String reviewToeCrossedBy(String distance) {
-    return 'Take-off toe $distance cm past the line';
-  }
-
-  @override
-  String reviewActualDistanceLabel(String distance) {
-    return 'Actual distance (from toe) $distance m';
   }
 
   @override
@@ -2083,6 +2032,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Line: pit-side board edge. Circle: take-off toe (20 cm board width).';
 
   @override
+  String get reviewTabJump => 'Jump';
+
+  @override
+  String get reviewTabApproach => 'Run-up';
+
+  @override
+  String get reviewTabKnee => 'Knees';
+
+  @override
+  String get reviewTabCompare => 'Compare';
+
+  @override
+  String get reviewMeasurements => 'Measurements';
+
+  @override
+  String get reviewCheckImages => 'Check images';
+
+  @override
   String get navTrialReview => 'Trial Review';
 
   @override
@@ -2104,20 +2071,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewAvgCadence => 'Average cadence';
 
   @override
-  String get reviewCamerasLabel => 'Cameras';
-
-  @override
   String get reviewFoul => 'Foul';
-
-  @override
-  String reviewFoulSummary(String distance) {
-    return 'Foul ($distance cm over)';
-  }
-
-  @override
-  String reviewCameraUnits(int count) {
-    return '$count';
-  }
 
   @override
   String reviewHistoryCameraCount(int count) {
@@ -2205,20 +2159,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewNoStepData => 'No step-length or cadence data';
 
   @override
-  String get reviewStepLengthCadenceTitle =>
-      'Step length and cadence (steps progress toward the board)';
+  String get reviewStepOrderHint => 'Step number; steps progress toward the board';
 
   @override
   String get reviewStepLengthAxis => 'Step length (m)';
 
   @override
   String get reviewCadenceAxis => 'Cadence (spm)';
-
-  @override
-  String get reviewStepLength => 'Step length';
-
-  @override
-  String get reviewCadence => 'Cadence';
 
   @override
   String get reviewCompareStepLength => 'Step length comparison';
@@ -2229,21 +2176,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewCompareStepLengthTitle =>
       'Step length comparison (steps progress toward the board)';
-
-  @override
-  String get reviewSelectCharts => 'Choose charts to show';
-
-  @override
-  String get reviewStepLengthCadenceMenu => '① Step length and cadence';
-
-  @override
-  String get reviewStepPathMenu => '② Synchronized footpath';
-
-  @override
-  String get reviewKneeMenu => '③ Final three steps: knee angles';
-
-  @override
-  String get reviewCompareStepsMenu => '④ Step length comparison';
 
   @override
   String get reviewFootpath => 'Synchronized top-down footpath (fixed scale in meters)';
@@ -2406,7 +2338,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewKneeScale => 'Knee angle (180° = straight)';
 
   @override
-  String get reviewKneeStanceTitle => '③ Final three steps: knee angles (3D, stance leg)';
+  String get reviewKneeStanceTitle => 'Final three steps: knee angles (3D, stance leg)';
 
   @override
   String get reviewKneeCurve => 'Final three steps: knee-angle curves (tap to seek)';

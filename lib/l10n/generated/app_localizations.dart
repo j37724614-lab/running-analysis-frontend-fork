@@ -3033,12 +3033,6 @@ abstract class AppLocalizations {
   /// **'無法分析'**
   String get reviewCannotAnalyze;
 
-  /// No description provided for @reviewLongJumpAnalysis.
-  ///
-  /// In zh, this message translates to:
-  /// **'跳遠分析'**
-  String get reviewLongJumpAnalysis;
-
   /// No description provided for @reviewGoodData.
   ///
   /// In zh, this message translates to:
@@ -3111,18 +3105,6 @@ abstract class AppLocalizations {
   /// **'離板 → 落沙'**
   String get reviewToeOffToSand;
 
-  /// No description provided for @reviewBoardContactTime.
-  ///
-  /// In zh, this message translates to:
-  /// **'觸板時間'**
-  String get reviewBoardContactTime;
-
-  /// No description provided for @reviewTouchdownToToeOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'踩板 → 離板'**
-  String get reviewTouchdownToToeOff;
-
   /// No description provided for @reviewApproachSpeed.
   ///
   /// In zh, this message translates to:
@@ -3134,12 +3116,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'單機拍攝無法量測助跑速度與步幅，請加一台助跑機。'**
   String get reviewRunUpNotMeasured;
-
-  /// No description provided for @reviewOverLineShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'超線'**
-  String get reviewOverLineShort;
 
   /// No description provided for @reviewSuspectedFoul.
   ///
@@ -3321,18 +3297,6 @@ abstract class AppLocalizations {
   /// **'跳遠距離（從起跳線量）'**
   String get reviewDistanceFromLine;
 
-  /// No description provided for @reviewFoulBoard.
-  ///
-  /// In zh, this message translates to:
-  /// **'犯規 · 踩線'**
-  String get reviewFoulBoard;
-
-  /// No description provided for @reviewFootCrossedLine.
-  ///
-  /// In zh, this message translates to:
-  /// **'起跳腳越過起跳線'**
-  String get reviewFootCrossedLine;
-
   /// No description provided for @reviewFoulNoResult.
   ///
   /// In zh, this message translates to:
@@ -3458,12 +3422,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'起跳階段'**
   String get reviewTakeoffPhases;
-
-  /// No description provided for @reviewDetailsAndImages.
-  ///
-  /// In zh, this message translates to:
-  /// **'詳細數據與檢查圖'**
-  String get reviewDetailsAndImages;
 
   /// No description provided for @reviewRunway.
   ///
@@ -3591,30 +3549,6 @@ abstract class AppLocalizations {
   /// **'需確認 {count} 項'**
   String reviewIssues(int count);
 
-  /// No description provided for @reviewToePastDistance.
-  ///
-  /// In zh, this message translates to:
-  /// **'腳尖超過起跳線 {distance}'**
-  String reviewToePastDistance(String distance);
-
-  /// No description provided for @reviewAccurateTakeoff.
-  ///
-  /// In zh, this message translates to:
-  /// **'踩板精準，線後僅 {distance}'**
-  String reviewAccurateTakeoff(String distance);
-
-  /// No description provided for @reviewTakeoffBehind.
-  ///
-  /// In zh, this message translates to:
-  /// **'起跳點在線後 {distance}'**
-  String reviewTakeoffBehind(String distance);
-
-  /// No description provided for @reviewFlightSeconds.
-  ///
-  /// In zh, this message translates to:
-  /// **'騰空 {time} 秒'**
-  String reviewFlightSeconds(String time);
-
   /// No description provided for @reviewEstimatedPart.
   ///
   /// In zh, this message translates to:
@@ -3632,18 +3566,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'線後 {distance}'**
   String reviewBehindBy(String distance);
-
-  /// No description provided for @reviewToeCrossedBy.
-  ///
-  /// In zh, this message translates to:
-  /// **'起跳腳尖越過起跳線 {distance} cm'**
-  String reviewToeCrossedBy(String distance);
-
-  /// No description provided for @reviewActualDistanceLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'實際跳距（從腳尖量）{distance} m'**
-  String reviewActualDistanceLabel(String distance);
 
   /// No description provided for @reviewNoTakeoffLastStep.
   ///
@@ -3759,6 +3681,42 @@ abstract class AppLocalizations {
   /// **'線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）'**
   String get reviewBoardEvidenceCaption;
 
+  /// No description provided for @reviewTabJump.
+  ///
+  /// In zh, this message translates to:
+  /// **'起跳落地'**
+  String get reviewTabJump;
+
+  /// No description provided for @reviewTabApproach.
+  ///
+  /// In zh, this message translates to:
+  /// **'助跑'**
+  String get reviewTabApproach;
+
+  /// No description provided for @reviewTabKnee.
+  ///
+  /// In zh, this message translates to:
+  /// **'膝角'**
+  String get reviewTabKnee;
+
+  /// No description provided for @reviewTabCompare.
+  ///
+  /// In zh, this message translates to:
+  /// **'比較'**
+  String get reviewTabCompare;
+
+  /// No description provided for @reviewMeasurements.
+  ///
+  /// In zh, this message translates to:
+  /// **'量測明細'**
+  String get reviewMeasurements;
+
+  /// No description provided for @reviewCheckImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'檢查影像'**
+  String get reviewCheckImages;
+
   /// No description provided for @navTrialReview.
   ///
   /// In zh, this message translates to:
@@ -3801,29 +3759,11 @@ abstract class AppLocalizations {
   /// **'平均步頻'**
   String get reviewAvgCadence;
 
-  /// No description provided for @reviewCamerasLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'相機'**
-  String get reviewCamerasLabel;
-
   /// No description provided for @reviewFoul.
   ///
   /// In zh, this message translates to:
   /// **'犯規'**
   String get reviewFoul;
-
-  /// No description provided for @reviewFoulSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'犯規（越線 {distance} cm）'**
-  String reviewFoulSummary(String distance);
-
-  /// No description provided for @reviewCameraUnits.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 台'**
-  String reviewCameraUnits(int count);
 
   /// No description provided for @reviewHistoryCameraCount.
   ///
@@ -3975,11 +3915,11 @@ abstract class AppLocalizations {
   /// **'沒有步幅/步頻資料'**
   String get reviewNoStepData;
 
-  /// No description provided for @reviewStepLengthCadenceTitle.
+  /// No description provided for @reviewStepOrderHint.
   ///
   /// In zh, this message translates to:
-  /// **'步幅 + 步頻（第幾步，越右越接近起跳板）'**
-  String get reviewStepLengthCadenceTitle;
+  /// **'第幾步，越右越接近起跳板'**
+  String get reviewStepOrderHint;
 
   /// No description provided for @reviewStepLengthAxis.
   ///
@@ -3992,18 +3932,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'步頻 (spm)'**
   String get reviewCadenceAxis;
-
-  /// No description provided for @reviewStepLength.
-  ///
-  /// In zh, this message translates to:
-  /// **'步幅'**
-  String get reviewStepLength;
-
-  /// No description provided for @reviewCadence.
-  ///
-  /// In zh, this message translates to:
-  /// **'步頻'**
-  String get reviewCadence;
 
   /// No description provided for @reviewCompareStepLength.
   ///
@@ -4022,36 +3950,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'多次試跳步幅比較（第幾步，越右越接近起跳板）'**
   String get reviewCompareStepLengthTitle;
-
-  /// No description provided for @reviewSelectCharts.
-  ///
-  /// In zh, this message translates to:
-  /// **'選擇要顯示的圖表'**
-  String get reviewSelectCharts;
-
-  /// No description provided for @reviewStepLengthCadenceMenu.
-  ///
-  /// In zh, this message translates to:
-  /// **'①步幅＋步頻'**
-  String get reviewStepLengthCadenceMenu;
-
-  /// No description provided for @reviewStepPathMenu.
-  ///
-  /// In zh, this message translates to:
-  /// **'②同步腳步俯視路徑'**
-  String get reviewStepPathMenu;
-
-  /// No description provided for @reviewKneeMenu.
-  ///
-  /// In zh, this message translates to:
-  /// **'③最後三步膝角'**
-  String get reviewKneeMenu;
-
-  /// No description provided for @reviewCompareStepsMenu.
-  ///
-  /// In zh, this message translates to:
-  /// **'④多次試跳步幅比較'**
-  String get reviewCompareStepsMenu;
 
   /// No description provided for @reviewFootpath.
   ///
@@ -4362,7 +4260,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewKneeStanceTitle.
   ///
   /// In zh, this message translates to:
-  /// **'③ 最後三步膝角（3D，支撐腳）'**
+  /// **'最後三步膝角（3D，支撐腳）'**
   String get reviewKneeStanceTitle;
 
   /// No description provided for @reviewKneeCurve.

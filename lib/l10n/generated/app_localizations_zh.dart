@@ -1555,9 +1555,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewCannotAnalyze => '無法分析';
 
   @override
-  String get reviewLongJumpAnalysis => '跳遠分析';
-
-  @override
   String get reviewGoodData => '資料品質良好';
 
   @override
@@ -1594,19 +1591,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewToeOffToSand => '離板 → 落沙';
 
   @override
-  String get reviewBoardContactTime => '觸板時間';
-
-  @override
-  String get reviewTouchdownToToeOff => '踩板 → 離板';
-
-  @override
   String get reviewApproachSpeed => '助跑速度';
 
   @override
   String get reviewRunUpNotMeasured => '單機拍攝無法量測助跑速度與步幅，請加一台助跑機。';
-
-  @override
-  String get reviewOverLineShort => '超線';
 
   @override
   String get reviewSuspectedFoul => '疑似犯規';
@@ -1699,12 +1687,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewDistanceFromLine => '跳遠距離（從起跳線量）';
 
   @override
-  String get reviewFoulBoard => '犯規 · 踩線';
-
-  @override
-  String get reviewFootCrossedLine => '起跳腳越過起跳線';
-
-  @override
   String get reviewFoulNoResult => '正式比賽中踩線犯規不計成績';
 
   @override
@@ -1766,9 +1748,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reviewTakeoffPhases => '起跳階段';
-
-  @override
-  String get reviewDetailsAndImages => '詳細數據與檢查圖';
 
   @override
   String get reviewRunway => '助跑道';
@@ -1838,26 +1817,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String reviewToePastDistance(String distance) {
-    return '腳尖超過起跳線 $distance';
-  }
-
-  @override
-  String reviewAccurateTakeoff(String distance) {
-    return '踩板精準，線後僅 $distance';
-  }
-
-  @override
-  String reviewTakeoffBehind(String distance) {
-    return '起跳點在線後 $distance';
-  }
-
-  @override
-  String reviewFlightSeconds(String time) {
-    return '騰空 $time 秒';
-  }
-
-  @override
   String reviewEstimatedPart(String part) {
     return '$part（推定）';
   }
@@ -1870,16 +1829,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String reviewBehindBy(String distance) {
     return '線後 $distance';
-  }
-
-  @override
-  String reviewToeCrossedBy(String distance) {
-    return '起跳腳尖越過起跳線 $distance cm';
-  }
-
-  @override
-  String reviewActualDistanceLabel(String distance) {
-    return '實際跳距（從腳尖量）$distance m';
   }
 
   @override
@@ -1984,6 +1933,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewBoardEvidenceCaption => '線＝起跳線（踏板靠沙坑那一側的邊）；圓圈＝起跳腳尖（以標準踏板寬 20 cm 換算）';
 
   @override
+  String get reviewTabJump => '起跳落地';
+
+  @override
+  String get reviewTabApproach => '助跑';
+
+  @override
+  String get reviewTabKnee => '膝角';
+
+  @override
+  String get reviewTabCompare => '比較';
+
+  @override
+  String get reviewMeasurements => '量測明細';
+
+  @override
+  String get reviewCheckImages => '檢查影像';
+
+  @override
   String get navTrialReview => '賽事回顧';
 
   @override
@@ -2005,20 +1972,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewAvgCadence => '平均步頻';
 
   @override
-  String get reviewCamerasLabel => '相機';
-
-  @override
   String get reviewFoul => '犯規';
-
-  @override
-  String reviewFoulSummary(String distance) {
-    return '犯規（越線 $distance cm）';
-  }
-
-  @override
-  String reviewCameraUnits(int count) {
-    return '$count 台';
-  }
 
   @override
   String reviewHistoryCameraCount(int count) {
@@ -2100,19 +2054,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewNoStepData => '沒有步幅/步頻資料';
 
   @override
-  String get reviewStepLengthCadenceTitle => '步幅 + 步頻（第幾步，越右越接近起跳板）';
+  String get reviewStepOrderHint => '第幾步，越右越接近起跳板';
 
   @override
   String get reviewStepLengthAxis => '步幅 (m)';
 
   @override
   String get reviewCadenceAxis => '步頻 (spm)';
-
-  @override
-  String get reviewStepLength => '步幅';
-
-  @override
-  String get reviewCadence => '步頻';
 
   @override
   String get reviewCompareStepLength => '多次試跳步幅比較';
@@ -2122,21 +2070,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reviewCompareStepLengthTitle => '多次試跳步幅比較（第幾步，越右越接近起跳板）';
-
-  @override
-  String get reviewSelectCharts => '選擇要顯示的圖表';
-
-  @override
-  String get reviewStepLengthCadenceMenu => '①步幅＋步頻';
-
-  @override
-  String get reviewStepPathMenu => '②同步腳步俯視路徑';
-
-  @override
-  String get reviewKneeMenu => '③最後三步膝角';
-
-  @override
-  String get reviewCompareStepsMenu => '④多次試跳步幅比較';
 
   @override
   String get reviewFootpath => '同步腳步俯視路徑（固定比例，公尺）';
@@ -2298,7 +2231,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewKneeScale => '膝角（180°=伸直）';
 
   @override
-  String get reviewKneeStanceTitle => '③ 最後三步膝角（3D，支撐腳）';
+  String get reviewKneeStanceTitle => '最後三步膝角（3D，支撐腳）';
 
   @override
   String get reviewKneeCurve => '最後三步膝角曲線（點曲線跳到該幀）';

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/entities/long_jump_result.dart';
 import 'package:frontend/feature/trial_review/widget/long_jump/board_loss_detail.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_result_card.dart';
+import 'package:frontend/feature/trial_review/widget/trial_result_strip.dart';
 
 LongJumpResult _jump({double? toeToLine = 0.185}) => LongJumpResult.fromJson({
   'status': 'jump',
@@ -32,7 +32,7 @@ Future<void> _pump(WidgetTester tester, LongJumpResult result) async {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: SingleChildScrollView(child: LongJumpResultView(result: result)),
+        body: SingleChildScrollView(child: LongJumpResultStrip(result: result)),
       ),
     ),
   );
@@ -49,7 +49,10 @@ void main() {
     expect(find.byType(BoardLossDetail), findsOneWidget);
     expect(find.text('3.44 m'), findsOneWidget); // actual, from the toe
     expect(find.text('3.25 m'), findsWidgets); // official, from the line
-    expect(find.text('19 cm'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(BoardLossDetail), matching: find.text('19 cm')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byTooltip('關閉'));
     await tester.pumpAndSettle();
@@ -85,22 +88,21 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: LongJumpResultView(result: result, showIssues: true),
-            ),
+            body: SingleChildScrollView(child: LongJumpResultStrip(result: result)),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('跳遠分析'), findsOneWidget);
+    expect(find.text('正式成績'), findsOneWidget);
     expect(find.text('踏板損失'), findsOneWidget);
 
     locale.value = const Locale('en');
     await tester.pumpAndSettle();
-    expect(find.text('跳遠分析'), findsNothing);
-    expect(find.text('Long Jump Analysis'), findsOneWidget);
-    expect(find.text('1 item to review'), findsOneWidget);
+    expect(find.text('正式成績'), findsNothing);
+    expect(find.text('Official distance'), findsOneWidget);
+    await tester.tap(find.text('1 item to review'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('A take-off aid covers the board'), findsOneWidget);
     expect(find.text('Flight time'), findsOneWidget);
     await tester.ensureVisible(find.text('Board loss'));

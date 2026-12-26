@@ -2,69 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_style.dart';
 import 'package:frontend/utils/locale_provider.dart';
 
-/// The one big number (or word) of an attempt.
-class ResultHeadline extends StatelessWidget {
-  final String label;
-  final String value;
-  final String unit;
-  final String caption;
-  final Color color;
+/// Card shell of the long-jump sections in the analysis tabs.
+class LongJumpCard extends StatelessWidget {
+  final Widget child;
 
-  const ResultHeadline({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.caption,
-    required this.color,
-  });
+  const LongJumpCard({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12, color: LongJumpColors.ink2, letterSpacing: 0.5),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 44,
-                fontWeight: FontWeight.w800,
-                color: color,
-                height: 1.1,
-                fontFeatures: tabularDigits,
-              ),
-            ),
-            if (unit.isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Text(
-                unit,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: LongJumpColors.ink2,
-                ),
-              ),
-            ],
-          ],
-        ),
-        if (caption.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            caption,
-            style: const TextStyle(fontSize: 13, color: LongJumpColors.ink2, height: 1.4),
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: LongJumpColors.line),
+      ),
+      child: Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 14), child: child),
+    ),
+  );
 }
 
 /// Why a single-camera jump shows no approach speed or strides.
@@ -72,12 +27,9 @@ class RunUpNotMeasured extends StatelessWidget {
   const RunUpNotMeasured({super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Text(
-      context.l10n.reviewRunUpNotMeasured,
-      style: TextStyle(fontSize: 12, color: LongJumpColors.ink2),
-    ),
+  Widget build(BuildContext context) => Text(
+    context.l10n.reviewRunUpNotMeasured,
+    style: TextStyle(fontSize: 12, color: LongJumpColors.ink2),
   );
 }
 
@@ -136,7 +88,7 @@ class EvidenceImage extends StatelessWidget {
 
 typedef ResultImage = (String title, String caption, String url);
 
-/// The numbers behind the result and its check images, folded.
+/// The numbers behind the result, and its check images folded under them.
 class ResultDetails extends StatelessWidget {
   final List<ResultImage> images;
   final List<(String, String)> rows;
@@ -145,67 +97,76 @@ class ResultDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(bottom: 4),
-          title: Text(
-            context.l10n.reviewDetailsAndImages,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LongJumpColors.ink),
+    const titleStyle = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: LongJumpColors.ink,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (rows.isNotEmpty) ...[
+          Text(context.l10n.reviewMeasurements, style: titleStyle),
+          const SizedBox(height: 6),
+        ],
+        for (final (label, value) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontSize: 12, color: LongJumpColors.ink2),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: LongJumpColors.ink,
+                      fontFeatures: tabularDigits,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          children: [
-            for (final (label, value) in rows)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: const TextStyle(fontSize: 12, color: LongJumpColors.ink2),
-                      ),
+        if (images.isNotEmpty)
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 4),
+              title: Text(context.l10n.reviewCheckImages, style: titleStyle),
+              children: [
+                for (final (title, caption, url) in images) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '$title · $caption',
+                      style: const TextStyle(fontSize: 11, color: LongJumpColors.muted),
                     ),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        value,
-                        textAlign: TextAlign.end,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: LongJumpColors.ink,
-                          fontFeatures: tabularDigits,
-                        ),
-                      ),
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
-                  ],
-                ),
-              ),
-            for (final (title, caption, url) in images) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '$title · $caption',
-                  style: const TextStyle(fontSize: 11, color: LongJumpColors.muted),
-                ),
-              ),
-              const SizedBox(height: 4),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

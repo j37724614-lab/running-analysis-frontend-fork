@@ -21,29 +21,32 @@ final trialReviewSelectedRunSessionIdProvider = StateProvider<String?>((ref) => 
 /// currently open trial above).
 final trialReviewComparisonIdsProvider = StateProvider<Set<String>>((ref) => {});
 
-/// The metrics-panel chart cards a user can individually show/hide (see
-/// `MetricsPanel` and `ChartVisibilityMenuButton`). Order here is also the
-/// display order when all are enabled.
-enum MetricsChartType {
-  stepLengthFrequency,
-  stepLateralPath,
-  kneeAngles,
-  multiTrialStepLength;
+/// The analysis tabs beside the video, one question each. Order here is also the display order.
+enum ReviewTab {
+  jump,
+  approach,
+  knee,
+  compare;
 
   String label(AppLocalizations l10n) => switch (this) {
-    stepLengthFrequency => l10n.reviewStepLengthCadenceMenu,
-    stepLateralPath => l10n.reviewStepPathMenu,
-    kneeAngles => l10n.reviewKneeMenu,
-    multiTrialStepLength => l10n.reviewCompareStepsMenu,
+    jump => l10n.reviewTabJump,
+    approach => l10n.reviewTabApproach,
+    knee => l10n.reviewTabKnee,
+    compare => l10n.reviewTabCompare,
   };
 }
 
-/// Which chart cards are currently shown in the metrics panel. Defaults to
-/// all of them; users narrow this down via ChartVisibilityMenuButton so a
-/// long parameter list stays a single scroll instead of needing pagination.
-final trialReviewVisibleChartsProvider = StateProvider<Set<MetricsChartType>>(
-  (ref) => MetricsChartType.values.toSet(),
-);
+/// The tab the user picked; kept while switching trials.
+final reviewTabProvider = StateProvider<ReviewTab>((ref) => ReviewTab.jump);
+
+/// The tabs a trial offers: the jump tab only when there is a jump (or a failed one) to show. It stays
+/// while the result is loading or could not be read.
+List<ReviewTab> availableReviewTabs(AsyncValue<LongJumpResult?> longJump) => [
+  if (!longJump.hasValue || (longJump.value?.hasJumpDetails ?? false)) ReviewTab.jump,
+  ReviewTab.approach,
+  ReviewTab.knee,
+  ReviewTab.compare,
+];
 
 final trialReviewStepsProvider = FutureProvider.autoDispose.family<StepsData, String>((
   ref,
@@ -105,53 +108,55 @@ final longJumpResultProvider = FutureProvider.autoDispose.family<LongJumpResult?
   return LongJumpResult.fromJson(Map<String, dynamic>.from(response));
 }, retry: apiRetry);
 
-final trialVideoControllerProvider = FutureProvider.autoDispose.family<TrialVideoPlaybackController, String>((
-  ref,
-  runSessionId,
-) async {
-  // Only the camera count matters here: the 5 s status poll while a session is processing must not
-  // tear down and recreate the video players.
-  final cameraCount = await ref.watch(
-    videoInfoProvider(runSessionId).selectAsync((info) => info.cameraCount),
-  );
-  final controller = await TrialVideoPlaybackController.create(runSessionId, cameraCount, ref: ref);
-  if (!ref.mounted) {
-    // The trial was switched while the videos were loading.
-    controller.dispose();
-    throw StateError('trial video controller disposed while loading');
-  }
-  ref.onDispose(controller.dispose);
-  // Long jump: stop the review camera where the athlete starts getting up. Applied whenever the
-  // result arrives -- the video does not wait for it.
-  ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
-    final result = next.value;
-    final end = result?.attemptEnd;
-    if (end != null && !controller.isDisposed) {
-      controller.setEndLimit(
-        end.cameraIndex,
-        Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
+final trialVideoControllerProvider = FutureProvider.autoDispose
+    .family<TrialVideoPlaybackController, String>((ref, runSessionId) async {
+      // Only the camera count matters here: the 5 s status poll while a session is processing must not
+      // tear down and recreate the video players.
+      final cameraCount = await ref.watch(
+        videoInfoProvider(runSessionId).selectAsync((info) => info.cameraCount),
       );
-    }
-    final handoff = result?.handoff;
-    if (!controller.isDisposed) {
-      // New results select the synchronized review camera. Older multi-camera results use the
-      // camera reached by the hand-off.
-      final primaryCamera = result?.review?.cameraIndex ?? handoff?.toCamera;
-      if (primaryCamera != null) controller.setPrimaryCamera(primaryCamera);
-
-      // Multi-camera sequential playback switches cameras at the toe-off.
-      if (handoff != null) {
-        controller.setHandoff(
-          handoff.fromCamera,
-          Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
-          handoff.toCamera,
-          Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
-        );
+      final controller = await TrialVideoPlaybackController.create(
+        runSessionId,
+        cameraCount,
+        ref: ref,
+      );
+      if (!ref.mounted) {
+        // The trial was switched while the videos were loading.
+        controller.dispose();
+        throw StateError('trial video controller disposed while loading');
       }
-    }
-  }, fireImmediately: true);
-  return controller;
-}, retry: apiRetry);
+      ref.onDispose(controller.dispose);
+      // Long jump: stop the review camera where the athlete starts getting up. Applied whenever the
+      // result arrives -- the video does not wait for it.
+      ref.listen<AsyncValue<LongJumpResult?>>(longJumpResultProvider(runSessionId), (_, next) {
+        final result = next.value;
+        final end = result?.attemptEnd;
+        if (end != null && !controller.isDisposed) {
+          controller.setEndLimit(
+            end.cameraIndex,
+            Duration(microseconds: (end.overlayTimeS * Duration.microsecondsPerSecond).round()),
+          );
+        }
+        final handoff = result?.handoff;
+        if (!controller.isDisposed) {
+          // New results select the synchronized review camera. Older multi-camera results use the
+          // camera reached by the hand-off.
+          final primaryCamera = result?.review?.cameraIndex ?? handoff?.toCamera;
+          if (primaryCamera != null) controller.setPrimaryCamera(primaryCamera);
+
+          // Multi-camera sequential playback switches cameras at the toe-off.
+          if (handoff != null) {
+            controller.setHandoff(
+              handoff.fromCamera,
+              Duration(microseconds: (handoff.fromTimeS * Duration.microsecondsPerSecond).round()),
+              handoff.toCamera,
+              Duration(microseconds: (handoff.toTimeS * Duration.microsecondsPerSecond).round()),
+            );
+          }
+        }
+      }, fireImmediately: true);
+      return controller;
+    }, retry: apiRetry);
 
 /// `stepIndex` is now numbered globally across the whole trial (pipeline
 /// side, see ankle_step_stride.py's step_index assignment), so it no longer

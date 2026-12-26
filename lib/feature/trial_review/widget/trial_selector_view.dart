@@ -8,7 +8,7 @@ import 'package:frontend/widget/async_value_widget.dart';
 import 'package:intl/intl.dart';
 
 /// Lets the user pick past trials of the same runner to overlay onto the
-/// ③ multi-trial comparison chart. The currently open trial is always
+/// multi-trial comparison charts. The currently open trial is always
 /// included and isn't offered as a checkbox here.
 class TrialSelectorView extends ConsumerWidget {
   final String runnerId;
@@ -22,7 +22,6 @@ class TrialSelectorView extends ConsumerWidget {
     final comparisonIds = ref.watch(trialReviewComparisonIdsProvider);
 
     return Container(
-      margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),

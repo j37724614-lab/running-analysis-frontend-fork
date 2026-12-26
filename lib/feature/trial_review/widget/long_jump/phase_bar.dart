@@ -9,6 +9,8 @@ import 'package:frontend/utils/locale_provider.dart';
 class PhaseBar extends StatelessWidget {
   final double contactS;
   final double flightS;
+
+  /// When it happened, under the bar (no such line when all are null).
   final LongJumpEvent? td;
   final LongJumpEvent? to;
   final LongJumpEvent? landing;
@@ -86,29 +88,34 @@ class PhaseBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            const style = TextStyle(fontSize: 11, color: LongJumpColors.muted);
-            final boundary = constraints.maxWidth * contactS / total;
-            return SizedBox(
-              height: 16,
-              child: Stack(
-                children: [
-                  Positioned(left: 0, child: Text(context.l10n.reviewPhaseTd(t(td)), style: style)),
-                  Positioned(
-                    left: math.max(boundary - 4, 78),
-                    child: Text(context.l10n.reviewPhaseTo(t(to)), style: style),
-                  ),
-                  Positioned(
-                    right: 0,
-                    child: Text(context.l10n.reviewPhaseLanding(t(landing)), style: style),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+        if (td != null || to != null || landing != null) ...[
+          const SizedBox(height: 4),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const style = TextStyle(fontSize: 11, color: LongJumpColors.muted);
+              final boundary = constraints.maxWidth * contactS / total;
+              return SizedBox(
+                height: 16,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      child: Text(context.l10n.reviewPhaseTd(t(td)), style: style),
+                    ),
+                    Positioned(
+                      left: math.max(boundary - 4, 78),
+                      child: Text(context.l10n.reviewPhaseTo(t(to)), style: style),
+                    ),
+                    Positioned(
+                      right: 0,
+                      child: Text(context.l10n.reviewPhaseLanding(t(landing)), style: style),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ],
     );
   }

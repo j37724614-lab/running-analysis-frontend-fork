@@ -5,17 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/feature/trial_review/trial_review_provider.dart';
-import 'package:frontend/feature/trial_review/widget/current_trial_summary_header.dart';
 import 'package:frontend/feature/trial_review/widget/metrics_panel.dart';
 import 'package:frontend/feature/trial_review/widget/trial_history_view.dart';
+import 'package:frontend/feature/trial_review/widget/trial_result_strip.dart';
 import 'package:frontend/feature/trial_review/widget/triple_video_panel.dart';
 import 'package:frontend/feature/trial_review/widget/topdown_review_panel.dart';
 import 'package:frontend/l10n/generated/app_localizations.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/widget/async_value_widget.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_diagram_card.dart';
 import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_event_bar.dart';
-import 'package:frontend/feature/trial_review/widget/long_jump/long_jump_result_card.dart';
 import 'package:frontend/feature/trial_review/widget/video_shortcuts.dart';
 
 class TrialReviewPage extends ConsumerStatefulWidget {
@@ -146,11 +144,9 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final isWide = constraints.maxWidth >= 900;
-                    // Fewer than 3 cameras don't need the video panel's
-                    // full flex:3 height share on narrow screens -- see
-                    // TripleVideoPanel's matching "< 3 cameras" case. Only
-                    // known once videoInfoProvider resolves; the flex:3
-                    // split is used as the safe default until then.
+                    // 1-2 cameras size themselves; 3 stacked cameras need a height -- see
+                    // TripleVideoPanel's matching "< 3 cameras" case. Only known once
+                    // videoInfoProvider resolves; a fixed height is the safe default until then.
                     final cameraCount = ref
                         .watch(videoInfoProvider(selectedRunSessionId))
                         .value
@@ -166,31 +162,37 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                       key: ValueKey('lj-events-$id'),
                       runSessionId: id,
                     );
-                    final diagramCard = LongJumpDiagramCard(
-                      key: ValueKey('lj-diagram-$id'),
-                      runSessionId: id,
-                    );
                     // Top-down replay is optional and opens in a dialog.
                     final topdown = TopdownReviewPanel(
                       key: ValueKey('topdown-$id'),
                       runSessionId: id,
                     );
-                    final scoreCard = LongJumpResultCard(
-                      key: ValueKey('long-jump-$id'),
-                      runSessionId: id,
+                    final longJump = ref.watch(longJumpResultProvider(id));
+                    final tabs = availableReviewTabs(longJump);
+                    final picked = ref.watch(reviewTabProvider);
+                    final tab = tabs.contains(picked) ? picked : tabs.first;
+                    final strip = TrialResultStrip(key: ValueKey('strip-$id'), runSessionId: id);
+                    final tabBar = SegmentedButton<ReviewTab>(
+                      expandedInsets: EdgeInsets.zero,
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final t in tabs) ButtonSegment(value: t, label: Text(t.label(l10n))),
+                      ],
+                      selected: {tab},
+                      onSelectionChanged: (s) {
+                        ref.read(reviewTabProvider.notifier).state = s.first;
+                        // the next tab starts at its top, not where this one was scrolled to
+                        if (_analysisScroll.hasClients) _analysisScroll.jumpTo(0);
+                      },
                     );
                     final metricsPanel = MetricsPanel(
                       key: ValueKey('metrics-$id'),
                       runSessionId: id,
+                      tab: tab,
+                      longJump: longJump,
                     );
 
-                    // Left: what happened (video + where it happened). Right: how good it was.
-                    final watchChildren = <Widget>[
-                      eventBar,
-                      diagramCard,
-                      const SizedBox(height: 8),
-                      topdown,
-                    ];
+                    final watchChildren = <Widget>[eventBar, const SizedBox(height: 8), topdown];
                     // 1-2 cameras size themselves; 3 stacked cameras get most of the column height (at least
                     // 480 px, scrolling below that) so short windows cannot overflow.
                     final watchColumn = LayoutBuilder(
@@ -216,50 +218,61 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                         ),
                       ),
                     );
-                    final analysisColumn = Scrollbar(
-                      controller: _analysisScroll,
-                      child: SingleChildScrollView(
-                        controller: _analysisScroll,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [scoreCard, metricsPanel],
-                        ),
-                      ),
-                    );
 
                     if (isWide) {
-                      return Row(
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(flex: 11, child: watchColumn),
-                          const SizedBox(width: 16),
-                          Expanded(flex: 9, child: analysisColumn),
+                          strip,
+                          const SizedBox(height: 12),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(flex: 11, child: watchColumn),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  flex: 9,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      tabBar,
+                                      const SizedBox(height: 12),
+                                      Expanded(
+                                        child: Scrollbar(
+                                          controller: _analysisScroll,
+                                          child: SingleChildScrollView(
+                                            controller: _analysisScroll,
+                                            child: metricsPanel,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       );
                     }
 
-                    // Narrow screens: one scroll when the video sizes itself, otherwise split the height.
-                    return isCompact
-                        ? SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                videoPanel,
-                                ...watchChildren,
-                                const SizedBox(height: 12),
-                                scoreCard,
-                                metricsPanel,
-                              ],
-                            ),
-                          )
-                        : Column(
-                            children: [
-                              Expanded(flex: 3, child: videoPanel),
-                              eventBar,
-                              const SizedBox(height: 12),
-                              Expanded(flex: 2, child: analysisColumn),
-                            ],
-                          );
+                    // Narrow screens: one scroll, the result first.
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          strip,
+                          const SizedBox(height: 12),
+                          if (isCompact) videoPanel else SizedBox(height: 480, child: videoPanel),
+                          ...watchChildren,
+                          const SizedBox(height: 12),
+                          tabBar,
+                          const SizedBox(height: 12),
+                          metricsPanel,
+                        ],
+                      ),
+                    );
                   },
                 ),
               ),
@@ -269,13 +282,6 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 900;
-        final summary = selectedRunSessionId == null || selectedRunSessionId.isEmpty
-            ? null
-            : CurrentTrialSummaryHeader(
-                key: ValueKey('summary-$selectedRunSessionId'),
-                runSessionId: selectedRunSessionId,
-              );
-
         final sidebarToggle = IconButton(
           icon: Icon(
             _isSidebarExpanded
@@ -291,22 +297,13 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
         final header = Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: isWide
-              ? Row(
-                  children: [
-                    sidebarToggle,
-                    const SizedBox(width: 4),
-                    Expanded(flex: 4, child: Center(child: runnerControls)),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 5, child: summary ?? const SizedBox.shrink()),
-                  ],
-                )
+              ? Row(children: [sidebarToggle, const SizedBox(width: 4), runnerControls])
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     runnerControls,
                     const SizedBox(height: 8),
                     _buildMobileHistoryTrigger(context, l10n),
-                    if (summary != null) ...[const SizedBox(height: 8), summary],
                   ],
                 ),
         );
@@ -363,7 +360,7 @@ class _TrialReviewPageState extends ConsumerState<TrialReviewPage> {
                       ),
                     ),
                   ),
-                  Expanded(child: body),
+                  body,
                 ],
               ),
             ),

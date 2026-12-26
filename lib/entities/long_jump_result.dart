@@ -382,6 +382,9 @@ class LongJumpResult {
   /// Took off and landed (valid or foul): events, diagram and video times exist.
   bool get jumped => isJump || isFoul;
 
+  /// Something to show about the jump itself: measured, or why it failed.
+  bool get hasJumpDetails => jumped || failure != null;
+
   /// Board time: touchdown on the board -> toe-off.
   double? get contactTimeS => (boardContact != null && toeOff != null) ? toeOff!.timeS - boardContact!.timeS : null;
 
