@@ -5,7 +5,7 @@ import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:video_player/video_player.dart';
 
 /// Bridges the playing video's current position to "which chronological
-/// step rank is this" for a chart, so ① and ④ can draw a cursor that tracks
+/// step rank is this" for a chart, so the step charts can draw a cursor that tracks
 /// CAM1-3 playback instead of the charts and video being two disconnected
 /// views. Feeds `builder` a rank whenever it's known and null otherwise
 /// (video not initialized yet, or no step in this camera's clip).

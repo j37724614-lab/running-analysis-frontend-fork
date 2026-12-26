@@ -6,7 +6,7 @@ import 'package:frontend/feature/trial_review/trial_review_provider.dart';
 import 'package:frontend/feature/trial_review/widget/chart_card.dart';
 import 'package:frontend/feature/trial_review/widget/playback_cursor.dart';
 
-/// ④ Step-length-only comparison across multiple trials, one line per
+/// Step-length-only comparison across multiple trials, one line per
 /// trial, x-axis = each trial's own chronological step rank (last step =
 /// on the board). The dashed playback cursor only applies to the currently
 /// open trial (`currentRunSessionId`) -- comparison trials have no video
