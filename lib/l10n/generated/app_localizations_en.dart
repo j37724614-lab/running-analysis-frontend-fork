@@ -1337,6 +1337,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoBackupInPhotos =>
+      'The video could not be kept in the upload queue and is in Photos instead. You can upload it later under Upload → Select Session.';
+
+  @override
+  String get videoBackupPending =>
+      'The video could not be kept in the upload queue or saved to Photos yet. It stays in the App and goes to Photos later by itself.';
+
+  @override
+  String get videoBackupFailed =>
+      'The video was not saved on this phone. If its upload does not succeed either, please record again.';
+
+  @override
   String missingCameras(String cameras) {
     return 'Missing Cameras $cameras';
   }

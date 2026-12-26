@@ -2541,6 +2541,24 @@ abstract class AppLocalizations {
   /// **'選手：{runnerName} ｜ 缺機位：{missingCameras}'**
   String sessionLoadedBannerSubtitle(String runnerName, String missingCameras);
 
+  /// No description provided for @videoBackupInPhotos.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片沒有存進上傳佇列，已改存到相簿。之後可以在「上傳 → 選擇紀錄」補傳。'**
+  String get videoBackupInPhotos;
+
+  /// No description provided for @videoBackupPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片沒有存進上傳佇列，也還存不進相簿。影片先留在 App 內，之後會自動再存到相簿。'**
+  String get videoBackupPending;
+
+  /// No description provided for @videoBackupFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片沒有存到這支手機。如果上傳也沒有成功，請重新錄影。'**
+  String get videoBackupFailed;
+
   /// No description provided for @missingCameras.
   ///
   /// In zh, this message translates to:

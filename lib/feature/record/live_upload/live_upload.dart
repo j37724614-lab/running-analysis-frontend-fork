@@ -47,6 +47,7 @@ class LiveUpload {
         final count = await _parts.count();
         if (count != null && _sent >= count) return _partCount.complete(count);
         final part = await _parts.read(_sent);
+        if (_isOver) break; // given up while the part was read
         if (part == null) {
           await Future<void>.delayed(_checkInterval);
         } else if (await _send(part, onProgress: isRetry ? () {} : () => _progress++)) {

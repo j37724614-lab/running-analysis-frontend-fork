@@ -84,6 +84,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   // How long a stop waits for a start call still in progress (see _stopAtScheduledTime).
   static const _startCallWaitLimit = Duration(seconds: 10);
   static const _recordingStopTimeout = Duration(seconds: 30);
+  // the longest a stop takes once the page is closed, which ends its wait for the scheduled time
+  static const _stopLimit = Duration(seconds: 45);
 
   CameraController? _controller;
   bool _isInitialized = false;
@@ -603,7 +605,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   /// short take can be stopped before startVideoRecording() returned). Returns null without a video.
   Future<XFile?> _stopAtScheduledTime(RecordController recordController) async {
     try {
-      return await _stopWhenScheduled(recordController);
+      return await _stopCall.run(() => _stopWhenScheduled(recordController));
     } finally {
       await _unlockCaptureOrientation();
       if (_stopFailed) {
@@ -638,9 +640,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       return null;
     }
     try {
-      final file = await _stopCall.run(
-        () => camera.stopVideoRecording().timeout(_recordingStopTimeout),
-      );
+      final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
       report(null);
       return file;
     } catch (_) {
@@ -883,17 +883,16 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         savedTo: kIsWeb ? 'download' : 'photos',
         sizeBytes: size,
       );
-      if (mounted) {
-        toastification.show(
-          context: context,
-          title: const Text('純錄影完成', style: TextStyle(fontWeight: FontWeight.bold)),
-          description: Text(message),
-          type: ToastificationType.success,
-          style: ToastificationStyle.minimal,
-          alignment: Alignment.bottomCenter,
-          autoCloseDuration: const Duration(seconds: 4),
-        );
-      }
+      // also after leaving the room: the App shows it wherever the user is
+      toastification.show(
+        context: mounted ? context : null,
+        title: const Text('純錄影完成', style: TextStyle(fontWeight: FontWeight.bold)),
+        description: Text(message),
+        type: ToastificationType.success,
+        style: ToastificationStyle.minimal,
+        alignment: Alignment.bottomCenter,
+        autoCloseDuration: const Duration(seconds: 4),
+      );
     } on TimeoutException {
       controller.reportRecordingFailure('停止錄影超過 30 秒沒有回應，影片沒有保存，請重新錄影。');
     } catch (e) {
@@ -952,6 +951,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     final (:controller, state: stopped, :keepInPhotos, :liveUpload) = take;
     // until the video is in the upload queue, a failure leaves the room without it
     var failure = RecordingFailure.notSaved;
+    PhotosBackupResult? backup;
 
     if (mounted) {
       setState(() {
@@ -966,7 +966,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
 
       // 「每一趟都存一份到相簿」: before the upload queue (or the local stager) takes the file. Never
       // throws: a video Photos refuses waits in the App and is saved again later.
-      if (keepInPhotos) await photosBackup.save(file.path);
+      if (keepInPhotos) backup = await photosBackup.save(file.path);
 
       if (stopped.analysisMode == AnalysisMode.local) {
         final stagedPath = await createLocalVideoStager().stage(
@@ -1003,8 +1003,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       if (!mounted) {
         // left the room meanwhile, which is not told: the video waits in the upload queue, or if it
         // did not get there, in Photos
-        if (failure == RecordingFailure.notSaved && !keepInPhotos) {
-          await photosBackup.save(file.path);
+        if (failure == RecordingFailure.notSaved) {
+          controller.reportVideoBackup(backup ?? await photosBackup.save(file.path));
         }
         return;
       }
@@ -1048,10 +1048,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     unawaited(_levelSubscription?.cancel());
     final camera = _controller;
     if (_stopCall.isRunning) {
-      // _stopTake or _stopAndQueue gets the video of this take; only then the camera can go
-      unawaited(
-        _stopCall.waitForCompletion(_recordingStopTimeout).whenComplete(() => camera?.dispose()),
-      );
+      // whoever stops the take gets its video, now or at the scheduled time; only then the camera
+      // can go
+      unawaited(_stopCall.waitForCompletion(_stopLimit).whenComplete(() => camera?.dispose()));
     } else if (!kIsWeb && camera != null && camera.value.isRecordingVideo) {
       unawaited(_rescueRecording(camera));
     } else {

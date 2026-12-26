@@ -18,11 +18,15 @@ class _Parts implements RecordingParts {
   bool isDeleted = false;
   final List<int> deletedParts = [];
   Object? cannotDelete;
+  Future<void>? readTakes;
 
   void add() => written.add(Uint8List.fromList([written.length]));
 
   @override
-  Future<Uint8List?> read(int number) async => number < written.length ? written[number] : null;
+  Future<Uint8List?> read(int number) async {
+    await readTakes;
+    return number < written.length ? written[number] : null;
+  }
 
   @override
   Future<int?> count() async => failure == null ? finalCount : throw failure!;
@@ -226,6 +230,18 @@ void main() {
       time.elapse(const Duration(seconds: 10));
       expect(server.isCancelled, isTrue);
       expect(server.stored.length, sent);
+    });
+  });
+
+  test('giving up while a part is read does not send it', () {
+    take((time, upload) {
+      final reading = Completer<void>();
+      parts.readTakes = reading.future;
+      record(time, 2);
+      upload.cancel();
+      reading.complete();
+      time.elapse(const Duration(seconds: 5));
+      expect(server.stored, isEmpty);
     });
   });
 

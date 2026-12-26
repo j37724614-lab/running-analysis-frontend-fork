@@ -1,6 +1,7 @@
 // A take filmed on the recording page: its video goes to the server while it is filmed, and whole
 // when that is not possible.
 import 'dart:async';
+import 'dart:io';
 
 // The interface is the camera plugin's own way to replace the hardware in a test.
 // ignore: depend_on_referenced_packages
@@ -12,6 +13,7 @@ import 'package:frontend/backend/fake_backend_repo.dart';
 import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
+import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/live_upload/recording_parts.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -224,8 +226,10 @@ void main() {
   /// The page with a camera whose start call the test answers.
   Future<void> withSlowStart(
     WidgetTester tester,
-    Future<void> Function(RecordCameraPage page, _Camera camera, _Parts parts, _Server server) body,
-  ) async {
+    Future<void> Function(RecordCameraPage page, _Camera camera, _Parts parts, _Server server)
+    body, {
+    bool showsRoom = false,
+  }) async {
     tester.view.physicalSize = const Size(1200, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -234,6 +238,7 @@ void main() {
     final parts = _Parts(() => camera.isRecording);
     final page = RecordCameraPage(
       tester,
+      showsRoom: showsRoom,
       camera: camera,
       backend: server,
       overrides: [
@@ -272,7 +277,7 @@ void main() {
         await page.change((s) => s.copyWith(slowNetworkMode: true, pauseAutoUpload: true));
         await page.stopTake();
         camera.startAnswer.complete();
-        for (var i = 0; i < 5; i++) {
+        for (var i = 0; i < 15; i++) {
           await page.letCameraWork();
         }
         expect(server.calls, isEmpty);
@@ -397,6 +402,132 @@ void main() {
       ) {
         expect(page.state.uploadQueue, isEmpty);
         expect(offered, ['/no/such/folder/take.mp4']);
+      });
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  /// Leaves the room, on the page where that is done, after a stop the camera has not begun yet:
+  /// its start call is still running, as when it waits for the scheduled time. [notice] is what the
+  /// user is told, if anything.
+  Future<void> leaveBeforeTheStop(
+    WidgetTester tester,
+    RecordState Function(RecordState) change,
+    void Function(RecordCameraPage page, _Camera camera, _Server server) afterwards, {
+    bool canStop = true,
+    String? notice,
+  }) => withSlowStart(tester, showsRoom: true, (page, camera, _, server) async {
+    await page.change(change);
+    camera.canStop = canStop;
+    if (page.state.recordOnly) {
+      await page.change((s) => s.copyWith(stoppedTakeRecordOnly: true));
+    }
+    await page.stopTake();
+    page.room.controller.leaveRoom();
+    await page.settle();
+    camera.steps.clear();
+    camera.startAnswer.complete();
+    var isTold = false; // a notice closes after some seconds
+    for (var i = 0; i < 15; i++) {
+      await page.letCameraWork();
+      isTold |= notice != null && find.textContaining(notice).evaluate().isNotEmpty;
+    }
+    expect(isTold, notice != null);
+    expect(camera.steps.last, 'camera closed');
+    expect(camera.steps.where((step) => step == 'stop').length, canStop ? 1 : 0);
+    expect(page.state.status, RecordStatus.idle, reason: 'there is no room to go back to');
+    afterwards(page, camera, server);
+    await tester.pump(const Duration(seconds: 12)); // the notices close
+  });
+
+  /// Photos, which takes every video; gives the paths of those it got.
+  List<String> fakePhotos(WidgetTester tester) {
+    const photos = MethodChannel('gal');
+    final saved = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(photos, (call) async {
+      if (call.method == 'putVideo') saved.add((call.arguments as Map)['path'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(photos, null));
+    return saved;
+  }
+
+  testWidgets(
+    'leaving before the stop has begun still uploads the video',
+    (tester) async {
+      await leaveBeforeTheStop(tester, (s) => s, (page, _, server) {
+        expect(page.state.uploadQueue.single.status, PendingUploadStatus.completed);
+        expect(page.state.error, isNull);
+      });
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'leaving before a record-only take has stopped keeps it in Photos and says so',
+    (tester) async {
+      final saved = fakePhotos(tester);
+      await leaveBeforeTheStop(tester, (s) => s.copyWith(recordOnly: true), (page, _, _) {
+        expect(saved, hasLength(1));
+        expect(page.state.error, isNull);
+      }, notice: '純錄影完成');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'leaving before a take for this phone to analyse has stopped keeps it in Photos and says so',
+    (tester) async {
+      final saved = fakePhotos(tester);
+      await leaveBeforeTheStop(tester, (s) => s.copyWith(analysisMode: AnalysisMode.local), (
+        page,
+        _,
+        _,
+      ) {
+        expect(saved, hasLength(1));
+      }, notice: '已改存到相簿');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'a stop that fails after leaving is told on the page where a room is chosen',
+    (tester) async {
+      await leaveBeforeTheStop(
+        tester,
+        (s) => s,
+        (page, _, _) {
+          expect(page.state.uploadQueue, isEmpty);
+        },
+        canStop: false,
+        notice: '無法停止錄影',
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'a video the queue cannot store is uploaded, with a copy in Photos',
+    (tester) async {
+      final saved = fakePhotos(tester);
+      await withSlowStart(tester, showsRoom: true, (page, camera, _, server) async {
+        final documents = Directory.systemTemp.createTempSync('full_phone');
+        addTearDown(() => documents.deleteSync(recursive: true));
+        File('${documents.path}/upload_queue').createSync(); // where the folder has to go
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => documents.path,
+        );
+        camera.startAnswer.complete();
+        await page.letCameraWork();
+        await page.stopTake();
+        for (var i = 0; i < 15; i++) {
+          await page.letCameraWork();
+        }
+        expect(page.state.uploadQueue.single.status, PendingUploadStatus.completed);
+        expect(saved, hasLength(1));
+        expect(find.text(page.l10n.videoBackupInPhotos), findsOneWidget);
+        await tester.pump(const Duration(seconds: 12));
       });
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),

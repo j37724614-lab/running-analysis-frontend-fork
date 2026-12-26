@@ -132,6 +132,7 @@ void main() {
     );
     addTearDown(container.dispose);
     final controller = container.read(recordControllerProvider.notifier);
+    controller.state = controller.state.copyWith(status: RecordStatus.uploading);
 
     controller.reportRecordingFailure('無法停止錄影');
 

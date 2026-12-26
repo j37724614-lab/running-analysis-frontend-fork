@@ -1,10 +1,12 @@
 // The interface is the camera plugin's own way to replace the hardware in a test.
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// A phone's back cameras with a 1920x1080 preview: the main lens, which zooms up to [maxZoom], and
 /// with [hasUltraWide] a second one. Taking a picture returns [picture].
@@ -86,7 +88,10 @@ class FakeCamera extends CameraPlatform {
   @override
   Future<XFile> stopVideoRecording(int cameraId) async {
     isRecording = false;
-    return XFile.fromData(picture, name: 'take.mp4', mimeType: 'video/mp4');
+    final folder = Directory.systemTemp.createTempSync('fake_recording');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final video = File('${folder.path}/take.mp4')..writeAsBytesSync(picture);
+    return XFile(video.path, mimeType: 'video/mp4');
   }
 
   @override

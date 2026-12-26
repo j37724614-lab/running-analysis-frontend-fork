@@ -20,6 +20,7 @@ import 'package:frontend/feature/record/device_name_store.dart';
 import 'package:frontend/feature/record/last_host_room_store.dart';
 import 'package:frontend/feature/record/level/camera_level_model.dart';
 import 'package:frontend/feature/record/level/level_shift_monitor.dart';
+import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/record_state.dart';
@@ -1056,12 +1057,22 @@ class RecordController extends StateNotifier<RecordState> {
   /// This camera's part of the take failed ([message] for its user). With a [failure] the room is
   /// told too, so the host is not left waiting for a video that will not come.
   void reportRecordingFailure(String message, {RecordingFailure? failure}) {
+    if (_hasLeftRoom) {
+      state = state.copyWith(error: message); // there is no room to be ready in, or to tell
+      return;
+    }
     _activeLocalRequestId = null;
     state = state.copyWith(status: RecordStatus.ready, isAllUploaded: false, error: message);
     if (failure != null && state.analysisMode == AnalysisMode.server) {
       _reportFailureToRoom(failure);
     }
   }
+
+  bool get _hasLeftRoom => state.status == RecordStatus.idle;
+
+  /// A take's video could not be kept in the upload queue: says where it is instead.
+  void reportVideoBackup(PhotosBackupResult backup) =>
+      state = state.copyWith(error: 'videoBackup:${backup.name}');
 
   /// The last failure sent while the connection may be gone: sent again on rejoining (the server
   /// ignores a repeat).
@@ -1291,12 +1302,20 @@ class RecordController extends StateNotifier<RecordState> {
       reportVideoSaved(snapshot.runSessionId, savedTo: 'queue', sizeBytes: video.length);
     } catch (e) {
       if (kDebugMode) print('無法把影片存到本機佇列: $e');
+      unawaited(_backUpUnstored(video)); // the upload goes on, but closing the App would lose it
     }
     // No await between adding the item and starting its upload, or the queue worker could take it.
     _setQueue([...state.uploadQueue.where((i) => i.id != item.id), item]);
     if (uploadNow) return _uploadQueueItem(item.id, liveUpload: liveUpload);
     unawaited(_processUploadQueue());
     return true;
+  }
+
+  Future<void> _backUpUnstored(UploadVideoFile video) async {
+    final path = video.path;
+    if (path == null) return; // on the web, which has no Photos
+    final backup = await photosBackup.save(path);
+    if (mounted) reportVideoBackup(backup);
   }
 
   /// Uploads everything still waiting, including failed videos, even while the room is paused.

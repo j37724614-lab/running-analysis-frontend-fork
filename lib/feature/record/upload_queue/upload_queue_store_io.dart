@@ -27,10 +27,18 @@ class FileUploadQueueStore implements UploadQueueStore {
   Future<PendingVideoUpload> save(PendingVideoUpload item) async {
     final dir = await _dir();
     final stored = await _keepVideo(item, '${dir.path}/${item.id}.video');
-    await _writeWhole(
-      File('${dir.path}/${item.id}.json'),
-      utf8.encode(jsonEncode(stored.toMetaJson())),
-    );
+    try {
+      await _writeWhole(
+        File('${dir.path}/${item.id}.json'),
+        utf8.encode(jsonEncode(stored.toMetaJson())),
+      );
+    } catch (_) {
+      // not kept after all: the video goes back to where the caller knows it is
+      if (item.path case final source? when source != stored.path) {
+        await _move(File(stored.path!), source);
+      }
+      rethrow;
+    }
     return stored;
   }
 

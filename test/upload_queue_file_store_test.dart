@@ -104,6 +104,16 @@ void main() {
     expect((await store.loadAll()).map((item) => item.id), ['a']);
   });
 
+  test('when the details cannot be written, the video stays where it was recorded', () async {
+    final item = await recorded('a');
+    Directory('${documents.path}/upload_queue/a.json.partial').createSync(recursive: true);
+
+    await expectLater(store.save(item), throwsA(isA<FileSystemException>()));
+
+    expect(File(item.path!).existsSync(), isTrue);
+    expect(File('${documents.path}/upload_queue/a.video').existsSync(), isFalse);
+  });
+
   test('deleting removes the details and the video', () async {
     await store.save(await recorded('a'));
 

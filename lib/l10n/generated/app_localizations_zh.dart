@@ -1281,6 +1281,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoBackupInPhotos => '影片沒有存進上傳佇列，已改存到相簿。之後可以在「上傳 → 選擇紀錄」補傳。';
+
+  @override
+  String get videoBackupPending => '影片沒有存進上傳佇列，也還存不進相簿。影片先留在 App 內，之後會自動再存到相簿。';
+
+  @override
+  String get videoBackupFailed => '影片沒有存到這支手機。如果上傳也沒有成功，請重新錄影。';
+
+  @override
   String missingCameras(String cameras) {
     return '缺相機 $cameras';
   }

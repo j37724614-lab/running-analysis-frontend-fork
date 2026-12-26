@@ -125,6 +125,9 @@ _ErrorNotice _errorNotice(BuildContext context, String errorCode, RecordState cu
       isWarning: true,
       seconds: 6,
     ),
+    'videoBackup:inPhotos' => (message: l10n.videoBackupInPhotos, isWarning: true, seconds: 10),
+    'videoBackup:pending' => (message: l10n.videoBackupPending, isWarning: true, seconds: 10),
+    'videoBackup:failed' => (message: l10n.videoBackupFailed, isWarning: false, seconds: 10),
     'masterLost' => (message: '主控手機離開超過 10 分鐘，伺服器已自動停止錄影', isWarning: true, seconds: 4),
     'roomClosed' => (message: '房間閒置超過 1 小時，已自動關閉', isWarning: true, seconds: 4),
     final value when value.startsWith('cameraFailed:') => (
