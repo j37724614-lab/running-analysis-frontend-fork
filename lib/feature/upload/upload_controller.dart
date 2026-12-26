@@ -6,6 +6,7 @@ import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/runner_info.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/auth/auth_state.dart';
@@ -19,35 +20,15 @@ class UploadController extends StateNotifier<AsyncValue<void>> {
   final void Function(String runnerId, String runSessionId) onUploadCompleted;
 
   Future<UploadSeperatelyStatus?> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    TimeOfDay time,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String runningDirection = RunningDirection.auto,
-  }) async {
+    NewRunSession session,
+    CameraVideo video,
+  ) async {
     try {
       state = const AsyncLoading();
-      final status = await backend.uploadSeperatelyNew(
-        runnerId,
-        combineDateAndTime(date, time),
-        cameraCount,
-        fps,
-        note,
-        isLongJump,
-        cameraIndex,
-        tempVideoId,
-        anchors,
-        runningDirection: runningDirection,
-      );
+      final status = await backend.uploadSeperatelyNew(session, video);
       state = const AsyncValue.data(null);
       if (status.isAllUploaded) {
-        onUploadCompleted(runnerId, status.runSessionId);
+        onUploadCompleted(session.runnerId, status.runSessionId);
       }
       return status;
     } catch (e) {

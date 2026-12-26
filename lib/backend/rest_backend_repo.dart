@@ -9,6 +9,7 @@ import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
 import 'package:frontend/entities/unanalyzed_run_session_info.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/entities/run_session_info.dart';
@@ -217,34 +218,13 @@ class RestBackendRepo implements BackendInterface {
 
   @override
   Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  }) async {
+    NewRunSession session,
+    CameraVideo video,
+  ) async {
     final response = await NetUtils().reqeustData(
       API.uploadSeperatelyNew[1],
       method: API.uploadSeperatelyNew[0],
-      postData: {
-        "runnerId": runnerId,
-        if (runSessionId != null) "runSessionId": runSessionId,
-        "date": DateFormat('yyyy-MM-dd HH:mm:ss').format(date),
-        "cameraCount": cameraCount,
-        "fps": fps,
-        "note": note,
-        "isLongJump": isLongJump,
-        "runningDirection": runningDirection,
-        "cameraIndex": cameraIndex,
-        "tempVideoId": tempVideoId,
-        "anchors": anchors?.toJson(),
-      },
+      postData: {...session.toJson(), ...video.toJson()},
     );
     return UploadSeperatelyStatus.fromJson(response);
   }

@@ -7,6 +7,7 @@ import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
 import 'package:frontend/entities/unanalyzed_run_session_info.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/entities/run_session_info.dart';
@@ -36,19 +37,7 @@ abstract class BackendInterface {
     String? comparisonGroupId,
     String runningDirection = RunningDirection.auto,
   });
-  Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  });
+  Future<UploadSeperatelyStatus> uploadSeperatelyNew(NewRunSession session, CameraVideo video);
   Future<UploadSeperatelyStatus> uploadSeperatelySelect(
     String runnerId,
     String runSessionId,

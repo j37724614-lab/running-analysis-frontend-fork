@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/feature/guide/guide_steps_factory.dart';
@@ -13,6 +14,7 @@ import 'package:frontend/feature/upload/widget/anchor_point_dialog.dart';
 import 'package:frontend/feature/upload/widget/date_time_selection_widget.dart';
 import 'package:frontend/feature/upload/widget/unanalyzed_history_view.dart';
 import 'package:frontend/feature/upload/widget/upload_seperately_controller.dart';
+import 'package:frontend/utils/combine_date_and_time.dart';
 import 'package:frontend/utils/locale_provider.dart';
 import 'package:frontend/utils/router.dart';
 import 'package:frontend/utils/video_picker_helper.dart';
@@ -468,17 +470,20 @@ class _UploadSeperatelyViewState extends ConsumerState<UploadSeperatelyView> {
                     status = await ref
                         .read(uploadControllerProvider.notifier)
                         .uploadSeperatelyNew(
-                          effectiveRunnerId!,
-                          formData.selectedDate,
-                          formData.selectedTime,
-                          _selectedCameraCount,
-                          formData.fps,
-                          formData.note,
-                          formData.isLongJump,
-                          effectiveIndex,
-                          state.tempVideoId!,
-                          state.anchorResult,
-                          runningDirection: formData.runningDirection,
+                          NewRunSession(
+                            runnerId: effectiveRunnerId!,
+                            date: combineDateAndTime(formData.selectedDate, formData.selectedTime),
+                            cameraCount: _selectedCameraCount,
+                            fps: formData.fps,
+                            note: formData.note,
+                            isLongJump: formData.isLongJump,
+                            runningDirection: formData.runningDirection,
+                          ),
+                          CameraVideo(
+                            cameraIndex: effectiveIndex,
+                            tempVideoId: state.tempVideoId!,
+                            anchors: state.anchorResult,
+                          ),
                         );
                   }
                   if (selectedRunnerSource == SperatedType.selectOne) {

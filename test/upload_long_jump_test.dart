@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
-import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/feature/upload/upload_controller.dart';
 
@@ -31,28 +31,30 @@ class _RecordingBackend extends FakeBackendRepo {
 
   @override
   Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  }) async {
-    uploadSeperatelyLongJump.add(isLongJump);
-    runningDirections.add(runningDirection);
+    NewRunSession session,
+    CameraVideo video,
+  ) async {
+    uploadSeperatelyLongJump.add(session.isLongJump);
+    runningDirections.add(session.runningDirection);
     return UploadSeperatelyStatus(
-      runnerId: runnerId,
+      runnerId: session.runnerId,
       runSessionId: 'session-sep',
       unuploadedCameraIndexes: [1],
       isAllUploaded: false,
     );
   }
 }
+
+NewRunSession _session({bool isLongJump = true, String runningDirection = RunningDirection.auto}) =>
+    NewRunSession(
+      runnerId: 'runner-1',
+      date: DateTime(2026, 12, 10, 9),
+      cameraCount: 2,
+      fps: 60,
+      note: '',
+      isLongJump: isLongJump,
+      runningDirection: runningDirection,
+    );
 
 void main() {
   late _RecordingBackend backend;
@@ -83,16 +85,8 @@ void main() {
 
     test('upload-separately (new session) forwards isLongJump=$isLongJump', () async {
       await controller.uploadSeperatelyNew(
-        'runner-1',
-        DateTime(2026, 10, 3),
-        const TimeOfDay(hour: 9, minute: 0),
-        2,
-        60,
-        '',
-        isLongJump,
-        0,
-        'temp-video-0',
-        null,
+        _session(isLongJump: isLongJump),
+        const CameraVideo(cameraIndex: 0, tempVideoId: 'temp-video-0', anchors: null),
       );
 
       expect(backend.uploadSeperatelyLongJump, [isLongJump]);
@@ -115,17 +109,8 @@ void main() {
       runningDirection: RunningDirection.rightToLeft,
     );
     await controller.uploadSeperatelyNew(
-      'runner-1',
-      date,
-      time,
-      2,
-      60,
-      '',
-      true,
-      0,
-      '0123abcd_cam1',
-      null,
-      runningDirection: RunningDirection.leftToRight,
+      _session(runningDirection: RunningDirection.leftToRight),
+      const CameraVideo(cameraIndex: 0, tempVideoId: '0123abcd_cam1', anchors: null),
     );
 
     expect(backend.runningDirections, [

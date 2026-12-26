@@ -8,6 +8,7 @@ import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/backend/fake_backend_repo.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
@@ -37,33 +38,21 @@ class _QueueBackend extends FakeBackendRepo {
   }
 
   @override
-  Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  }) async {
+  Future<UploadSeperatelyStatus> uploadSeperatelyNew(NewRunSession session, CameraVideo video) async {
     if (failUploads) throw Exception('network down');
     sessionCalls.add({
-      'runnerId': runnerId,
-      'runSessionId': runSessionId,
-      'cameraIndex': cameraIndex,
-      'cameraCount': cameraCount,
-      'isLongJump': isLongJump,
-      'runningDirection': runningDirection,
-      'runwayWidthM': anchors?.runwayWidthM,
-      'date': date,
+      'runnerId': session.runnerId,
+      'runSessionId': session.id,
+      'cameraIndex': video.cameraIndex,
+      'cameraCount': session.cameraCount,
+      'isLongJump': session.isLongJump,
+      'runningDirection': session.runningDirection,
+      'runwayWidthM': video.anchors?.runwayWidthM,
+      'date': session.date,
     });
     return UploadSeperatelyStatus(
-      runnerId: runnerId,
-      runSessionId: runSessionId ?? 'new',
+      runnerId: session.runnerId,
+      runSessionId: session.id ?? 'new',
       unuploadedCameraIndexes: [],
       isAllUploaded: true,
     );

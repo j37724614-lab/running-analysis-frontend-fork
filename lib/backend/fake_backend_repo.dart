@@ -10,6 +10,7 @@ import 'package:frontend/entities/runner_info.dart';
 import 'package:frontend/entities/step_data.dart';
 import 'package:frontend/entities/toe_path_data.dart';
 import 'package:frontend/entities/unanalyzed_run_session_info.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/entities/run_session_info.dart';
@@ -236,23 +237,11 @@ class FakeBackendRepo implements BackendInterface {
   }
 
   @override
-  Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  }) {
+  Future<UploadSeperatelyStatus> uploadSeperatelyNew(NewRunSession session, CameraVideo video) {
     return Future.delayed(
       const Duration(seconds: 1),
       () => UploadSeperatelyStatus(
-        runnerId: runnerId,
+        runnerId: session.runnerId,
         runSessionId: 'videoId1',
         isAllUploaded: false,
         unuploadedCameraIndexes: [0, 4],

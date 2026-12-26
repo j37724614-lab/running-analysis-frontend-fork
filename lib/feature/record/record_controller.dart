@@ -9,6 +9,7 @@ import 'package:frontend/feature/anchor/pit_camera.dart';
 import 'package:frontend/entities/running_direction.dart';
 import 'package:frontend/entities/takeoff_board_line.dart';
 import 'package:frontend/backend/backend_provider.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/auth/auth_provider.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
@@ -1365,17 +1366,17 @@ class RecordController extends StateNotifier<RecordState> {
       final backend = _ref.read(backendProvider);
       final tempVideoId = await backend.uploadVideo(snap.cameraIndex, item.videoFile);
       final status = await backend.uploadSeperatelyNew(
-        runnerId,
-        snap.recordedAt,
-        snap.cameraCount,
-        snap.fps,
-        snap.note,
-        snap.isLongJump,
-        snap.cameraIndex,
-        tempVideoId,
-        snap.anchors,
-        runSessionId: snap.runSessionId,
-        runningDirection: snap.runningDirection,
+        NewRunSession(
+          id: snap.runSessionId,
+          runnerId: runnerId,
+          date: snap.recordedAt,
+          cameraCount: snap.cameraCount,
+          fps: snap.fps,
+          note: snap.note,
+          isLongJump: snap.isLongJump,
+          runningDirection: snap.runningDirection,
+        ),
+        CameraVideo(cameraIndex: snap.cameraIndex, tempVideoId: tempVideoId, anchors: snap.anchors),
       );
       if (!mounted) return true;
       _replaceQueueItem(item.uploaded());

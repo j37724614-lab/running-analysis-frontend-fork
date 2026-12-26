@@ -21,8 +21,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/backend_interface.dart';
-import 'package:frontend/entities/anchor_result.dart';
-import 'package:frontend/entities/running_direction.dart';
+import 'package:frontend/entities/upload_seperately_request.dart';
 import 'package:frontend/entities/upload_seperately_status.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/record/record_enums.dart';
@@ -66,28 +65,22 @@ class FlakyUploadServer implements BackendInterface {
 
   @override
   Future<UploadSeperatelyStatus> uploadSeperatelyNew(
-    String runnerId,
-    DateTime date,
-    int cameraCount,
-    int fps,
-    String note,
-    bool isLongJump,
-    int cameraIndex,
-    String tempVideoId,
-    AnchorResult? anchors, {
-    String? runSessionId,
-    String runningDirection = RunningDirection.auto,
-  }) async {
+    NewRunSession session,
+    CameraVideo video,
+  ) async {
+    final runSessionId = session.id;
     expect(runSessionId, isNotNull, reason: '上傳沒有帶這一趟的 id：兩台的影片湊不成同一趟');
     final take = received.putIfAbsent(runSessionId!, () => {});
-    if (take.containsKey(cameraIndex)) duplicates.add('$runSessionId 相機 ${cameraIndex + 1}');
-    take[cameraIndex] = _temp.remove(tempVideoId)!;
+    if (take.containsKey(video.cameraIndex)) {
+      duplicates.add('$runSessionId 相機 ${video.cameraIndex + 1}');
+    }
+    take[video.cameraIndex] = _temp.remove(video.tempVideoId)!;
     final missing = [
-      for (var i = 0; i < cameraCount; i++)
+      for (var i = 0; i < session.cameraCount; i++)
         if (!take.containsKey(i)) i,
     ];
     return UploadSeperatelyStatus(
-      runnerId: runnerId,
+      runnerId: session.runnerId,
       runSessionId: runSessionId,
       isAllUploaded: missing.isEmpty,
       unuploadedCameraIndexes: missing,
