@@ -302,6 +302,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boardOffsetInvalidPrompt => '請輸入 0.5～10 之間的數值，或留空';
 
   @override
+  String get pitSearching => '正在自動尋找沙坑…';
+
+  @override
+  String get pitCornersFound => '已自動找到沙坑的 4 個角，請拖拉微調；中間兩點沿著邊拉到量好距離的位置。';
+
+  @override
+  String get pitCornersNotFound => '沒有自動找到沙坑，請手動點選 4 個角。';
+
+  @override
   String get distanceInvalidPrompt => '請輸入大於 0 的有效數值';
 
   @override

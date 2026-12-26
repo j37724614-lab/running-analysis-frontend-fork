@@ -108,6 +108,9 @@
   "boardOffsetDistance": "起跳線到沙坑距離 (m)",
   "boardOffsetHint": "選填：白色踏板靠沙坑的邊到沙坑前緣，留空用 2.0 m",
   "boardOffsetInvalidPrompt": "請輸入 0.5～10 之間的數值，或留空",
+  "pitSearching": "正在自動尋找沙坑…",
+  "pitCornersFound": "已自動找到沙坑的 4 個角，請拖拉微調；中間兩點沿著邊拉到量好距離的位置。",
+  "pitCornersNotFound": "沒有自動找到沙坑，請手動點選 4 個角。",
   "distanceInvalidPrompt": "請輸入大於 0 的有效數值",
   "pitLengthImplausible": "沙坑全長 {total} m 不合理（一般約 8～10 m），請確認兩段長度",
   "@pitLengthImplausible": {

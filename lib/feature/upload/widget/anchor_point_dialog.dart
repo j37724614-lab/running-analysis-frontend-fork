@@ -112,10 +112,11 @@ class _AnchorPointDialogState extends State<_AnchorPointDialog> {
   }
 
   Widget _buildPitSuggestionNote() {
+    final l10n = context.l10n;
     final (text, color) = switch (_pitSuggestion) {
-      _PitSuggestion.loading => ('正在自動尋找沙坑…', Colors.white70),
-      _PitSuggestion.found => ('已自動找到沙坑的 4 個角，請拖拉微調；中間兩點沿著邊拉到量好距離的位置。', const Color(0xFF00BFA5)),
-      _PitSuggestion.notFound => ('沒有自動找到沙坑，請手動點選 4 個角。', Colors.orangeAccent),
+      _PitSuggestion.loading => (l10n.pitSearching, Colors.white70),
+      _PitSuggestion.found => (l10n.pitCornersFound, const Color(0xFF00BFA5)),
+      _PitSuggestion.notFound => (l10n.pitCornersNotFound, Colors.orangeAccent),
       _PitSuggestion.none => (null, null),
     };
     if (text == null) return const SizedBox.shrink();

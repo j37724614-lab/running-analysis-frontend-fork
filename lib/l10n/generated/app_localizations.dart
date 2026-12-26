@@ -675,6 +675,24 @@ abstract class AppLocalizations {
   /// **'請輸入 0.5～10 之間的數值，或留空'**
   String get boardOffsetInvalidPrompt;
 
+  /// No description provided for @pitSearching.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在自動尋找沙坑…'**
+  String get pitSearching;
+
+  /// No description provided for @pitCornersFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'已自動找到沙坑的 4 個角，請拖拉微調；中間兩點沿著邊拉到量好距離的位置。'**
+  String get pitCornersFound;
+
+  /// No description provided for @pitCornersNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'沒有自動找到沙坑，請手動點選 4 個角。'**
+  String get pitCornersNotFound;
+
   /// No description provided for @distanceInvalidPrompt.
   ///
   /// In zh, this message translates to:

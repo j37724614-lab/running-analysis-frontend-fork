@@ -306,6 +306,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get boardOffsetInvalidPrompt => 'Enter a value between 0.5 and 10, or leave it blank';
 
   @override
+  String get pitSearching => 'Looking for the sandpit…';
+
+  @override
+  String get pitCornersFound =>
+      'The 4 pit corners were found. Drag them to fine-tune, then drag the two middle points along the edges to the marks you measured to.';
+
+  @override
+  String get pitCornersNotFound => 'The sandpit was not found. Tap its 4 corners yourself.';
+
+  @override
   String get distanceInvalidPrompt => 'Please enter a valid number greater than 0';
 
   @override
