@@ -104,7 +104,17 @@ final knee = KneeAngles.fromJson({
   'curve': {'t': [], 'videoSec': [], 'cam': [], 'left': [], 'right': []},
 });
 
-RunSessionInfo session(String id) => RunSessionInfo(
+/// A long jump's steps end with its landing, which carries the distance but not whether it was a foul.
+final jumpSteps = StepsData(
+  avgStepLengthM: 2.01,
+  avgCadenceSpm: 230,
+  steps: [
+    ...steps.steps,
+    StepSample(stepIndex: 7, timeSec: 3, cam: 0, eventType: 'final_landing', stepLengthM: 5.31),
+  ],
+);
+
+RunSessionInfo session(String id, {bool isLongJump = false}) => RunSessionInfo(
   runSessionId: id,
   runnerId: 'runner',
   runnerName: '選手 A',
@@ -115,6 +125,7 @@ RunSessionInfo session(String id) => RunSessionInfo(
   note: '',
   status: 'done',
   progress: 100,
+  isLongJump: isLongJump,
 );
 
 Future<void> pumpPage(
@@ -122,6 +133,9 @@ Future<void> pumpPage(
   LongJumpResult? result, {
   Size size = const Size(1440, 900),
   String locale = 'zh',
+  Future<LongJumpResult?> Function()? loadResult,
+  Future<RunSessionInfo> Function()? loadInfo,
+  StepsData? trialSteps,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -135,9 +149,13 @@ Future<void> pumpPage(
         runnerHistoryProvider(
           'runner',
         ).overrideWith((ref) async => [session('trial'), session('other-trial')]),
-        videoInfoProvider('trial').overrideWith((ref) => session('trial')),
-        longJumpResultProvider('trial').overrideWith((ref) async => result),
-        trialReviewStepsProvider.overrideWith((ref, id) async => steps),
+        videoInfoProvider(
+          'trial',
+        ).overrideWith((ref) => loadInfo == null ? session('trial') : loadInfo()),
+        longJumpResultProvider(
+          'trial',
+        ).overrideWith((ref) => loadResult?.call() ?? Future.value(result)),
+        trialReviewStepsProvider.overrideWith((ref, id) async => trialSteps ?? steps),
         trialReviewKneeAnglesProvider.overrideWith((ref, id) async => knee),
         topdownReviewCameraIndicesProvider('trial').overrideWith((ref) async => const []),
         trialVideoControllerProvider(
@@ -249,6 +267,108 @@ void main() {
     expect(find.textContaining('2.01 m'), findsOneWidget); // not again in the chart
     expect(find.text('起跳落地'), findsNothing);
   });
+
+  group('a long jump whose verdict is not here', () {
+    Future<RunSessionInfo> longJumpInfo() async => session('trial', isLongJump: true);
+
+    testWidgets('shows no distance while loading, then the foul', (tester) async {
+      final answer = Completer<LongJumpResult?>();
+      await pumpPage(
+        tester,
+        null,
+        loadResult: () => answer.future,
+        loadInfo: longJumpInfo,
+        trialSteps: jumpSteps,
+      );
+      expect(inStrip('正在讀取跳遠判定'), findsOneWidget);
+      expect(inStrip('5.31'), findsNothing);
+
+      answer.complete(foul);
+      await settle(tester);
+      expect(inStrip('正在讀取跳遠判定'), findsNothing);
+      expect(inStrip('5.31 m'), findsOneWidget);
+      expect(inStrip('腳尖超過起跳線'), findsOneWidget);
+    });
+
+    for (final (what, loadInfo) in [
+      ('', longJumpInfo),
+      (', nor its basic data', () async => throw StateError('no info')),
+    ]) {
+      testWidgets('says so when it cannot be read$what, and can be retried', (tester) async {
+        var tries = 0;
+        await pumpPage(
+          tester,
+          null,
+          loadResult: () async => tries++ == 0 ? throw StateError('offline') : foul,
+          loadInfo: loadInfo,
+          trialSteps: jumpSteps,
+        );
+        expect(inStrip('跳遠判定讀取失敗'), findsOneWidget);
+        expect(inStrip('5.31'), findsNothing);
+
+        await tester.tap(inStrip('重試'));
+        await settle(tester);
+        expect(inStrip('跳遠判定讀取失敗'), findsNothing);
+        expect(inStrip('腳尖超過起跳線'), findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('a trial opened while it was analysed shows no distance until its verdict is read', (
+    tester,
+  ) async {
+    final answers = [Future<LongJumpResult?>.value(), Completer<LongJumpResult?>().future];
+    await pumpPage(
+      tester,
+      null,
+      loadResult: () => answers.removeAt(0), // no result yet; asked again once it is analysed
+      loadInfo: () async => session('trial', isLongJump: true),
+      trialSteps: jumpSteps,
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(TrialResultStrip)),
+    ).invalidate(longJumpResultProvider('trial'));
+    await settle(tester);
+    expect(inStrip('正在讀取跳遠判定'), findsOneWidget);
+    expect(inStrip('5.31'), findsNothing);
+  });
+
+  testWidgets('the result shows even when the basic data cannot be read', (tester) async {
+    await pumpPage(tester, foul, loadInfo: () async => throw StateError('no info'));
+    expect(inStrip('5.31 m'), findsOneWidget);
+    expect(inStrip('腳尖超過起跳線'), findsOneWidget);
+  });
+
+  testWidgets('a run that is no long jump does not wait for a verdict', (tester) async {
+    await pumpPage(tester, null, loadResult: () async => throw StateError('offline'));
+    expect(inStrip('2.01 m'), findsOneWidget);
+    expect(inStrip('跳遠判定'), findsNothing);
+  });
+
+  testWidgets('an old long jump without a result keeps its distance', (tester) async {
+    await pumpPage(tester, null, trialSteps: jumpSteps);
+    expect(inStrip('5.31 m'), findsOneWidget);
+  });
+
+  for (final (what, loadResult) in <(String, Future<LongJumpResult?> Function())>[
+    ('loading', () => Completer<LongJumpResult?>().future),
+    ('failed', () async => throw StateError('offline')),
+  ]) {
+    testWidgets('a verdict that is $what fits a phone', (tester) async {
+      for (final locale in ['zh', 'en']) {
+        await pumpPage(
+          tester,
+          null,
+          size: const Size(390, 844),
+          locale: locale,
+          loadResult: loadResult,
+          loadInfo: () async => session('trial', isLongJump: true),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  }
 
   for (final locale in ['zh', 'en']) {
     for (final size in const [Size(390, 844), Size(1280, 720), Size(1440, 900)]) {

@@ -2130,6 +2130,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewTopdownFailed => 'Could not load the top-down video.';
 
   @override
+  String get reviewVerdictLoading => 'Loading the jump verdict…';
+
+  @override
+  String get reviewVerdictFailed => 'The jump verdict could not be loaded';
+
+  @override
+  String get reviewVerdictFailedNote =>
+      'The distance, and whether it was a foul, appear once it is loaded.';
+
+  @override
   String get reviewRetry => 'Retry';
 
   @override

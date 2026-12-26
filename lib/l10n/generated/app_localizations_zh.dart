@@ -2024,6 +2024,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewTopdownFailed => '俯視影片載入失敗';
 
   @override
+  String get reviewVerdictLoading => '正在讀取跳遠判定…';
+
+  @override
+  String get reviewVerdictFailed => '跳遠判定讀取失敗';
+
+  @override
+  String get reviewVerdictFailedNote => '讀到判定後才會顯示成績和是否犯規。';
+
+  @override
   String get reviewRetry => '重試';
 
   @override

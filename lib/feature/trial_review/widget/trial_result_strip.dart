@@ -20,9 +20,9 @@ class TrialResultStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(videoInfoProvider(runSessionId)).value;
-    if (info == null) return const SizedBox.shrink();
-    final date = DateFormat('yyyy/MM/dd HH:mm').format(info.date);
-    final longJump = ref.watch(longJumpResultProvider(runSessionId)).value;
+    final date = info == null ? null : DateFormat('yyyy/MM/dd HH:mm').format(info.date);
+    final verdict = ref.watch(longJumpResultProvider(runSessionId));
+    final longJump = verdict.value;
     if (longJump != null) {
       return LongJumpResultStrip(
         result: longJump,
@@ -31,27 +31,84 @@ class TrialResultStrip extends ConsumerWidget {
       );
     }
 
-    // Not a long jump, or analysed before the long-jump result existed (its final_landing step).
     final steps = ref.watch(trialReviewStepsProvider(runSessionId)).value;
     final distance = steps == null ? null : jumpDistanceM(steps);
+    final metrics = [
+      if (info?.avgStepLength case final average?)
+        _Metric(
+          label: context.l10n.reviewAvgStepLength,
+          value: average.toStringAsFixed(2),
+          unit: 'm',
+        ),
+      if (steps?.avgCadenceSpm case final cadence?)
+        _Metric(
+          label: context.l10n.reviewAvgCadence,
+          value: cadence.toStringAsFixed(2),
+          unit: 'spm',
+        ),
+    ];
+    final mayBeLongJump =
+        info == null || info.isLongJump || info.longJumpStatus != null || distance != null;
+    if ((verdict.isLoading || verdict.hasError) && mayBeLongJump) {
+      // The steps know the distance but not whether it was a foul: no distance until that is known.
+      return _VerdictPendingStrip(
+        date: date,
+        metrics: metrics,
+        hasFailed: verdict.hasError,
+        onRetry: () => ref.invalidate(longJumpResultProvider(runSessionId)),
+      );
+    }
+
+    // Not a long jump, or analysed before the long-jump result existed (its final_landing step).
     return _Strip(
       label: distance == null ? context.l10n.reviewTrial : context.l10n.reviewJumpDistance,
       date: date,
       value: distance?.toStringAsFixed(2),
-      metrics: [
-        if (info.avgStepLength != null)
-          _Metric(
-            label: context.l10n.reviewAvgStepLength,
-            value: info.avgStepLength!.toStringAsFixed(2),
-            unit: 'm',
-          ),
-        if (steps?.avgCadenceSpm != null)
-          _Metric(
-            label: context.l10n.reviewAvgCadence,
-            value: steps!.avgCadenceSpm!.toStringAsFixed(2),
-            unit: 'spm',
-          ),
-      ],
+      metrics: metrics,
+    );
+  }
+}
+
+/// A long jump whose verdict is still loading or could not be read.
+class _VerdictPendingStrip extends StatelessWidget {
+  final String? date;
+  final List<Widget> metrics;
+  final bool hasFailed;
+  final VoidCallback onRetry;
+
+  const _VerdictPendingStrip({
+    required this.date,
+    required this.metrics,
+    required this.hasFailed,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return _Strip(
+      label: l10n.reviewAttemptResult,
+      date: date,
+      verdict: hasFailed
+          ? _Pill(
+              label: l10n.reviewVerdictFailed,
+              icon: Icons.error_outline,
+              color: LongJumpColors.warn,
+            )
+          : _Pill(
+              label: l10n.reviewVerdictLoading,
+              icon: Icons.hourglass_empty,
+              color: LongJumpColors.ink2,
+            ),
+      metrics: metrics,
+      trailing: hasFailed
+          ? TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l10n.reviewRetry),
+            )
+          : null,
+      notes: [if (hasFailed) l10n.reviewVerdictFailedNote],
     );
   }
 }

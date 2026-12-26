@@ -3855,6 +3855,24 @@ abstract class AppLocalizations {
   /// **'俯視影片載入失敗'**
   String get reviewTopdownFailed;
 
+  /// No description provided for @reviewVerdictLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在讀取跳遠判定…'**
+  String get reviewVerdictLoading;
+
+  /// No description provided for @reviewVerdictFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳遠判定讀取失敗'**
+  String get reviewVerdictFailed;
+
+  /// No description provided for @reviewVerdictFailedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'讀到判定後才會顯示成績和是否犯規。'**
+  String get reviewVerdictFailedNote;
+
   /// No description provided for @reviewRetry.
   ///
   /// In zh, this message translates to:
