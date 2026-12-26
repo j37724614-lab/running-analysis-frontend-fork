@@ -4,6 +4,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:frontend/backend/backend_provider.dart';
 import 'package:frontend/entities/upload_video_file.dart';
 import 'package:frontend/feature/analysis/analysis_mode.dart';
 import 'package:frontend/feature/record/level/anchor_shift_watch.dart';
@@ -18,8 +19,11 @@ import 'package:frontend/feature/record/record_enums.dart';
 import 'package:frontend/feature/record/photos_backup/keep_takes_in_photos.dart';
 import 'package:frontend/feature/record/photos_backup/photos_backup.dart';
 import 'package:frontend/feature/record/record_only_filename.dart';
+import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/utils/download_helper/download_helper.dart';
 import 'package:frontend/feature/record/sync/in_flight_task.dart';
+import 'package:frontend/feature/record/live_upload/live_upload.dart';
+import 'package:frontend/feature/record/live_upload/recording_parts.dart';
 import 'package:frontend/feature/record/recorded_local_analysis_request.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/upload/local_video_stager_factory.dart';
@@ -46,6 +50,14 @@ class RecordCameraView extends ConsumerStatefulWidget {
 class _CameraPageChanges extends ChangeNotifier {
   void notify() => notifyListeners();
 }
+
+/// What the upload of a take needs, read when it stops.
+typedef _StoppedTake = ({
+  RecordController controller,
+  RecordState state,
+  bool keepInPhotos,
+  LiveUpload? liveUpload,
+});
 
 class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     with WidgetsBindingObserver
@@ -75,13 +87,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
 
   CameraController? _controller;
   bool _isInitialized = false;
-  XFile? _recordedFile;
   bool _isUploading = false;
+  // sends the video of the take under way; see _detachLiveUpload
+  LiveUpload? _liveUpload;
   // How late this camera started against the room's common start time, and how long the start
   // call took; reported to the server with the stop timing.
   int? _startLateMs;
   int? _startCallMs;
   final InFlightTask _startCall = InFlightTask();
+  final InFlightTask _stopCall = InFlightTask();
   bool _isShowingFullscreen = false;
   bool _isReconfiguringCamera = false;
   // the camera was to be opened again while it was in use: done once the take is over
@@ -624,7 +638,9 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       return null;
     }
     try {
-      final file = await camera.stopVideoRecording().timeout(_recordingStopTimeout);
+      final file = await _stopCall.run(
+        () => camera.stopVideoRecording().timeout(_recordingStopTimeout),
+      );
       report(null);
       return file;
     } catch (_) {
@@ -657,90 +673,133 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
         if (ref.read(recordControllerProvider).sittingOutTake) return;
         if (mounted) {
           setState(() {
-            _recordedFile = null;
             _isUploading = false;
           });
         }
-        final camera = await _cameraReadyToRecord();
-        if (!_isStillStarting) {
-          unawaited(_unlockCaptureOrientation());
-          return;
-        }
-        if (camera == null) {
-          ref
-              .read(recordControllerProvider.notifier)
-              .reportRecordingFailure(
-                '無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。',
-                failure: RecordingFailure.startFailed,
-              );
-          return;
-        }
-        // Every phone waits for the same start time on the server clock, so the videos line up.
-        final recordController = ref.read(recordControllerProvider.notifier);
-        _startLateMs = null;
-        _startCallMs = null;
-        await recordController.waitForScheduledStart(isCancelled: () => !_isStillStarting);
-        if (!_isStillStarting) {
-          unawaited(_unlockCaptureOrientation());
-          return;
-        }
-        try {
-          final startCall = Stopwatch()..start();
-          await _startCall.run(() => camera.startVideoRecording().timeout(_recordingStartTimeout));
-          _startCallMs = startCall.elapsedMilliseconds;
-          _startLateMs = recordController.msLate(recordController.scheduledStartTime);
-          _levelShiftMonitor.startRecording(_latestLevel);
-        } on TimeoutException {
-          if (camera.value.isRecordingVideo) {
-            unawaited(_stopRecordingAfterStartTimeout(camera));
-          } else {
-            unawaited(_unlockCaptureOrientation());
-          }
-          ref
-              .read(recordControllerProvider.notifier)
-              .reportRecordingFailure(
-                '開始錄影超過 15 秒沒有回應，已停止等待，請重新錄影。',
-                failure: RecordingFailure.startFailed,
-              );
-        } catch (e) {
-          if (kDebugMode) print('錄影啟動失敗: $e');
-          unawaited(_unlockCaptureOrientation());
-          ref
-              .read(recordControllerProvider.notifier)
-              .reportRecordingFailure('無法開始錄影：$e', failure: RecordingFailure.startFailed);
-        }
+        await _startTake();
       } else if (next == RecordStatus.uploading) {
-        final recordController = ref.read(recordControllerProvider.notifier);
-        try {
-          final file = await _stopAtScheduledTime(recordController);
-          if (file == null) {
-            recordController.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
-            return;
-          }
-          if (mounted) {
-            setState(() {
-              _recordedFile = file;
-            });
-          }
-          unawaited(_processUpload());
-        } on TimeoutException {
-          ref
-              .read(recordControllerProvider.notifier)
-              .reportRecordingFailure('停止錄影超過 30 秒沒有回應，沒有開始分析，請重新錄影。');
-        } catch (e) {
-          if (kDebugMode) print('錄影停止失敗: $e');
-          ref.read(recordControllerProvider.notifier).reportRecordingFailure('無法停止錄影：$e');
-        }
+        await _stopTake();
       } else if (next == RecordStatus.ready && prev == RecordStatus.uploading) {
         if (mounted) {
           setState(() {
             _isUploading = false;
-            _recordedFile = null;
           });
         }
       }
     });
   }
+
+  /// Starts recording at the room's common start time, and uploading along with it.
+  Future<void> _startTake() async {
+    // first: the phone sets up the parts together with the recording, ahead of the start time
+    final liveUpload = await _prepareLiveUpload();
+    if (!_isStillStarting || !await _startRecording()) unawaited(liveUpload?.cancel());
+  }
+
+  /// Whether this camera is recording; if not, the room has been told why unless it stopped the
+  /// take meanwhile.
+  Future<bool> _startRecording() async {
+    final camera = await _cameraReadyToRecord();
+    if (!_isStillStarting) {
+      unawaited(_unlockCaptureOrientation());
+      return false;
+    }
+    final recordController = ref.read(recordControllerProvider.notifier);
+    if (camera == null) {
+      recordController.reportRecordingFailure(
+        '無法開始錄影：相機尚未完成初始化，請重新開啟相機後再試。',
+        failure: RecordingFailure.startFailed,
+      );
+      return false;
+    }
+    // Every phone waits for the same start time on the server clock, so the videos line up.
+    _startLateMs = null;
+    _startCallMs = null;
+    await recordController.waitForScheduledStart(isCancelled: () => !_isStillStarting);
+    if (!_isStillStarting) {
+      unawaited(_unlockCaptureOrientation());
+      return false;
+    }
+    try {
+      final startCall = Stopwatch()..start();
+      await _startCall.run(() => camera.startVideoRecording().timeout(_recordingStartTimeout));
+      _startCallMs = startCall.elapsedMilliseconds;
+      _startLateMs = recordController.msLate(recordController.scheduledStartTime);
+      _levelShiftMonitor.startRecording(_latestLevel);
+      return true;
+    } on TimeoutException {
+      if (camera.value.isRecordingVideo) {
+        unawaited(_stopRecordingAfterStartTimeout(camera));
+      } else {
+        unawaited(_unlockCaptureOrientation());
+      }
+      recordController.reportRecordingFailure(
+        '開始錄影超過 15 秒沒有回應，已停止等待，請重新錄影。',
+        failure: RecordingFailure.startFailed,
+      );
+    } catch (e) {
+      if (kDebugMode) print('錄影啟動失敗: $e');
+      unawaited(_unlockCaptureOrientation());
+      recordController.reportRecordingFailure('無法開始錄影：$e', failure: RecordingFailure.startFailed);
+    }
+    return false;
+  }
+
+  /// Stops at the room's common stop time and uploads the video, also when the phone leaves the room
+  /// meanwhile, and this view with it: so everything the upload needs is read first.
+  Future<void> _stopTake() async {
+    final take = (
+      controller: ref.read(recordControllerProvider.notifier),
+      state: ref.read(recordControllerProvider),
+      keepInPhotos: !kIsWeb && ref.read(keepTakesInPhotosProvider),
+      liveUpload: _detachLiveUpload(),
+    );
+    try {
+      final file = await _stopRecording(take.controller);
+      if (file != null) await _processUpload(file, take);
+    } finally {
+      unawaited(take.liveUpload?.cancel()); // when it never came to the upload
+    }
+  }
+
+  /// The take's video; null when there is none, and the room has been told why.
+  Future<XFile?> _stopRecording(RecordController recordController) async {
+    try {
+      final file = await _stopAtScheduledTime(recordController);
+      if (file == null) {
+        recordController.reportRecordingFailure('無法停止錄影：沒有可處理的錄影檔，請重新錄影。');
+      }
+      return file;
+    } on TimeoutException {
+      recordController.reportRecordingFailure('停止錄影超過 30 秒沒有回應，沒有開始分析，請重新錄影。');
+    } catch (e) {
+      if (kDebugMode) print('錄影停止失敗: $e');
+      recordController.reportRecordingFailure('無法停止錄影：$e');
+    }
+    return null;
+  }
+
+  /// Has the phone write this take in parts too, when it is one to upload while it is recorded, and
+  /// sends them as they appear.
+  Future<LiveUpload?> _prepareLiveUpload() async {
+    _dropLiveUpload(); // of an earlier take
+    if (!isUploadedWhileRecording(ref.read(recordControllerProvider))) return null;
+    final backend = ref.read(backendProvider);
+    final parts = await ref.read(prepareRecordingPartsProvider)();
+    if (parts == null) return null;
+    final upload = LiveUpload(backend, parts);
+    if (mounted) _liveUpload = upload;
+    return upload;
+  }
+
+  /// The live upload of the take that stopped, now the caller's to finish or cancel.
+  LiveUpload? _detachLiveUpload() {
+    final upload = _liveUpload;
+    _liveUpload = null;
+    return upload;
+  }
+
+  void _dropLiveUpload() => unawaited(_detachLiveUpload()?.cancel());
 
   /// 補上副檔名與 MIME 類型。App 的錄影留在檔案裡（上傳時才串流讀取，不整支讀進記憶體）；
   /// 網頁沒有檔案路徑，讀出影片位元組。
@@ -770,6 +829,7 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
   void _listenToQueuedStops() {
     ref.listen<int>(recordControllerProvider.select((s) => s.queuedStopCount), (prev, next) {
       if (prev == null || next <= prev) return;
+      _dropLiveUpload(); // the video stays on the phone, or waits its turn in the queue
       final state = ref.read(recordControllerProvider);
       final snapshot = state.stoppedRecording;
       if (snapshot != null && state.stoppedTakeRecordOnly) {
@@ -888,10 +948,8 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     }
   }
 
-  Future<void> _processUpload() async {
-    if (_recordedFile == null || _isUploading) return;
-
-    final controller = ref.read(recordControllerProvider.notifier);
+  Future<void> _processUpload(XFile file, _StoppedTake take) async {
+    final (:controller, state: stopped, :keepInPhotos, :liveUpload) = take;
     // until the video is in the upload queue, a failure leaves the room without it
     var failure = RecordingFailure.notSaved;
 
@@ -902,34 +960,33 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     }
 
     try {
-      final initialState = ref.read(recordControllerProvider);
       if (kDebugMode) {
-        print(
-          '開始處理自動上傳: 相機 ${initialState.myCameraIndex != null ? initialState.myCameraIndex! + 1 : '未知'}',
-        );
+        print('開始處理自動上傳: 相機 ${stopped.myCameraIndex != null ? stopped.myCameraIndex! + 1 : '未知'}');
       }
 
       // 「每一趟都存一份到相簿」: before the upload queue (or the local stager) takes the file. Never
       // throws: a video Photos refuses waits in the App and is saved again later.
-      if (!kIsWeb && ref.read(keepTakesInPhotosProvider)) {
-        await photosBackup.save(_recordedFile!.path);
-      }
+      if (keepInPhotos) await photosBackup.save(file.path);
 
-      if (initialState.analysisMode == AnalysisMode.local) {
+      if (stopped.analysisMode == AnalysisMode.local) {
         final stagedPath = await createLocalVideoStager().stage(
-          sourcePath: _recordedFile!.path,
-          filename: _recordedFile!.name,
+          sourcePath: file.path,
+          filename: file.name,
         );
         await controller.analyzeRecordedVideoLocally(stagedPath);
         return;
       }
 
-      // read before the awaits: the phone may leave the room meanwhile, and this view with it
-      final snapshot = initialState.stoppedRecording;
+      final snapshot = stopped.stoppedRecording;
       if (snapshot == null) throw Exception('找不到這次錄影的資料');
-      final uploadFile = await _toUploadFile(_recordedFile!);
+      final uploadFile = await _toUploadFile(file);
       // 先存進待上傳佇列再上傳：上傳失敗時影片留在佇列裡，可以重試或下載備份。
-      final uploaded = await controller.queueRecording(uploadFile, snapshot, uploadNow: true);
+      final uploaded = await controller.queueRecording(
+        uploadFile,
+        snapshot,
+        uploadNow: true,
+        liveUpload: liveUpload,
+      );
       failure = RecordingFailure.uploadFailed;
       // left the room meanwhile: the queue has the outcome, and the room is no longer this phone's
       if (!mounted) return;
@@ -940,16 +997,20 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
       controller.updateReadyStatus(ref.read(recordControllerProvider).cameraIsReady);
       setState(() {
         _isUploading = false;
-        _recordedFile = null; // Prevent re-uploading
       });
     } catch (e) {
       if (kDebugMode) print('上傳過程發生錯誤: $e');
-      // left the room meanwhile: a failed video waits in the upload queue; the room is not told
-      if (!mounted) return;
+      if (!mounted) {
+        // left the room meanwhile, which is not told: the video waits in the upload queue, or if it
+        // did not get there, in Photos
+        if (failure == RecordingFailure.notSaved && !keepInPhotos) {
+          await photosBackup.save(file.path);
+        }
+        return;
+      }
       controller.reportRecordingFailure('錄影分析無法開始：$e', failure: failure);
       setState(() {
         _isUploading = false;
-        _recordedFile = null;
       });
       toastification.show(
         context: context,
@@ -983,9 +1044,15 @@ class _RecordCameraViewState extends ConsumerState<RecordCameraView>
     WidgetsBinding.instance.removeObserver(this);
     _snapshotTimer?.cancel();
     _boardTimer?.cancel();
+    _dropLiveUpload();
     unawaited(_levelSubscription?.cancel());
     final camera = _controller;
-    if (!kIsWeb && camera != null && camera.value.isRecordingVideo) {
+    if (_stopCall.isRunning) {
+      // _stopTake or _stopAndQueue gets the video of this take; only then the camera can go
+      unawaited(
+        _stopCall.waitForCompletion(_recordingStopTimeout).whenComplete(() => camera?.dispose()),
+      );
+    } else if (!kIsWeb && camera != null && camera.value.isRecordingVideo) {
       unawaited(_rescueRecording(camera));
     } else {
       camera?.dispose();

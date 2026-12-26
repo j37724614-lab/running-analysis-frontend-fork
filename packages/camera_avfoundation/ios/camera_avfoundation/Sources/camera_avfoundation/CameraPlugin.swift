@@ -368,6 +368,7 @@ extension CameraPlugin: FCPCameraApi {
   public func prepareForVideoRecording(completion: @escaping (FlutterError?) -> Void) {
     captureSessionQueue.async { [weak self] in
       self?.camera?.setUpCaptureSessionForAudioIfNeeded()
+      self?.camera?.preparePartsWriter()
       completion(nil)
     }
   }

@@ -7,10 +7,14 @@ import 'dart:async';
 /// leave this camera without a video.
 class InFlightTask {
   Future<void>? _current;
+  bool _isRunning = false;
+
+  bool get isRunning => _isRunning;
 
   /// Runs and tracks [task]; its result and errors go to the caller as usual.
   Future<T> run<T>(Future<T> Function() task) {
-    final future = task();
+    _isRunning = true;
+    final future = task().whenComplete(() => _isRunning = false);
     // Waiters only need to know it ended; the caller handles errors.
     _current = future.then<void>((_) {}, onError: (Object _) {});
     return future;

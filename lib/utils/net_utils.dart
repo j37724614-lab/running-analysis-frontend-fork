@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,6 +100,25 @@ class NetUtils {
     } catch (error) {
       return Future.error(error);
     }
+  }
+
+  /// Sends [bytes] in the background while the phone records. An expired login only throws here: it
+  /// must not open the login page, which would end the recording.
+  Future<void> putBytes(
+    String path,
+    Uint8List bytes, {
+    required Map<String, String> headers,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+  }) async {
+    final token = (await SharedPreferences.getInstance()).getString('auth_token');
+    await _dio.put<dynamic>(
+      path,
+      data: bytes,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      options: Options(headers: {...headers, if (token != null) 'Authorization': 'Bearer $token'}),
+    );
   }
 
   Future<List<int>> requestBytes(

@@ -64,6 +64,8 @@ final class DefaultCamera: FLTCam, Camera {
 
   private var videoWriter: FLTAssetWriter?
   private var videoWriterInput: FLTAssetWriterInput?
+  /// App change: the recording once more in one-second parts, to upload during the take.
+  private var partsWriter: RecordingPartsWriter?
   private var audioWriterInput: FLTAssetWriterInput?
   private var videoAdaptor: FLTAssetWriterInputPixelBufferAdaptor?
 
@@ -421,35 +423,17 @@ final class DefaultCamera: FLTCam, Camera {
       return false
     }
 
-    var videoSettings = mediaSettingsAVWrapper.recommendedVideoSettingsForAssetWriter(
-      withFileType:
-        AVFileType.mp4,
-      for: captureVideoOutput
-    )
-
-    if mediaSettings.videoBitrate != nil || mediaSettings.framesPerSecond != nil {
-      var compressionProperties: [String: Any] = [:]
-
-      if let videoBitrate = mediaSettings.videoBitrate {
-        compressionProperties[AVVideoAverageBitRateKey] = videoBitrate
-      }
-
-      if let framesPerSecond = mediaSettings.framesPerSecond {
-        compressionProperties[AVVideoExpectedSourceFrameRateKey] = framesPerSecond
-      }
-
-      videoSettings?[AVVideoCompressionPropertiesKey] = compressionProperties
+    let videoSettings = recordingVideoSettings()
+    if partsWriter?.fits(videoSettings) == false {
+      partsWriter?.giveUp("the phone was turned before the start")
+      partsWriter = nil
     }
-
     let videoWriterInput = mediaSettingsAVWrapper.assetWriterVideoInput(
       withOutputSettings: videoSettings)
     self.videoWriterInput = videoWriterInput
 
-    let sourcePixelBufferAttributes: [String: Any] = [
-      kCVPixelBufferPixelFormatTypeKey as String: videoFormat
-    ]
-
-    videoAdaptor = inputPixelBufferAdaptorFactory(videoWriterInput, sourcePixelBufferAttributes)
+    videoAdaptor = inputPixelBufferAdaptorFactory(
+      videoWriterInput, recordingPixelBufferAttributes)
 
     videoWriterInput.expectsMediaDataInRealTime = true
 
@@ -489,6 +473,44 @@ final class DefaultCamera: FLTCam, Camera {
     captureVideoOutput.setSampleBufferDelegate(self, queue: captureSessionQueue)
 
     return true
+  }
+
+  private var recordingPixelBufferAttributes: [String: Any] {
+    [kCVPixelBufferPixelFormatTypeKey as String: videoFormat]
+  }
+
+  private func recordingVideoSettings() -> [String: Any]? {
+    var videoSettings = mediaSettingsAVWrapper.recommendedVideoSettingsForAssetWriter(
+      withFileType:
+        AVFileType.mp4,
+      for: captureVideoOutput
+    )
+
+    if mediaSettings.videoBitrate != nil || mediaSettings.framesPerSecond != nil {
+      var compressionProperties: [String: Any] = [:]
+
+      if let videoBitrate = mediaSettings.videoBitrate {
+        compressionProperties[AVVideoAverageBitRateKey] = videoBitrate
+      }
+
+      if let framesPerSecond = mediaSettings.framesPerSecond {
+        compressionProperties[AVVideoExpectedSourceFrameRateKey] = framesPerSecond
+      }
+
+      videoSettings?[AVVideoCompressionPropertiesKey] = compressionProperties
+    }
+
+    return videoSettings
+  }
+
+  func preparePartsWriter() {
+    guard !isRecording else { return }
+    partsWriter?.giveUp("the take it was for never started")
+    partsWriter = RecordingPartsWriter.claimNextFolder().flatMap {
+      RecordingPartsWriter(
+        folder: $0, videoSettings: recordingVideoSettings(),
+        pixelBufferAttributes: recordingPixelBufferAttributes)
+    }
   }
 
   func pauseVideoRecording() {
@@ -533,6 +555,8 @@ final class DefaultCamera: FLTCam, Camera {
             details: nil))
       }
     }
+    partsWriter?.finish()
+    partsWriter = nil
   }
 
   func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
@@ -1067,7 +1091,9 @@ final class DefaultCamera: FLTCam, Camera {
         // do not append sample buffer when readyForMoreMediaData is NO to avoid crash
         // https://github.com/flutter/flutter/issues/132073
         if videoWriterInput?.readyForMoreMediaData ?? false {
-          videoAdaptor?.append(nextBuffer!, withPresentationTime: nextSampleTime)
+          let isWritten =
+            videoAdaptor?.append(nextBuffer!, withPresentationTime: nextSampleTime) ?? false
+          if isWritten { partsWriter?.append(nextBuffer!, at: nextSampleTime) }
         }
       } else {
         let dur = CMSampleBufferGetDuration(sampleBuffer)
@@ -1224,6 +1250,8 @@ final class DefaultCamera: FLTCam, Camera {
   }
 
   func close() {
+    partsWriter?.giveUp("camera closed")
+    partsWriter = nil
     stop()
     for input in videoCaptureSession.inputs {
       videoCaptureSession.removeInput(FLTDefaultCaptureInput(input: input))

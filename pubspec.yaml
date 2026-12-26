@@ -43,6 +43,7 @@ dependencies:
   go_router: ^17.0.0
   dropdown_button2: ^2.3.9
   dio: ^5.9.0
+  crypto: ^3.0.6
   fl_chart: 1.0.0
   flutter_staggered_grid_view: ^0.7.0
   shimmer: ^3.0.0
@@ -68,6 +69,11 @@ dependencies:
   image: ^4.13.1
   gal: ^2.3.3
   audioplayers: ">=6.7.1 <6.8.0"  # 6.8 needs Flutter 3.44
+
+dependency_overrides:
+  # the iPhone camera plugin, which also writes the video in parts to upload during a take
+  camera_avfoundation:
+    path: packages/camera_avfoundation
 
 dev_dependencies:
   flutter_test:

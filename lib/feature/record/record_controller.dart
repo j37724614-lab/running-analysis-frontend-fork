@@ -26,6 +26,7 @@ import 'package:frontend/feature/record/record_state.dart';
 import 'package:frontend/feature/record/storage/free_storage.dart';
 import 'package:frontend/feature/record/sync/clock_sync.dart';
 import 'package:frontend/feature/record/take_results/take_result.dart';
+import 'package:frontend/feature/record/live_upload/live_upload.dart';
 import 'package:frontend/feature/record/upload_queue/pending_upload.dart';
 import 'package:frontend/feature/record/upload_queue/upload_queue_store.dart';
 import 'package:frontend/feature/upload/widget/upload_enums.dart';
@@ -1268,11 +1269,13 @@ class RecordController extends StateNotifier<RecordState> {
 
   /// Puts a recorded video in this device's queue and keeps it on the device until it is uploaded.
   /// With [uploadNow] it is uploaded right away (even if the room is paused) and the result says
-  /// whether that worked; otherwise it waits its turn behind the queue.
+  /// whether that worked; otherwise it waits its turn behind the queue. With [liveUpload] most of
+  /// the video is on the server already.
   Future<bool> queueRecording(
     UploadVideoFile video,
     RecordingSnapshot snapshot, {
     bool uploadNow = false,
+    LiveUpload? liveUpload,
   }) async {
     var item = PendingVideoUpload(
       id: '${DateTime.now().microsecondsSinceEpoch}_cam${snapshot.cameraIndex + 1}',
@@ -1291,7 +1294,7 @@ class RecordController extends StateNotifier<RecordState> {
     }
     // No await between adding the item and starting its upload, or the queue worker could take it.
     _setQueue([...state.uploadQueue.where((i) => i.id != item.id), item]);
-    if (uploadNow) return _uploadQueueItem(item.id);
+    if (uploadNow) return _uploadQueueItem(item.id, liveUpload: liveUpload);
     unawaited(_processUploadQueue());
     return true;
   }
@@ -1351,7 +1354,7 @@ class RecordController extends StateNotifier<RecordState> {
     }
   }
 
-  Future<bool> _uploadQueueItem(String id) async {
+  Future<bool> _uploadQueueItem(String id, {LiveUpload? liveUpload}) async {
     final item = state.uploadQueue.where((i) => i.id == id).firstOrNull;
     if (item == null ||
         item.status == PendingUploadStatus.uploading ||
@@ -1364,7 +1367,9 @@ class RecordController extends StateNotifier<RecordState> {
       final runnerId = snap.runnerId;
       if (runnerId == null) throw StateError('這支影片沒有選手資料，無法上傳');
       final backend = _ref.read(backendProvider);
-      final tempVideoId = await backend.uploadVideo(snap.cameraIndex, item.videoFile);
+      final tempVideoId =
+          await liveUpload?.finish(snap.cameraIndex) ??
+          await backend.uploadVideo(snap.cameraIndex, item.videoFile);
       final status = await backend.uploadSeperatelyNew(
         NewRunSession(
           id: snap.runSessionId,

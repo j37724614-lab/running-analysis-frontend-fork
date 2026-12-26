@@ -25,6 +25,17 @@ void main() {
     });
   });
 
+  test('knows whether a call is running, also one that fails', () async {
+    final task = InFlightTask();
+    expect(task.isRunning, isFalse);
+    final call = Completer<void>();
+    final result = task.run(() => call.future);
+    expect(task.isRunning, isTrue);
+    call.completeError(Exception('no'));
+    await expectLater(result, throwsException);
+    expect(task.isRunning, isFalse);
+  });
+
   test('gives up after the limit', () {
     fakeAsync((async) {
       final task = InFlightTask();

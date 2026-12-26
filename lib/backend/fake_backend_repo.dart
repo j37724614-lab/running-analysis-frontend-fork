@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/anchor_result.dart';
@@ -155,6 +156,22 @@ class FakeBackendRepo implements BackendInterface {
       () => 'https://catslab.ee.ncku.edu.tw:9125/images/placeholder.jpg',
     );
   }
+
+  @override
+  Future<void> uploadVideoPart(
+    String uploadId,
+    int number,
+    Uint8List part, {
+    required void Function() onProgress,
+    required Future<void> cancelled,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<String> finishVideoParts(
+    String uploadId, {
+    required int cameraIndex,
+    required int partCount,
+  }) async => throw UnimplementedError();
 
   @override
   Future<String> uploadAllInfo(

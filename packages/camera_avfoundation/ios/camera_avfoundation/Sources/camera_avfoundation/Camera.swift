@@ -36,6 +36,10 @@ protocol Camera: FlutterTexture, AVCaptureVideoDataOutputSampleBufferDelegate,
 
   func setUpCaptureSessionForAudioIfNeeded()
 
+  /// App change: sets up the one-second parts of the next recording, when the App asked for them.
+  /// Ahead of the start, which it would delay.
+  func preparePartsWriter()
+
   /// Informs the Dart side of the plugin of the current camera state and capabilities.
   func reportInitializationState()
 

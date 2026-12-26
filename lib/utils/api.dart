@@ -43,6 +43,14 @@ class API {
 
   static List uploadVideo(int index) => [DioMethod.post, "$baseUrl/temp_video/$index"];
 
+  static String uploadVideoPart(String uploadId, int number) =>
+      "$baseUrl/temp_video_parts/$uploadId/$number";
+
+  static List finishVideoParts(String uploadId) => [
+    DioMethod.post,
+    "$baseUrl/temp_video_parts/$uploadId/finish",
+  ];
+
   static List uploadAllInfo = [DioMethod.post, "$baseUrl/upload_all_info"];
 
   static List createLocalAnalysisRun = [DioMethod.post, "$baseUrl/analysis_run/local"];

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:frontend/entities/anchor_result.dart';
 import 'package:frontend/entities/comparison_trails.dart';
 import 'package:frontend/entities/graph_data.dart';
@@ -53,6 +55,23 @@ abstract class BackendInterface {
   /// Analyse a failed take again with the videos it has.
   Future<void> reanalyzeRunSession(String runSessionId);
   Future<String> uploadVideo(int index, UploadVideoFile file);
+
+  /// One part of a video that is still being recorded; sending it again does no harm.
+  /// [onProgress] is called as its bytes leave; it stops being sent once [cancelled] completes.
+  Future<void> uploadVideoPart(
+    String uploadId,
+    int number,
+    Uint8List part, {
+    required void Function() onProgress,
+    required Future<void> cancelled,
+  });
+
+  /// Every part is sent: gives the same id as [uploadVideo], the same one when asked again.
+  Future<String> finishVideoParts(
+    String uploadId, {
+    required int cameraIndex,
+    required int partCount,
+  });
   Future<LocalAnalysisRunRef> createLocalAnalysisRun({
     required String requestId,
     required String runnerId,

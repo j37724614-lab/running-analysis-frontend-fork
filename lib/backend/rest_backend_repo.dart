@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:frontend/backend/backend_interface.dart';
 import 'package:frontend/entities/anchor_result.dart';
@@ -157,6 +161,47 @@ class RestBackendRepo implements BackendInterface {
         cancelToken: cancelToken,
         onSendProgress: onSendProgress,
       ),
+    );
+    return response['tempVideoId'];
+  }
+
+  /// A part is about 2 MB: one that stands still this long is sent again.
+  static const _partStallTimeout = Duration(seconds: 10);
+
+  @override
+  Future<void> uploadVideoPart(
+    String uploadId,
+    int number,
+    Uint8List part, {
+    required void Function() onProgress,
+    required Future<void> cancelled,
+  }) => guardAgainstStall((cancelToken, onSendProgress) {
+    unawaited(cancelled.then((_) => cancelToken.cancel('upload cancelled')));
+    return NetUtils().putBytes(
+      API.uploadVideoPart(uploadId, number),
+      part,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Part-SHA256': '${sha256.convert(part)}',
+      },
+      cancelToken: cancelToken,
+      onSendProgress: (sent, total) {
+        onSendProgress(sent, total);
+        onProgress();
+      },
+    );
+  }, after: _partStallTimeout);
+
+  @override
+  Future<String> finishVideoParts(
+    String uploadId, {
+    required int cameraIndex,
+    required int partCount,
+  }) async {
+    final response = await NetUtils().reqeustData<dynamic>(
+      API.finishVideoParts(uploadId)[1],
+      method: API.finishVideoParts(uploadId)[0],
+      postData: {'cameraIndex': cameraIndex, 'partCount': partCount},
     );
     return response['tempVideoId'];
   }

@@ -1,6 +1,7 @@
 import AVFoundation
 import Flutter
 import UIKit
+import camera_avfoundation
 import os
 
 @main
@@ -17,6 +18,7 @@ import os
     registerScreenAwakeChannel()
     registerCameraLensesChannel()
     registerDeviceHealthChannel()
+    registerRecordingPartsChannel()
     CameraEventLog.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -98,6 +100,24 @@ import os
       } catch {
         result(FlutterError(code: "UNAVAILABLE", message: error.localizedDescription, details: nil))
       }
+    }
+  }
+
+  /// Where the next recording also writes its one-second parts, uploaded during the take
+  /// (lib/feature/record/live_upload/recording_parts_io.dart).
+  private func registerRecordingPartsChannel() {
+    guard let registrar = registrar(forPlugin: "RecordingPartsChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: "running_analysis/recording_parts",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "useForNextRecording", let folder = call.arguments as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      RecordingPartsWriter.useForNextRecording(URL(fileURLWithPath: folder, isDirectory: true))
+      result(nil)
     }
   }
 
