@@ -2030,7 +2030,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewVerdictFailed => '跳遠判定讀取失敗';
 
   @override
-  String get reviewVerdictFailedNote => '讀到判定後才會顯示成績和是否犯規。';
+  String get reviewVerdictFailedNote => '還不知道這一跳有沒有犯規。';
 
   @override
   String get reviewRetry => '重試';

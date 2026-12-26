@@ -2136,8 +2136,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewVerdictFailed => 'The jump verdict could not be loaded';
 
   @override
-  String get reviewVerdictFailedNote =>
-      'The distance, and whether it was a foul, appear once it is loaded.';
+  String get reviewVerdictFailedNote => 'Whether this jump was a foul is not known yet.';
 
   @override
   String get reviewRetry => 'Retry';

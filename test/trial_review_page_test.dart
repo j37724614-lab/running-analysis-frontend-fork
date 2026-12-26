@@ -271,7 +271,7 @@ void main() {
   group('a long jump whose verdict is not here', () {
     Future<RunSessionInfo> longJumpInfo() async => session('trial', isLongJump: true);
 
-    testWidgets('shows no distance while loading, then the foul', (tester) async {
+    testWidgets('shows the distance as unjudged while loading, then the foul', (tester) async {
       final answer = Completer<LongJumpResult?>();
       await pumpPage(
         tester,
@@ -281,7 +281,7 @@ void main() {
         trialSteps: jumpSteps,
       );
       expect(inStrip('正在讀取跳遠判定'), findsOneWidget);
-      expect(inStrip('5.31'), findsNothing);
+      expect(inStrip('5.31 m'), findsOneWidget);
 
       answer.complete(foul);
       await settle(tester);
@@ -304,7 +304,8 @@ void main() {
           trialSteps: jumpSteps,
         );
         expect(inStrip('跳遠判定讀取失敗'), findsOneWidget);
-        expect(inStrip('5.31'), findsNothing);
+        expect(inStrip('還不知道這一跳有沒有犯規'), findsOneWidget);
+        expect(inStrip('5.31 m'), findsOneWidget);
 
         await tester.tap(inStrip('重試'));
         await settle(tester);
@@ -314,7 +315,7 @@ void main() {
     }
   });
 
-  testWidgets('a trial opened while it was analysed shows no distance until its verdict is read', (
+  testWidgets('a trial opened while it was analysed says its verdict is still being read', (
     tester,
   ) async {
     final answers = [Future<LongJumpResult?>.value(), Completer<LongJumpResult?>().future];
@@ -330,7 +331,7 @@ void main() {
     ).invalidate(longJumpResultProvider('trial'));
     await settle(tester);
     expect(inStrip('正在讀取跳遠判定'), findsOneWidget);
-    expect(inStrip('5.31'), findsNothing);
+    expect(inStrip('5.31 m'), findsOneWidget);
   });
 
   testWidgets('the result shows even when the basic data cannot be read', (tester) async {
@@ -363,6 +364,7 @@ void main() {
           locale: locale,
           loadResult: loadResult,
           loadInfo: () async => session('trial', isLongJump: true),
+          trialSteps: jumpSteps,
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());

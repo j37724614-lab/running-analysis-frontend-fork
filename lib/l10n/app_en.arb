@@ -740,7 +740,7 @@
   "reviewTopdownFailed": "Could not load the top-down video.",
   "reviewVerdictLoading": "Loading the jump verdict…",
   "reviewVerdictFailed": "The jump verdict could not be loaded",
-  "reviewVerdictFailedNote": "The distance, and whether it was a foul, appear once it is loaded.",
+  "reviewVerdictFailedNote": "Whether this jump was a foul is not known yet.",
   "reviewRetry": "Retry",
   "reviewReplay": "Replay",
   "reviewAutoReplay": "Replaying automatically in 1.5 seconds",

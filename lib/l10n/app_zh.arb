@@ -967,7 +967,7 @@
   "reviewTopdownFailed": "俯視影片載入失敗",
   "reviewVerdictLoading": "正在讀取跳遠判定…",
   "reviewVerdictFailed": "跳遠判定讀取失敗",
-  "reviewVerdictFailedNote": "讀到判定後才會顯示成績和是否犯規。",
+  "reviewVerdictFailedNote": "還不知道這一跳有沒有犯規。",
   "reviewRetry": "重試",
   "reviewReplay": "重新播放",
   "reviewAutoReplay": "1.5 秒後自動重播",

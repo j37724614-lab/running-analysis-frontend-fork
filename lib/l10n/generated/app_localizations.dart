@@ -3870,7 +3870,7 @@ abstract class AppLocalizations {
   /// No description provided for @reviewVerdictFailedNote.
   ///
   /// In zh, this message translates to:
-  /// **'讀到判定後才會顯示成績和是否犯規。'**
+  /// **'還不知道這一跳有沒有犯規。'**
   String get reviewVerdictFailedNote;
 
   /// No description provided for @reviewRetry.
